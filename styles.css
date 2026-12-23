@@ -494,10 +494,12 @@ html, body {
 .bottom-cta-dock {
   pointer-events: auto;
   display: grid;
-  gap: 10px;
+  gap: 8px;
   text-align: center;
-  padding: 14px 8px 6px;
-  background: linear-gradient(to top, rgba(4, 4, 5, 0.96) 65%, transparent 100%);
+  padding: 12px 14px 10px;
+  background: url('./assets/ui_ps1/ui_sh1_panel_bar.png') center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.94);
 }
 
 .ringing-label {
@@ -513,14 +515,16 @@ html, body {
   animation: blink 0.75s steps(2, start) infinite;
 }
 
-/* Diálogo estilo Silent Hill 1: sem caixa retangular — faixa escura + divisórias metálicas finas */
+/* Diálogo estilo PS1 com painel PNG texturizado/dithered real (zero CSS liso!) */
 .puppet-dialogue {
   pointer-events: auto;
   cursor: pointer;
-  padding: 8px 6px 6px;
-  background: linear-gradient(to top, rgba(3, 3, 4, 0.96) 0%, rgba(5, 5, 6, 0.9) 82%, rgba(5, 5, 6, 0) 100%);
+  padding: 12px 12px 10px;
+  background: url('./assets/ui_ps1/ui_sh1_panel_bar.png') center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.95);
   display: grid;
-  gap: 8px;
+  gap: 6px;
 }
 
 .puppet-layout {
@@ -1429,10 +1433,10 @@ html, body {
   left: 12px;
   right: 12px;
   bottom: 186px;
-  padding: 8px 10px;
-  background: linear-gradient(to bottom, rgba(5, 5, 6, 0.92), rgba(3, 3, 4, 0.96));
-  border-top: 2px solid rgba(164, 152, 130, 0.42);
-  border-bottom: 2px solid rgba(164, 152, 130, 0.28);
+  padding: 10px 12px;
+  background: url('./assets/ui_ps1/ui_sh1_panel_bar.png') center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.92);
   text-shadow: 2px 2px 0 #000;
   display: flex;
   align-items: center;
