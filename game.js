@@ -1,19 +1,31 @@
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // ======================================================
-// 1. ESTADO DO JOGO & UI
+// 1. UI & ESTADO GERAL (VERTICAL 9:16 • 1 MÃO SÓ)
 // ======================================================
 const $ = (id) => document.getElementById(id);
 
 const ui = {
+  stage: $('stage'),
+  canvas: $('game-canvas'),
+  vhsCanvas: $('vhs-canvas'),
   titleScreen: $('title-screen'),
-  introScreen: $('intro-screen'),
+  homeHud: $('home-hud'),
+  homeAnswerDock: $('home-answer-dock'),
+  answerHomePhoneBtn: $('answer-home-phone-btn'),
+  puppetDialogue: $('puppet-dialogue'),
+  puppetSpeaker: $('puppet-speaker'),
+  puppetText: $('puppet-text'),
+  puppetNextHint: $('puppet-next-hint'),
+  briefingScreen: $('briefing-screen'),
+  enterAnexoBtn: $('enter-anexo-btn'),
+  hud: $('hud'),
   choiceScreen: $('choice-screen'),
   endingScreen: $('ending-screen'),
-  hud: $('hud'),
-  menuVideo: $('menu-bg-video'),
   startBtn: $('start-btn'),
-  enterBtn: $('enter-btn'),
+  audioToggleBtn: $('audio-toggle-btn'),
+  audioToggleLabel: $('audio-toggle-label'),
   restartBtn: $('restart-btn'),
   choiceABtn: $('choice-a-btn'),
   choiceBBtn: $('choice-b-btn'),
@@ -33,27 +45,20 @@ const ui = {
   toast: $('toast'),
   flash: $('flash-overlay'),
   scareFrame: $('scare-frame'),
-  vhsNoise: $('vhs-noise'),
-  endingTag: $('ending-tag'),
-  endingTitle: $('ending-title'),
-  endingText: $('ending-text'),
-  endingMeta: $('ending-meta'),
   joystickZone: $('joystick-zone'),
   joystickKnob: $('joystick-knob'),
   btnInteract: $('btn-interact'),
   btnFlashlight: $('btn-flashlight'),
 };
 
-const isTouchDevice =
-  'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth <= 820;
-if (isTouchDevice) document.body.classList.add('is-touch');
-
 const state = {
-  mode: 'title', // title | playing | choice | ending
+  // title | home_approach | home_call | briefing | playing | choice | ending
+  mode: 'title',
   act: 1,
   elapsed: 0,
+  homeTimer: 0,
   phoneRinging: true,
-  phoneStep: 0, // 0=1a ligacao, 1=atendida, 2=2a ligacao, 3=atendida, 4=3a ligacao, 5=encerrada
+  phoneStep: 0,
   checkedMeter: false,
   fanOn: true,
   lampOn: true,
@@ -64,29 +69,29 @@ const state = {
   targetHz: 18.98,
   displayHz: 18.98,
   tension: 0.25,
-  figureStage: 0, // 0=escondida, 1=janela, 2=porta, 3=ao lado da escrivaninha
-  figureExpression: 'neutral', // neutral | wide | horror | faceless
-  figurePendingStage: 0, // muda de lugar APENAS fora do campo de visao!
+  figureStage: 0,
+  figurePendingStage: 0,
+  figureExpression: 'neutral',
   lastStepTime: 0,
   act4Timer: 0,
-  act4LightPulse: false,
   subtitleTimer: 0,
   toastTimer: 0,
   flashTimer: 0,
   cameraShake: 0,
   activeTarget: null,
+  audioEnabled: false,
 };
 
 function setObjective(text) {
   ui.objective.textContent = text;
 }
 
-function showSubtitle(speaker, text, duration = 6.5) {
+function showSubtitle(speaker, text, duration = 6.2) {
   ui.subtitleSpeaker.textContent = speaker;
   ui.subtitleText.textContent = text;
   ui.subtitleBox.classList.remove('hidden');
   state.subtitleTimer = duration;
-  if (audio.initialized) audio.playTextBlip();
+  if (audio.initialized) audio.playWordBlip(speaker.includes('VOCÊ') ? 'player' : 'supervisor');
 }
 
 function showToast(text, duration = 2.4) {
@@ -100,7 +105,7 @@ function triggerFlash(strength = 0.65) {
   state.flashTimer = 0.14;
 }
 
-function triggerScareFrame(dataUrl, durationMs = 180) {
+function triggerScareFrame(dataUrl, durationMs = 170) {
   ui.scareFrame.style.backgroundImage = `url(${dataUrl})`;
   ui.scareFrame.style.opacity = '0.92';
   setTimeout(() => {
@@ -109,18 +114,64 @@ function triggerScareFrame(dataUrl, durationMs = 180) {
 }
 
 // ======================================================
-// 2. ÁUDIO PROCEDURAL DE TERROR (Web Audio API)
+// 2. GRANULAÇÃO VHS PROCEDURAL EM TEMPO REAL (CANVAS)
+// ======================================================
+const vhsCtx = ui.vhsCanvas.getContext('2d');
+ui.vhsCanvas.width = 160;
+ui.vhsCanvas.height = 284;
+let vhsFrameTick = 0;
+
+function drawVhsNoise(intensity = 0.25) {
+  vhsFrameTick++;
+  if (vhsFrameTick % 2 !== 0) return; // 30 fps retrô
+  const w = ui.vhsCanvas.width;
+  const h = ui.vhsCanvas.height;
+  const img = vhsCtx.createImageData(w, h);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const v = Math.random() * 255;
+    d[i] = v;
+    d[i + 1] = v;
+    d[i + 2] = v;
+    d[i + 3] = Math.random() < 0.28 ? 50 + intensity * 90 : 12;
+  }
+  vhsCtx.putImageData(img, 0, 0);
+
+  // Riscos horizontais de fita VHS (dropouts)
+  if (Math.random() < 0.24 + intensity * 0.35) {
+    const y = Math.floor(Math.random() * h);
+    vhsCtx.fillStyle = `rgba(255,255,255,${0.25 + Math.random() * 0.4})`;
+    vhsCtx.fillRect(Math.random() * w * 0.4, y, w * (0.25 + Math.random() * 0.5), 1);
+  }
+}
+
+// ======================================================
+// 3. ÁUDIO: MÚSICA 10-BIT (18.98 Hz) + CHUVA + PUPPET COMBO + ANTIGRAVITY NOTIFY
 // ======================================================
 class HorrorAudio {
   constructor() {
     this.ctx = null;
     this.master = null;
-    this.fanGain = null;
-    this.droneOsc1 = null;
-    this.droneOsc2 = null;
-    this.noiseGain = null;
+    this.rainGain = null;
+    this.dreadGain = null;
+    this.musicGain = null;
+    this.musicTimer = null;
+    this.musicStep = 0;
     this.ringTimer = null;
+    this.crusherCurve = null;
     this.initialized = false;
+  }
+
+  // Curva real de quantização 10-bit (1024 degraus com leve distorção retrô)
+  make10BitCurve() {
+    const samples = 2048;
+    const curve = new Float32Array(samples);
+    const levels = 512; // 10-bit bipolar (-512..+512)
+    for (let i = 0; i < samples; i++) {
+      const x = (i * 2) / samples - 1;
+      curve[i] = Math.round(x * levels) / levels;
+    }
+    return curve;
   }
 
   init() {
@@ -131,98 +182,252 @@ class HorrorAudio {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     this.ctx = new AudioCtx();
     this.master = this.ctx.createGain();
-    this.master.gain.value = 0.55;
+    this.master.gain.value = 0.62;
     this.master.connect(this.ctx.destination);
+    this.crusherCurve = this.make10BitCurve();
 
-    // Drone de tensão (18.98 Hz + harmônicos audíveis) — COMEÇA EM SILÊNCIO!
-    // Só entra em momentos específicos de medo/alerta para o cérebro não se acostumar.
-    this.fanGain = this.ctx.createGain();
-    this.fanGain.gain.value = 0.0001;
-    this.fanGain.connect(this.master);
-
-    this.droneOsc1 = this.ctx.createOscillator();
-    this.droneOsc1.type = 'sawtooth';
-    this.droneOsc1.frequency.value = 56.94; // 3x 18.98 Hz
-
-    this.droneOsc2 = this.ctx.createOscillator();
-    this.droneOsc2.type = 'sine';
-    this.droneOsc2.frequency.value = 37.96; // 2x 18.98 Hz
-
-    const lp = this.ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = 120;
-
-    this.droneOsc1.connect(lp);
-    this.droneOsc2.connect(lp);
-    lp.connect(this.fanGain);
-    this.droneOsc1.start();
-    this.droneOsc2.start();
-
-    // Estática VHS / chuva distante
-    const bufferSize = this.ctx.sampleRate * 2;
-    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) {
-      data[i] = (Math.random() * 2 - 1) * 0.35;
+    // 1) Chuva realista contínua (elogiada pelo usuário!)
+    const bufLen = this.ctx.sampleRate * 3;
+    const noiseBuf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
+    const ch = noiseBuf.getChannelData(0);
+    let lastOut = 0;
+    for (let i = 0; i < bufLen; i++) {
+      const white = Math.random() * 2 - 1;
+      // Pink/brownish rain texture
+      lastOut = (lastOut + 0.08 * white) / 1.08;
+      ch[i] = lastOut * 2.4 + white * 0.16;
     }
-    const noise = this.ctx.createBufferSource();
-    noise.buffer = buffer;
-    noise.loop = true;
+    const rainSrc = this.ctx.createBufferSource();
+    rainSrc.buffer = noiseBuf;
+    rainSrc.loop = true;
 
-    const bp = this.ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.value = 950;
-    bp.Q.value = 0.7;
+    const rainBp = this.ctx.createBiquadFilter();
+    rainBp.type = 'bandpass';
+    rainBp.frequency.value = 1150;
+    rainBp.Q.value = 0.55;
 
-    this.noiseGain = this.ctx.createGain();
-    this.noiseGain.gain.value = 0.05;
-    noise.connect(bp);
-    bp.connect(this.noiseGain);
-    this.noiseGain.connect(this.master);
-    noise.start();
+    this.rainGain = this.ctx.createGain();
+    this.rainGain.gain.value = 0.18;
+    rainSrc.connect(rainBp);
+    rainBp.connect(this.rainGain);
+    this.rainGain.connect(this.master);
+    rainSrc.start();
+
+    // 2) Ressonância 18.98 Hz (harmônicos 2x=37.96 Hz e 3x=56.94 Hz + eco longo)
+    this.dreadGain = this.ctx.createGain();
+    this.dreadGain.gain.value = 0.0001;
+
+    const echoDelay = this.ctx.createDelay(1.2);
+    echoDelay.delayTime.value = 0.42;
+    const echoFeedback = this.ctx.createGain();
+    echoFeedback.gain.value = 0.42;
+    echoDelay.connect(echoFeedback);
+    echoFeedback.connect(echoDelay);
+
+    this.dreadGain.connect(this.master);
+    this.dreadGain.connect(echoDelay);
+    echoDelay.connect(this.master);
+
+    const lpDread = this.ctx.createBiquadFilter();
+    lpDread.type = 'lowpass';
+    lpDread.frequency.value = 135;
+    lpDread.connect(this.dreadGain);
+
+    const oscSub = this.ctx.createOscillator();
+    oscSub.type = 'sine';
+    oscSub.frequency.value = 37.96; // 2x 18.98 Hz
+    const oscHarm = this.ctx.createOscillator();
+    oscHarm.type = 'sawtooth';
+    oscHarm.frequency.value = 56.94; // 3x 18.98 Hz
+    const oscLfo = this.ctx.createOscillator();
+    oscLfo.frequency.value = 0.35; // pulsação lenta da ressonância
+    const lfoDepth = this.ctx.createGain();
+    lfoDepth.gain.value = 1.6;
+    oscLfo.connect(lfoDepth);
+    lfoDepth.connect(oscHarm.frequency);
+
+    oscSub.connect(lpDread);
+    oscHarm.connect(lpDread);
+    oscSub.start();
+    oscHarm.start();
+    oscLfo.start();
+
+    // 3) Barramento da Música de Terror 10-Bit (com Bitcrusher + Eco sombrio!)
+    this.musicGain = this.ctx.createGain();
+    this.musicGain.gain.value = 0.0001;
+
+    const bitCrusher = this.ctx.createWaveShaper();
+    bitCrusher.curve = this.crusherCurve;
+
+    const musicLp = this.ctx.createBiquadFilter();
+    musicLp.type = 'lowpass';
+    musicLp.frequency.value = 1450;
+
+    const musicDelay = this.ctx.createDelay(1.0);
+    musicDelay.delayTime.value = 0.37;
+    const musicFb = this.ctx.createGain();
+    musicFb.gain.value = 0.46;
+    const musicWet = this.ctx.createGain();
+    musicWet.gain.value = 0.38;
+
+    this.musicGain.connect(bitCrusher);
+    bitCrusher.connect(musicLp);
+    musicLp.connect(this.master);
+    musicLp.connect(musicDelay);
+    musicDelay.connect(musicFb);
+    musicFb.connect(musicDelay);
+    musicDelay.connect(musicWet);
+    musicWet.connect(this.master);
 
     this.initialized = true;
+    state.audioEnabled = true;
+    ui.audioToggleBtn.classList.add('active-audio');
+    ui.audioToggleLabel.textContent = '♪ SOM 10-BIT + CHUVA: LIGADO';
   }
 
-  setFan(on) {
+  // Sequenciador de Música 10-Bit afinado nos múltiplos de 18.98 Hz!
+  start10BitHorrorMusic(volume = 0.24) {
     if (!this.initialized) return;
-    // Frequência NÃO fica ligada o tempo todo; o exaustor mantém só um leve chiado de fundo.
     const now = this.ctx.currentTime;
-    this.noiseGain.gain.setTargetAtTime(on ? 0.055 : 0.015, now, 0.25);
-    if (!on) {
-      this.fanGain.gain.setTargetAtTime(0.0001, now, 0.15);
-    }
+    this.musicGain.gain.setTargetAtTime(volume, now, 0.6);
+    if (this.musicTimer) return;
+
+    // Escala sombria derivada de 18.98 Hz (fundamental 151.84 Hz = 8x 18.98 Hz!)
+    // Intervalos menores, segunda menor e trítono para desconforto psicológico
+    const melody = [
+      151.84, 0, 180.57, 0, 160.86, 0, 0, 151.84,
+      214.73, 0, 202.68, 0, 151.84, 0, 143.31, 0,
+    ];
+    const bass = [
+      75.92, 0, 0, 0, 75.92, 0, 56.94, 0,
+      71.66, 0, 0, 0, 56.94, 0, 0, 0,
+    ];
+
+    this.musicTimer = setInterval(() => {
+      if (!this.initialized || this.ctx.state !== 'running') return;
+      const t = this.ctx.currentTime;
+      const idx = this.musicStep % melody.length;
+      const note = melody[idx];
+      const bNote = bass[idx];
+      this.musicStep++;
+
+      if (note > 0) {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(note, t);
+        // Leve desafinação analógica de fita VHS velha
+        osc.frequency.linearRampToValueAtTime(note * 0.994, t + 0.72);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.16, t + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.85);
+        osc.connect(g);
+        g.connect(this.musicGain);
+        osc.start(t);
+        osc.stop(t + 0.9);
+      }
+
+      if (bNote > 0) {
+        const oscB = this.ctx.createOscillator();
+        const gB = this.ctx.createGain();
+        oscB.type = 'triangle';
+        oscB.frequency.setValueAtTime(bNote, t);
+        gB.gain.setValueAtTime(0.001, t);
+        gB.gain.linearRampToValueAtTime(0.32, t + 0.08);
+        gB.gain.exponentialRampToValueAtTime(0.001, t + 1.45);
+        oscB.connect(gB);
+        gB.connect(this.musicGain);
+        oscB.start(t);
+        oscB.stop(t + 1.5);
+      }
+    }, 520);
   }
 
-  // Ativa a frequência de 18.98 Hz APENAS em momentos de intenção de medo (0.0 a 1.0)
+  setMusicVolume(vol) {
+    if (!this.initialized) return;
+    this.musicGain.gain.setTargetAtTime(Math.max(0.0001, vol), this.ctx.currentTime, 0.5);
+  }
+
+  setRainVolume(vol) {
+    if (!this.initialized) return;
+    this.rainGain.gain.setTargetAtTime(Math.max(0.0001, vol), this.ctx.currentTime, 0.4);
+  }
+
   setDreadFrequency(intensity) {
     if (!this.initialized) return;
-    const now = this.ctx.currentTime;
     const clamped = Math.max(0, Math.min(1, intensity));
-    const targetGain = clamped < 0.04 ? 0.0001 : clamped * 0.28;
-    this.fanGain.gain.setTargetAtTime(targetGain, now, 0.28);
+    const target = clamped < 0.03 ? 0.0001 : clamped * 0.28;
+    this.dreadGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.35);
   }
 
-  playTextBlip() {
+  // Efeito sonoro estilo Puppet Combo para CADA PALAVRA subindo na tela!
+  playWordBlip(who = 'supervisor') {
     if (!this.initialized) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
+    const filt = this.ctx.createBiquadFilter();
     const g = this.ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(520, now);
-    osc.frequency.exponentialRampToValueAtTime(340, now + 0.045);
-    g.gain.setValueAtTime(0.06, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
-    osc.connect(g);
+
+    if (who === 'supervisor') {
+      osc.type = 'sawtooth';
+      const base = 172 + Math.random() * 34;
+      osc.frequency.setValueAtTime(base, now);
+      osc.frequency.exponentialRampToValueAtTime(base * 0.84, now + 0.055);
+      filt.type = 'bandpass';
+      filt.frequency.value = 780;
+      filt.Q.value = 2.2;
+      g.gain.setValueAtTime(0.11, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+    } else {
+      osc.type = 'triangle';
+      const base = 275 + Math.random() * 32;
+      osc.frequency.setValueAtTime(base, now);
+      osc.frequency.exponentialRampToValueAtTime(base * 0.9, now + 0.048);
+      filt.type = 'lowpass';
+      filt.frequency.value = 1100;
+      g.gain.setValueAtTime(0.09, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.052);
+    }
+
+    osc.connect(filt);
+    filt.connect(g);
     g.connect(this.master);
     osc.start(now);
-    osc.stop(now + 0.06);
+    osc.stop(now + 0.068);
   }
 
-  setTension(level) {
+  // Som de notificação cristalino (estilo Antigravity: 2 notas suaves ascendentes!)
+  playAntigravityNotify() {
     if (!this.initialized) return;
     const now = this.ctx.currentTime;
-    this.noiseGain.gain.setTargetAtTime(0.02 + level * 0.09, now, 0.4);
+    const notes = [
+      { f: 587.33, t: 0.0, d: 0.32 },  // D5
+      { f: 880.0, t: 0.11, d: 0.55 },  // A5 (quinta justa cristalina!)
+    ];
+    notes.forEach(({ f, t, d }) => {
+      const osc = this.ctx.createOscillator();
+      const harm = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      harm.type = 'triangle';
+      osc.frequency.value = f;
+      harm.frequency.value = f * 2;
+      const hg = this.ctx.createGain();
+      hg.gain.value = 0.12;
+
+      g.gain.setValueAtTime(0.0001, now + t);
+      g.gain.linearRampToValueAtTime(0.24, now + t + 0.018);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + t + d);
+
+      osc.connect(g);
+      harm.connect(hg);
+      hg.connect(g);
+      g.connect(this.master);
+      osc.start(now + t);
+      harm.start(now + t);
+      osc.stop(now + t + d + 0.05);
+      harm.stop(now + t + d + 0.05);
+    });
   }
 
   playClick(pitch = 620) {
@@ -233,7 +438,7 @@ class HorrorAudio {
     osc.type = 'square';
     osc.frequency.setValueAtTime(pitch, now);
     osc.frequency.exponentialRampToValueAtTime(110, now + 0.06);
-    g.gain.setValueAtTime(0.22, now);
+    g.gain.setValueAtTime(0.18, now);
     g.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
     osc.connect(g);
     g.connect(this.master);
@@ -275,9 +480,8 @@ class HorrorAudio {
     osc.type = 'sine';
     osc.frequency.setValueAtTime(95 + Math.random() * 25, now);
     osc.frequency.exponentialRampToValueAtTime(38, now + 0.11);
-    g.gain.setValueAtTime(0.22, now);
+    g.gain.setValueAtTime(0.20, now);
     g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-
     if (this.ctx.createStereoPanner) {
       const panner = this.ctx.createStereoPanner();
       panner.pan.value = Math.max(-1, Math.min(1, pan));
@@ -295,7 +499,7 @@ class HorrorAudio {
   playStinger() {
     if (!this.initialized) return;
     const now = this.ctx.currentTime;
-    const freqs = [148, 157, 311, 622];
+    const freqs = [151.84, 160.86, 303.68, 607.36];
     freqs.forEach((f, idx) => {
       const osc = this.ctx.createOscillator();
       const g = this.ctx.createGain();
@@ -316,7 +520,7 @@ class HorrorAudio {
     this.stopRingLoop();
     this.playPhoneRing();
     this.ringTimer = setInterval(() => {
-      if (state.mode === 'playing' && state.phoneRinging) {
+      if ((state.mode === 'playing' || state.mode === 'home_approach') && state.phoneRinging) {
         this.playPhoneRing();
       }
     }, 2600);
@@ -333,130 +537,56 @@ class HorrorAudio {
 const audio = new HorrorAudio();
 
 // ======================================================
-// 3. TEXTURAS PROCEDURAIS PS1 (64x64 / 128x128 + Nearest)
+// 4. RENDERER THREE.JS (VERTICAL PIXELADO PS1)
 // ======================================================
-function makeCanvasTex(size, drawFn) {
-  const c = document.createElement('canvas');
-  c.width = size;
-  c.height = size;
-  const ctx = c.getContext('2d');
-  drawFn(ctx, size);
-  const tex = new THREE.CanvasTexture(c);
-  tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.NearestFilter;
-  tex.generateMipmaps = false;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
+const renderer = new THREE.WebGLRenderer({ canvas: ui.canvas, antialias: false, powerPreference: 'low-power' });
+renderer.setPixelRatio(1);
 
-function addGrime(ctx, size, alpha = 0.09) {
-  for (let i = 0; i < size * size * 0.25; i++) {
-    const x = Math.floor(Math.random() * size);
-    const y = Math.floor(Math.random() * size);
-    const v = Math.random() > 0.5 ? 255 : 0;
-    ctx.fillStyle = `rgba(${v},${v},${v},${Math.random() * alpha})`;
-    ctx.fillRect(x, y, 2, 2);
+const camera = new THREE.PerspectiveCamera(72, 9 / 16, 0.08, 28);
+camera.rotation.order = 'YXZ';
+
+const RENDER_SCALE = 0.42;
+function handleResize() {
+  const rect = ui.stage.getBoundingClientRect();
+  const w = Math.max(180, Math.floor(rect.width * RENDER_SCALE));
+  const h = Math.max(320, Math.floor(rect.height * RENDER_SCALE));
+  renderer.setSize(w, h, false);
+  camera.aspect = rect.width / Math.max(1, rect.height);
+  camera.updateProjectionMatrix();
+}
+handleResize();
+window.addEventListener('resize', handleResize);
+
+// Loader de texturas PS1 (`NearestFilter` seco!)
+const texLoader = new THREE.TextureLoader();
+function loadPS1Tex(url, repeatX = 1, repeatY = 1) {
+  const t = texLoader.load(url);
+  t.magFilter = THREE.NearestFilter;
+  t.minFilter = THREE.NearestFilter;
+  t.generateMipmaps = false;
+  t.colorSpace = THREE.SRGBColorSpace;
+  if (repeatX > 1 || repeatY > 1) {
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(repeatX, repeatY);
   }
+  return t;
 }
 
-const textures = {
-  wall: makeCanvasTex(64, (ctx, s) => {
-    ctx.fillStyle = '#3b4037';
-    ctx.fillRect(0, 0, s, s);
-    // Faixas verticais papel de parede antigo
-    for (let x = 0; x < s; x += 8) {
-      ctx.fillStyle = x % 16 === 0 ? 'rgba(20,24,18,0.28)' : 'rgba(255,255,240,0.04)';
-      ctx.fillRect(x, 0, 2, s);
-    }
-    // Sombra pintada no rodapé (estilo Summer 85)
-    const grad = ctx.createLinearGradient(0, s * 0.65, 0, s);
-    grad.addColorStop(0, 'rgba(0,0,0,0)');
-    grad.addColorStop(1, 'rgba(0,0,0,0.58)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, s, s);
-    addGrime(ctx, s, 0.14);
-  }),
+const texWallAnexo = loadPS1Tex('./assets/textures_ps1/wall_anexo4.png', 2, 1);
+const texWallBlue = loadPS1Tex('./assets/textures_ps1/wall_corridor_blue.png', 2, 1);
+const texFloor = loadPS1Tex('./assets/textures_ps1/floor_tiles.png', 3, 3);
+const texCeil = loadPS1Tex('./assets/textures_ps1/ceiling_tiles.png', 3, 3);
+const texWood = loadPS1Tex('./assets/textures_ps1/wood_desk.png');
+const texDark = loadPS1Tex('./assets/textures_ps1/dark_pillar.png');
+const texPhone = loadPS1Tex('./assets/textures_ps1/phone_panel.png');
+const texWindow = loadPS1Tex('./assets/textures_ps1/window_rain.png');
+const texDoor = loadPS1Tex('./assets/textures_ps1/door_old.png');
+const texLamp = loadPS1Tex('./assets/textures_ps1/lamp_shade.png');
+const texVent = loadPS1Tex('./assets/textures_ps1/vent_grille.png');
+const texRed = loadPS1Tex('./assets/textures_ps1/red_panel.png');
 
-  floor: makeCanvasTex(64, (ctx, s) => {
-    ctx.fillStyle = '#252622';
-    ctx.fillRect(0, 0, s, s);
-    ctx.fillStyle = '#2f302b';
-    ctx.fillRect(0, 0, s / 2, s / 2);
-    ctx.fillRect(s / 2, s / 2, s / 2, s / 2);
-    ctx.strokeStyle = 'rgba(0,0,0,0.45)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(0, 0, s, s);
-    addGrime(ctx, s, 0.16);
-  }),
-
-  wood: makeCanvasTex(64, (ctx, s) => {
-    ctx.fillStyle = '#5c3c24';
-    ctx.fillRect(0, 0, s, s);
-    for (let y = 0; y < s; y += 3) {
-      ctx.fillStyle = y % 6 === 0 ? 'rgba(30,14,4,0.35)' : 'rgba(180,120,70,0.12)';
-      ctx.fillRect(0, y, s, 2);
-    }
-    // Sombra pintada sob o tampo
-    const grad = ctx.createLinearGradient(0, 0, 0, 18);
-    grad.addColorStop(0, 'rgba(0,0,0,0.55)');
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, s, 18);
-    addGrime(ctx, s, 0.1);
-  }),
-
-  phone: makeCanvasTex(64, (ctx, s) => {
-    ctx.fillStyle = '#8b836f';
-    ctx.fillRect(0, 0, s, s);
-    ctx.fillStyle = '#1d1c19';
-    ctx.fillRect(10, 12, 44, 44);
-    for (let r = 0; r < 4; r++) {
-      for (let c = 0; c < 3; c++) {
-        ctx.fillStyle = '#d8d0ba';
-        ctx.fillRect(15 + c * 12, 17 + r * 9, 9, 6);
-      }
-    }
-    addGrime(ctx, s, 0.12);
-  }),
-
-  windowNight: makeCanvasTex(64, (ctx, s) => {
-    const g = ctx.createLinearGradient(0, 0, 0, s);
-    g.addColorStop(0, '#070b14');
-    g.addColorStop(1, '#18212c');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, s, s);
-    // Riscos de chuva
-    ctx.strokeStyle = 'rgba(150,180,210,0.22)';
-    for (let i = 0; i < 18; i++) {
-      const x = Math.random() * s;
-      const y = Math.random() * s;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x - 3, y + 10);
-      ctx.stroke();
-    }
-    // Moldura cruzada
-    ctx.fillStyle = '#20221e';
-    ctx.fillRect(0, 0, s, 4);
-    ctx.fillRect(0, s - 4, s, 4);
-    ctx.fillRect(0, 0, 4, s);
-    ctx.fillRect(s - 4, 0, 4, s);
-    ctx.fillRect(s / 2 - 2, 0, 4, s);
-    ctx.fillRect(0, s / 2 - 2, s, 4);
-  }),
-
-  door: makeCanvasTex(64, (ctx, s) => {
-    ctx.fillStyle = '#3b2b1d';
-    ctx.fillRect(0, 0, s, s);
-    ctx.strokeStyle = '#1c1209';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(8, 8, s - 16, 20);
-    ctx.strokeRect(8, 36, s - 16, 20);
-    addGrime(ctx, s, 0.14);
-  }),
-};
-
-// Display dinâmico do medidor de Hz
+// Display dinâmico do medidor Hz
 const meterCanvas = document.createElement('canvas');
 meterCanvas.width = 128;
 meterCanvas.height = 64;
@@ -466,9 +596,9 @@ meterTex.magFilter = THREE.NearestFilter;
 meterTex.minFilter = THREE.NearestFilter;
 
 function updateMeterTexture(hzValue, alert = false) {
-  meterCtx.fillStyle = '#090e0a';
+  meterCtx.fillStyle = '#070c08';
   meterCtx.fillRect(0, 0, 128, 64);
-  meterCtx.strokeStyle = alert ? '#d94a3d' : '#4f8f53';
+  meterCtx.strokeStyle = alert ? '#d43f36' : '#4f8f53';
   meterCtx.lineWidth = 3;
   meterCtx.strokeRect(2, 2, 124, 60);
   meterCtx.fillStyle = alert ? '#ff6759' : '#7ef284';
@@ -481,245 +611,119 @@ function updateMeterTexture(hzValue, alert = false) {
 }
 updateMeterTexture(18.98, false);
 
-// Rostos 2D estilo "foto flat" (técnica do Vídeo 1: 4 estados — neutra, assustada, distorcida, sem rosto!)
-function makeFaceCanvas(expression) {
-  const c = document.createElement('canvas');
-  c.width = 64;
-  c.height = 64;
-  const ctx = c.getContext('2d');
-  // Pele cinzenta pálida granulada
-  ctx.fillStyle = expression === 'horror' ? '#8c8a86' : expression === 'faceless' ? '#959490' : '#a9a49c';
-  ctx.fillRect(0, 0, 64, 64);
+// ======================================================
+// 5. CENA A: CASA DO PERSONAGEM (PRÓLOGO 3D — 01:48)
+// ======================================================
+const homeScene = new THREE.Scene();
+homeScene.background = new THREE.Color(0x04060a);
+homeScene.fog = new THREE.Fog(0x04060a, 1.8, 7.2);
 
-  // Vinheta/sombra facial estilo foto velha de 1998
-  const g = ctx.createRadialGradient(32, 30, 6, 32, 32, 36);
-  g.addColorStop(0, 'rgba(0,0,0,0)');
-  g.addColorStop(1, 'rgba(8,8,10,0.78)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 64, 64);
+const homeAmbient = new THREE.AmbientLight(0x28354a, 0.55);
+homeScene.add(homeAmbient);
 
-  if (expression === 'neutral') {
-    // Olhos escuros parados, levemente assimétricos
-    ctx.fillStyle = '#101012';
-    ctx.fillRect(14, 21, 12, 6);
-    ctx.fillRect(38, 22, 12, 6);
-    ctx.fillStyle = '#d8d6d0';
-    ctx.fillRect(19, 23, 3, 2);
-    ctx.fillRect(43, 24, 3, 2);
-    // Nariz quase apagado
-    ctx.fillStyle = 'rgba(0,0,0,0.28)';
-    ctx.fillRect(30, 29, 4, 9);
-    // Boca fina fechada
-    ctx.fillStyle = '#211c1b';
-    ctx.fillRect(22, 45, 20, 2);
-  } else if (expression === 'wide') {
-    // Assustada (olhos arregalados, boca entreaberta)
-    ctx.fillStyle = '#e8e5df';
-    ctx.fillRect(12, 17, 16, 13);
-    ctx.fillRect(36, 18, 16, 13);
-    ctx.fillStyle = '#09090b';
-    ctx.fillRect(18, 22, 4, 4);
-    ctx.fillRect(42, 23, 4, 4);
-    ctx.fillStyle = '#191314';
-    ctx.fillRect(24, 42, 16, 9);
-  } else if (expression === 'horror') {
-    // Distorcida (clímax — cavidades fundas e mandíbula esticada)
-    ctx.fillStyle = '#050507';
-    ctx.fillRect(11, 14, 17, 20);
-    ctx.fillRect(36, 16, 17, 20);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(18, 21, 4, 5);
-    ctx.fillRect(42, 23, 4, 5);
-    ctx.fillStyle = '#070506';
-    ctx.fillRect(19, 39, 26, 20);
-    ctx.fillStyle = '#c9c4bc';
-    for (let x = 21; x < 43; x += 4) ctx.fillRect(x, 40, 2, 4);
-  }
-  // 'faceless': propositalmente liso e vazio (só pele cinzenta e sombra)
+const homeLampLight = new THREE.PointLight(0xffc966, 3.2, 6.8, 1.5);
+homeLampLight.position.set(0.65, 1.25, -1.55);
+homeScene.add(homeLampLight);
 
-  addGrime(ctx, 64, 0.24);
-  return c;
-}
+const homeWindowLight = new THREE.PointLight(0x4b74a8, 1.4, 6.0, 1.6);
+homeWindowLight.position.set(-1.6, 1.7, -1.8);
+homeScene.add(homeWindowLight);
 
-const faceCanvases = {
-  neutral: makeFaceCanvas('neutral'),
-  wide: makeFaceCanvas('wide'),
-  horror: makeFaceCanvas('horror'),
-  faceless: makeFaceCanvas('faceless'),
-};
+const mHomeWall = new THREE.MeshStandardMaterial({ map: texWallBlue, roughness: 1, metalness: 0 });
+const mHomeFloor = new THREE.MeshStandardMaterial({ map: texWood, roughness: 1, metalness: 0 });
+const mHomeCeil = new THREE.MeshStandardMaterial({ map: texCeil, roughness: 1, metalness: 0 });
+const mHomeWood = new THREE.MeshStandardMaterial({ map: texWood, roughness: 1, metalness: 0 });
+const mHomeDark = new THREE.MeshStandardMaterial({ map: texDark, roughness: 1, metalness: 0 });
+const mHomePhone = new THREE.MeshStandardMaterial({ map: texPhone, roughness: 1, metalness: 0 });
 
-const faceTextures = {
-  neutral: new THREE.CanvasTexture(faceCanvases.neutral),
-  wide: new THREE.CanvasTexture(faceCanvases.wide),
-  horror: new THREE.CanvasTexture(faceCanvases.horror),
-  faceless: new THREE.CanvasTexture(faceCanvases.faceless),
-};
-Object.values(faceTextures).forEach((t) => {
-  t.magFilter = THREE.NearestFilter;
-  t.minFilter = THREE.NearestFilter;
-  t.generateMipmaps = false;
-  t.colorSpace = THREE.SRGBColorSpace;
-});
+// Quarto da casa (4.6 x 4.6 x 2.8)
+const hFloor = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6), mHomeFloor);
+hFloor.rotation.x = -Math.PI / 2;
+homeScene.add(hFloor);
+const hCeil = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6), mHomeCeil);
+hCeil.rotation.x = Math.PI / 2;
+hCeil.position.y = 2.8;
+homeScene.add(hCeil);
 
-// Carrega as fotografias reais 1998/PS1 da Figura Periférica (assets/)
-const faceImageUrls = {
-  neutral: './assets/face_neutral.jpg',
-  wide: './assets/face_wide.jpg',
-  horror: null,
-};
+const hWallGeo = new THREE.PlaneGeometry(4.6, 2.8);
+const hwBack = new THREE.Mesh(hWallGeo, mHomeWall);
+hwBack.position.set(0, 1.4, -2.3);
+homeScene.add(hwBack);
+const hwLeft = new THREE.Mesh(hWallGeo, mHomeWall);
+hwLeft.rotation.y = Math.PI / 2;
+hwLeft.position.set(-2.3, 1.4, 0);
+homeScene.add(hwLeft);
+const hwRight = new THREE.Mesh(hWallGeo, mHomeWall);
+hwRight.rotation.y = -Math.PI / 2;
+hwRight.position.set(2.3, 1.4, 0);
+homeScene.add(hwRight);
 
-function setupPhotoFaceTexture(tex) {
-  tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.NearestFilter;
-  tex.generateMipmaps = false;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
+// Cama simples no lado esquerdo
+const bedBase = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.42, 2.0), mHomeWood);
+bedBase.position.set(-1.35, 0.21, -0.4);
+const bedBlanket = new THREE.Mesh(
+  new THREE.BoxGeometry(1.46, 0.14, 1.85),
+  new THREE.MeshStandardMaterial({ color: 0x2a3542, roughness: 1 })
+);
+bedBlanket.position.set(-1.35, 0.48, -0.35);
+const pillow = new THREE.Mesh(
+  new THREE.BoxGeometry(0.95, 0.14, 0.42),
+  new THREE.MeshStandardMaterial({ color: 0x9c988a, roughness: 1 })
+);
+pillow.position.set(-1.35, 0.56, -1.12);
+homeScene.add(bedBase, bedBlanket, pillow);
 
-const texLoader = new THREE.TextureLoader();
-texLoader.load('./assets/face_neutral.jpg', (tex) => {
-  faceTextures.neutral = setupPhotoFaceTexture(tex);
-  if (state.figureExpression === 'neutral' && typeof facePlaneMat !== 'undefined') {
-    facePlaneMat.map = faceTextures.neutral;
-    facePlaneMat.needsUpdate = true;
-  }
-});
+// Janela chuvosa atrás da cama
+const hWin = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 1.25), new THREE.MeshBasicMaterial({ map: texWindow }));
+hWin.position.set(-1.2, 1.65, -2.27);
+homeScene.add(hWin);
 
-texLoader.load('./assets/face_wide.jpg', (tex) => {
-  faceTextures.wide = setupPhotoFaceTexture(tex);
-  if (state.figureExpression === 'wide' && typeof facePlaneMat !== 'undefined') {
-    facePlaneMat.map = faceTextures.wide;
-    facePlaneMat.needsUpdate = true;
-  }
+// Criado-mudo com Abajur + TELEFONE FIXO TOCANDO (foco da câmera!)
+const nightStand = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.72, 0.56), mHomeWood);
+nightStand.position.set(0.45, 0.36, -1.68);
+homeScene.add(nightStand);
 
-  // Carrega as texturas PS1 reais (128x128 com NearestFilter) enviadas pelo usuário!
-  const loadWorldTex = (url, targetTexKey) => {
-    texLoader.load(url, (tex) => {
-      setupPhotoFaceTexture(tex);
-      textures[targetTexKey].dispose();
-      textures[targetTexKey] = tex;
-      if (targetTexKey === 'wall' && typeof matWall !== 'undefined') {
-        matWall.map = tex;
-        matWall.needsUpdate = true;
-      } else if (targetTexKey === 'floor' && typeof matFloor !== 'undefined') {
-        matFloor.map = tex;
-        matFloor.needsUpdate = true;
-      } else if (targetTexKey === 'wood' && typeof matWood !== 'undefined') {
-        matWood.map = tex;
-        matWood.needsUpdate = true;
-      }
-    });
-  };
-  loadWorldTex('./assets/textures_ps1/wall_anexo4.png', 'wall');
-  loadWorldTex('./assets/textures_ps1/floor_tiles.png', 'floor');
-  loadWorldTex('./assets/textures_ps1/wood_desk.png', 'wood');
+const hLampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, 0.22, 6), mHomeDark);
+hLampBase.position.set(0.75, 0.83, -1.72);
+const hLampShade = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.12, 0.19, 0.2, 8, 1, true),
+  new THREE.MeshBasicMaterial({ map: texLamp, side: THREE.DoubleSide })
+);
+hLampShade.position.set(0.75, 1.02, -1.72);
+homeScene.add(hLampBase, hLampShade);
 
-  // Carrega o 3º rosto real (02_character_closeup_analog_horror.png -> 128x128 PS1!)
-  texLoader.load('./assets/textures_ps1/face_horror_ps1.png', (tex) => {
-    setupPhotoFaceTexture(tex);
-    faceTextures.horror = tex;
-    faceImageUrls.horror = './assets/textures_ps1/face_horror_ps1.png';
-    if (state.figureExpression === 'horror' && typeof facePlaneMat !== 'undefined') {
-      facePlaneMat.map = faceTextures.horror;
-      facePlaneMat.needsUpdate = true;
-    }
-  });
-
-  // Deriva fallback inicial apenas enquanto carrega
-  const img = tex.image;
-  const hc = document.createElement('canvas');
-  hc.width = 128;
-  hc.height = 128;
-  const hctx = hc.getContext('2d');
-  hctx.drawImage(img, -4, -10, 136, 150); // leve esticamento vertical
-
-  // Faixas de distorção VHS
-  for (let i = 0; i < 6; i++) {
-    const sy = Math.floor(Math.random() * 120);
-    const sh = 2 + Math.floor(Math.random() * 6);
-    const shift = Math.floor((Math.random() - 0.5) * 14);
-    hctx.drawImage(hc, 0, sy, 128, sh, shift, sy, 128, sh);
-  }
-
-  // Alto contraste dessaturado + olhos/boca aprofundados
-  const imgData = hctx.getImageData(0, 0, 128, 128);
-  const d = imgData.data;
-  for (let i = 0; i < d.length; i += 4) {
-    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-    const c = Math.max(0, Math.min(255, (lum - 122) * 2.1 + 108));
-    const grain = (Math.random() - 0.5) * 30;
-    d[i] = Math.max(0, Math.min(255, c + grain));
-    d[i + 1] = Math.max(0, Math.min(255, c + grain));
-    d[i + 2] = Math.max(0, Math.min(255, c + grain * 1.1));
-  }
-  hctx.putImageData(imgData, 0, 0);
-
-  // Sombra profunda nas órbitas e na boca
-  hctx.fillStyle = 'rgba(0,0,0,0.68)';
-  hctx.beginPath();
-  hctx.ellipse(42, 50, 14, 12, 0, 0, Math.PI * 2);
-  hctx.ellipse(86, 50, 14, 12, 0, 0, Math.PI * 2);
-  hctx.fill();
-  hctx.fillStyle = 'rgba(0,0,0,0.72)';
-  hctx.beginPath();
-  hctx.ellipse(64, 98, 16, 13, 0, 0, Math.PI * 2);
-  hctx.fill();
-
-  const horrorTex = setupPhotoFaceTexture(new THREE.CanvasTexture(hc));
-  faceTextures.horror = horrorTex;
-  faceCanvases.horror = hc;
-  faceImageUrls.horror = hc.toDataURL('image/jpeg', 0.82);
-
-  if (state.figureExpression === 'horror' && typeof facePlaneMat !== 'undefined') {
-    facePlaneMat.map = faceTextures.horror;
-    facePlaneMat.needsUpdate = true;
-  }
-});
+const homePhoneGroup = new THREE.Group();
+const hPhoneBody = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.24), mHomePhone);
+hPhoneBody.position.y = 0.06;
+const hHandset = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.065, 0.085), mHomeDark);
+hHandset.position.set(0, 0.145, -0.03);
+homePhoneGroup.add(hPhoneBody, hHandset);
+homePhoneGroup.position.set(0.28, 0.72, -1.62);
+homeScene.add(homePhoneGroup);
 
 // ======================================================
-// 4. CENA THREE.JS (RENDER PIXELADO PS1)
+// 6. CENA B: ANEXO 4 (O JOGO PRINCIPAL)
 // ======================================================
-const canvas = $('game-canvas');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'low-power' });
-renderer.setPixelRatio(1);
-
-const RENDER_SCALE = 0.36; // Resolução baixa estilo PS1!
-function handleResize() {
-  const w = Math.max(240, Math.floor(window.innerWidth * RENDER_SCALE));
-  const h = Math.max(160, Math.floor(window.innerHeight * RENDER_SCALE));
-  renderer.setSize(w, h, false);
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-}
-
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x050606);
-scene.fog = new THREE.Fog(0x060706, 2.2, 8.8);
+scene.fog = new THREE.Fog(0x060706, 2.0, 8.6);
 
-const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.08, 25);
-camera.rotation.order = 'YXZ';
 const player = {
   pos: new THREE.Vector3(0, 1.52, 2.15),
   yaw: 0,
   pitch: -0.04,
 };
-camera.position.copy(player.pos);
 
-handleResize();
-window.addEventListener('resize', handleResize);
+const matWall = new THREE.MeshStandardMaterial({ map: texWallAnexo, roughness: 1, metalness: 0 });
+const matFloor = new THREE.MeshStandardMaterial({ map: texFloor, roughness: 1, metalness: 0 });
+const matCeiling = new THREE.MeshStandardMaterial({ map: texCeil, roughness: 1, metalness: 0 });
+const matWood = new THREE.MeshStandardMaterial({ map: texWood, roughness: 1, metalness: 0 });
+const matMetal = new THREE.MeshStandardMaterial({ color: 0x676e68, roughness: 0.9, metalness: 0.2 });
+const matDark = new THREE.MeshStandardMaterial({ map: texDark, roughness: 1, metalness: 0 });
+const matPhone = new THREE.MeshStandardMaterial({ map: texPhone, roughness: 1, metalness: 0 });
+const matLampShade = new THREE.MeshBasicMaterial({ map: texLamp, side: THREE.DoubleSide });
 
-// Materiais foscos estilo PS1 (roughness 1, metalness 0)
-const matWall = new THREE.MeshStandardMaterial({ map: textures.wall, roughness: 1, metalness: 0 });
-const matFloor = new THREE.MeshStandardMaterial({ map: textures.floor, roughness: 1, metalness: 0 });
-const matCeiling = new THREE.MeshStandardMaterial({ color: 0x1d1f1b, roughness: 1, metalness: 0 });
-const matWood = new THREE.MeshStandardMaterial({ map: textures.wood, roughness: 1, metalness: 0 });
-const matMetal = new THREE.MeshStandardMaterial({ color: 0x626862, roughness: 0.9, metalness: 0.2 });
-const matDark = new THREE.MeshStandardMaterial({ color: 0x181a18, roughness: 1, metalness: 0 });
-const matPhone = new THREE.MeshStandardMaterial({ map: textures.phone, roughness: 1, metalness: 0 });
-const matLampShade = new THREE.MeshBasicMaterial({ color: 0xf4cf6b });
-
-// Iluminação
-const ambient = new THREE.AmbientLight(0x2d332f, 0.42);
+const ambient = new THREE.AmbientLight(0x2d332f, 0.45);
 scene.add(ambient);
 
 const lampLight = new THREE.PointLight(0xffcb66, 3.6, 8.5, 1.6);
@@ -730,8 +734,8 @@ const emergencyLight = new THREE.PointLight(0x70c778, 0.0, 7.5, 1.8);
 emergencyLight.position.set(2.35, 1.65, -0.35);
 scene.add(emergencyLight);
 
-// Lanterna presa na câmera + mão/braço simples do Técnico (uniforme azul-escuro)
-const flashlight = new THREE.SpotLight(0xfff1cc, 0, 10, Math.PI / 5.4, 0.55, 1.4);
+// Lanterna + braço do Técnico na câmera (usada no Anexo 4)
+const flashlight = new THREE.SpotLight(0xfff1cc, 0, 10, Math.PI / 5.2, 0.55, 1.4);
 flashlight.position.set(0.14, -0.08, 0);
 flashlight.target.position.set(0, -0.05, -3);
 camera.add(flashlight);
@@ -742,31 +746,26 @@ const sleeveMesh = new THREE.Mesh(
   new THREE.BoxGeometry(0.12, 0.12, 0.36),
   new THREE.MeshStandardMaterial({ color: 0x1e2836, roughness: 1, metalness: 0 })
 );
-sleeveMesh.position.set(0.32, -0.26, -0.34);
+sleeveMesh.position.set(0.28, -0.28, -0.34);
 const torchBody = new THREE.Mesh(
   new THREE.CylinderGeometry(0.032, 0.038, 0.2, 6),
   new THREE.MeshStandardMaterial({ color: 0x222424, roughness: 0.9, metalness: 0.2 })
 );
 torchBody.rotation.x = Math.PI / 2;
-torchBody.position.set(0.32, -0.22, -0.5);
+torchBody.position.set(0.28, -0.24, -0.5);
 playerHandGroup.add(sleeveMesh, torchBody);
 camera.add(playerHandGroup);
 scene.add(camera);
 
-// ======================================================
-// 5. CONSTRUÇÃO DA SALA (ANEXO 4 — ESTILO SUMMER 85)
-// ======================================================
 const ROOM = { w: 6.2, h: 3.0, d: 6.2 };
 const interactables = [];
-
-function registerInteractable(obj, label, id, distance = 2.9) {
+function registerInteractable(obj, label, id, distance = 3.1) {
   obj.userData.interactId = id;
   obj.userData.label = label;
   obj.userData.maxDist = distance;
   interactables.push(obj);
 }
 
-// Piso, teto e paredes
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.w, ROOM.d), matFloor);
 floor.rotation.x = -Math.PI / 2;
 scene.add(floor);
@@ -796,7 +795,7 @@ rightWall.rotation.y = -Math.PI / 2;
 rightWall.position.set(ROOM.w / 2, ROOM.h / 2, 0);
 scene.add(rightWall);
 
-// Mesa principal (estilo nightstand/escrivaninha Summer 85)
+// Mesa Anexo 4
 const deskGroup = new THREE.Group();
 const deskTop = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.1, 0.9), matWood);
 deskTop.position.set(0, 0.82, 0);
@@ -809,18 +808,15 @@ deskGroup.add(deskTop);
 deskGroup.position.set(-0.2, 0, -2.25);
 scene.add(deskGroup);
 
-// Abajur emissor amarelo
 const lampGroup = new THREE.Group();
 const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.13, 0.28, 6), matDark);
 lampBase.position.y = 0.14;
 const lampShade = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 0.22, 8, 1, true), matLampShade);
-lampShade.material.side = THREE.DoubleSide;
 lampShade.position.y = 0.36;
 lampGroup.add(lampBase, lampShade);
 lampGroup.position.set(-0.95, 0.87, -2.18);
 scene.add(lampGroup);
 
-// Telefone fixo (Summer 85!)
 const phoneGroup = new THREE.Group();
 const phoneBody = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.26), matPhone);
 phoneBody.position.y = 0.07;
@@ -829,9 +825,9 @@ handset.position.set(0, 0.16, -0.04);
 phoneGroup.add(phoneBody, handset);
 phoneGroup.position.set(-0.25, 0.87, -2.18);
 scene.add(phoneGroup);
-registerInteractable(phoneBody, '[E] ATENDER TELEFONE', 'phone', 3.4);
+registerInteractable(phoneBody, 'ATENDER TELEFONE', 'phone', 3.5);
 
-// Haste metálica vibrando (referência real à espada de esgrima de Vic Tandy!)
+// Haste metálica (Vic Tandy 1998)
 const vice = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 0.16), matMetal);
 vice.position.set(0.55, 0.92, -2.2);
 scene.add(vice);
@@ -840,17 +836,17 @@ foilBlade.geometry.translate(0, 0.41, 0);
 foilBlade.position.set(0.55, 0.97, -2.2);
 scene.add(foilBlade);
 
-// Medidor de frequência (Hz)
+// Medidor Hz
 const meterBox = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.32, 0.08), matDark);
 meterBox.position.set(0.55, 1.56, -3.05);
 scene.add(meterBox);
 const meterScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.27), new THREE.MeshBasicMaterial({ map: meterTex }));
 meterScreen.position.set(0.55, 1.56, -3.005);
 scene.add(meterScreen);
-registerInteractable(meterScreen, '[E] LER MEDIDOR Hz', 'meter', 3.4);
+registerInteractable(meterScreen, 'LER MEDIDOR Hz', 'meter', 3.5);
 
-// Exaustor na parede esquerda (a causa do 18.98 Hz)
-const fanFrame = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.92, 0.92), matDark);
+// Exaustor parede esquerda
+const fanFrame = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.92, 0.92), new THREE.MeshStandardMaterial({ map: texVent, roughness: 1 }));
 fanFrame.position.set(-3.04, 1.95, -0.8);
 scene.add(fanFrame);
 const fanBlades = new THREE.Group();
@@ -864,12 +860,12 @@ for (let i = 0; i < 4; i++) {
 fanBlades.position.set(-2.96, 1.95, -0.8);
 scene.add(fanBlades);
 
-const fanSwitch = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.24, 0.16), new THREE.MeshStandardMaterial({ color: 0xb93c32, roughness: 1 }));
+const fanSwitch = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.24, 0.16), new THREE.MeshStandardMaterial({ map: texRed, roughness: 1 }));
 fanSwitch.position.set(-3.04, 1.24, -0.8);
 scene.add(fanSwitch);
-registerInteractable(fanSwitch, '[E] DESLIGAR EXAUSTOR', 'fan', 3.0);
+registerInteractable(fanSwitch, 'DESLIGAR EXAUSTOR', 'fan', 3.2);
 
-// Painel / Caixa de força na parede direita
+// Caixa de força parede direita
 const panelBox = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.85, 0.65), matDark);
 panelBox.position.set(3.02, 1.48, -0.35);
 scene.add(panelBox);
@@ -878,96 +874,77 @@ led1.position.set(2.93, 1.72, -0.48);
 const led2 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 0.08), new THREE.MeshBasicMaterial({ color: 0xd94a3d }));
 led2.position.set(2.93, 1.72, -0.22);
 scene.add(led1, led2);
-registerInteractable(panelBox, '[E] CAIXA DE FORÇA', 'panel', 3.2);
+registerInteractable(panelBox, 'CAIXA DE FORÇA', 'panel', 3.3);
 
-// Estante com Fusível 1
+// Estante + Fusível 1
 const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.35, 0.45), matWood);
 shelf.position.set(2.45, 0.675, 2.25);
 scene.add(shelf);
-
 const fuseMat = new THREE.MeshBasicMaterial({ color: 0xffe066 });
 const fuse1 = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.22, 6), fuseMat);
 fuse1.rotation.z = Math.PI / 2;
 fuse1.position.set(2.38, 1.4, 2.2);
-fuse1.visible = false; // aparece no Ato 2
+fuse1.visible = false;
 scene.add(fuse1);
-registerInteractable(fuse1, '[E] PEGAR FUSÍVEL', 'fuse1', 3.2);
+registerInteractable(fuse1, 'PEGAR FUSÍVEL', 'fuse1', 3.3);
 
-// Fusível 2 no canto perto da janela/exaustor
+// Caixote + Fusível 2
 const crate = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.48, 0.55), matWood);
 crate.position.set(-2.35, 0.24, 1.75);
 scene.add(crate);
-
 const fuse2 = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.22, 6), fuseMat);
 fuse2.rotation.z = Math.PI / 2;
 fuse2.position.set(-2.35, 0.54, 1.75);
 fuse2.visible = false;
 scene.add(fuse2);
-registerInteractable(fuse2, '[E] PEGAR FUSÍVEL', 'fuse2', 3.2);
+registerInteractable(fuse2, 'PEGAR FUSÍVEL', 'fuse2', 3.3);
 
-// Janela noturna na parede esquerda/fundo
-const winMesh = new THREE.Mesh(
-  new THREE.PlaneGeometry(1.45, 1.25),
-  new THREE.MeshBasicMaterial({ map: textures.windowNight })
-);
+const winMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 1.25), new THREE.MeshBasicMaterial({ map: texWindow }));
 winMesh.position.set(-1.95, 1.72, -3.07);
 scene.add(winMesh);
 
-// Porta trancada na parede de trás (atrás do jogador)
-const doorMesh = new THREE.Mesh(
-  new THREE.PlaneGeometry(1.05, 2.15),
-  new THREE.MeshStandardMaterial({ map: textures.door, roughness: 1, metalness: 0 })
-);
+const doorMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 2.15), new THREE.MeshStandardMaterial({ map: texDoor, roughness: 1, metalness: 0 }));
 doorMesh.rotation.y = Math.PI;
 doorMesh.position.set(0.0, 1.075, 3.07);
 scene.add(doorMesh);
-registerInteractable(doorMesh, '[E] PORTA (TRANCADA)', 'door', 2.8);
+registerInteractable(doorMesh, 'PORTA (TRANCADA)', 'door', 3.0);
 
 // ======================================================
-// 6. A FIGURA PERIFÉRICA (2,10 m • BRAÇOS LONGOS • CABEÇA TORTA • ROSTO 2D)
+// 7. A FIGURA PERIFÉRICA (MODELO REAL DO GITHUB GLB!)
 // ======================================================
 const figure = new THREE.Group();
-const figClothMat = new THREE.MeshStandardMaterial({ color: 0x111214, roughness: 1, metalness: 0 });
-const figSkinMat = new THREE.MeshStandardMaterial({ color: 0x878784, roughness: 1, metalness: 0 });
-
-// Pernas extremamente finas e altas
-const legL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.02, 0.12), figClothMat);
-legL.position.set(-0.1, 0.51, 0);
-const legR = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.02, 0.12), figClothMat);
-legR.position.set(0.1, 0.51, 0);
-
-// Tronco esguio
-const torso = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.72, 0.18), figClothMat);
-torso.position.y = 1.38;
-
-// Braços ligeiramente compridos demais (chegam abaixo do joelho)
-const armL = new THREE.Mesh(new THREE.BoxGeometry(0.085, 1.06, 0.085), figSkinMat);
-armL.position.set(-0.25, 1.18, 0.03);
-armL.rotation.z = 0.06;
-const armR = new THREE.Mesh(new THREE.BoxGeometry(0.085, 1.06, 0.085), figSkinMat);
-armR.position.set(0.25, 1.18, 0.03);
-armR.rotation.z = -0.06;
-
-// Cabeça inclinada alguns graus + rosto 2D plano (contraste perturbador)
-const headGroup = new THREE.Group();
-headGroup.position.set(0, 1.93, 0.02); // Topo ~2,10 m
-headGroup.rotation.z = 0.19; // Cabeça levemente torta
-const head = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.34, 0.25), figSkinMat);
-const facePlaneMat = new THREE.MeshBasicMaterial({ map: faceTextures.neutral });
-const facePlane = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.31), facePlaneMat);
-facePlane.position.set(0, 0, 0.13);
-headGroup.add(head, facePlane);
-
-figure.add(legL, legR, torso, armL, armR, headGroup);
 figure.visible = false;
 scene.add(figure);
 
-function setFigureExpression(expr) {
-  if (state.figureExpression === expr) return;
-  state.figureExpression = expr;
-  facePlaneMat.map = faceTextures[expr] || faceTextures.neutral;
-  facePlaneMat.needsUpdate = true;
-}
+// Carrega o modelo 3D real CC0 baixado do GitHub (M3-org/retro3d-assets -> Creature.fbx posada!)
+const gltfLoader = new GLTFLoader();
+gltfLoader.load(
+  './assets/models/figura_periferica_official.glb',
+  (gltf) => {
+    const model = gltf.scene;
+    model.traverse((node) => {
+      if (node.isMesh && node.material) {
+        if (node.material.map) {
+          node.material.map.magFilter = THREE.NearestFilter;
+          node.material.map.minFilter = THREE.NearestFilter;
+        }
+        node.material.roughness = 1;
+        node.material.metalness = 0;
+        node.material.flatShading = true;
+      }
+    });
+    // Modelo olha para -Z no Blender -> rotaciona 180° em Y para lookAt funcionar certinho
+    model.rotation.y = Math.PI;
+    figure.add(model);
+  },
+  undefined,
+  () => {
+    // Fallback leve caso falhe
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.95, 0.2), matDark);
+    body.position.y = 0.98;
+    figure.add(body);
+  }
+);
 
 function applyFigureStage(stage) {
   state.figureStage = stage;
@@ -978,21 +955,14 @@ function applyFigureStage(stage) {
   }
   figure.visible = true;
   if (stage === 1) {
-    // 1a aparição: perto da janela (parece lá fora, mas já está dentro!)
     figure.position.set(-2.35, 0, -2.35);
-    setFigureExpression('neutral');
   } else if (stage === 2) {
-    // 2a aparição: perto da porta
     figure.position.set(0.25, 0, 2.38);
-    setFigureExpression('faceless'); // em algumas aparições, sem rosto!
   } else if (stage === 3) {
-    // Clímax: ao lado da escrivaninha
     figure.position.set(-1.38, 0, -1.62);
-    setFigureExpression('horror');
   }
 }
 
-// Regra de ouro: o jogador NUNCA vê a criatura caminhar ou sumir diante dos olhos.
 function placeFigureStage(stage, forceNow = false) {
   if (forceNow || !figure.visible || stage === 0) {
     applyFigureStage(stage);
@@ -1007,11 +977,122 @@ function isFigureInCenterView() {
   if (!figure.visible) return false;
   camera.getWorldDirection(camDir);
   figDir.copy(figure.position).add(new THREE.Vector3(0, 1.5, 0)).sub(camera.position).normalize();
-  return camDir.dot(figDir) > 0.62;
+  return camDir.dot(figDir) > 0.6;
 }
 
 // ======================================================
-// 7. CONTROLES (PC + CELULAR)
+// 8. ROTEIRO DO TELEFONEMA NA CASA (ESTILO PUPPET COMBO)
+// ======================================================
+const homeCallLines = [
+  { who: 'supervisor', speaker: 'SUPERVISOR — RAMAL 04', text: 'Alô? Desculpa ligar quase duas da manhã...' },
+  { who: 'player', speaker: 'VOCÊ', text: 'Oi... aconteceu algum problema lá no bloco?' },
+  { who: 'supervisor', speaker: 'SUPERVISOR — RAMAL 04', text: 'No Anexo 4. O técnico da madrugada abandonou o posto de novo.' },
+  { who: 'supervisor', speaker: 'SUPERVISOR — RAMAL 04', text: 'O pessoal diz que sente calafrios e vê um vulto cinza no canto do olho.' },
+  { who: 'player', speaker: 'VOCÊ', text: 'Deve ser o exaustor novo vibrando... eu passo lá agora.' },
+  { who: 'supervisor', speaker: 'SUPERVISOR — RAMAL 04', text: 'Só lê o medidor de 18.98 Hz, desliga o exaustor e vai embora. Não olha pro canto do olho.' },
+];
+
+let callIndex = 0;
+let typingWords = [];
+let typedCount = 0;
+let typeInterval = null;
+let waitingForAdvance = false;
+
+function startHomePrologue() {
+  state.mode = 'home_approach';
+  state.homeTimer = 0;
+  state.phoneRinging = true;
+  playerHandGroup.visible = false;
+  flashlight.intensity = 0;
+
+  ui.titleScreen.classList.add('hidden');
+  ui.homeHud.classList.remove('hidden');
+  ui.homeAnswerDock.classList.add('hidden');
+  ui.puppetDialogue.classList.add('hidden');
+
+  hHandset.position.set(0, 0.145, -0.03);
+  hHandset.rotation.set(0, 0, 0);
+
+  audio.setRainVolume(0.24);
+  audio.start10BitHorrorMusic(0.16);
+  audio.setDreadFrequency(0.0);
+  audio.startRingLoop();
+}
+
+function answerHomePhone() {
+  if (state.mode !== 'home_approach') return;
+  state.mode = 'home_call';
+  state.phoneRinging = false;
+  audio.stopRingLoop();
+  audio.playClick(760);
+
+  // Tira fone do gancho na cena 3D da casa
+  hHandset.position.set(-0.08, 0.08, 0.14);
+  hHandset.rotation.y = 0.55;
+
+  ui.homeAnswerDock.classList.add('hidden');
+  ui.puppetDialogue.classList.remove('hidden');
+  callIndex = 0;
+  playCallLine(callIndex);
+}
+
+function playCallLine(idx) {
+  if (typeInterval) clearInterval(typeInterval);
+  const line = homeCallLines[idx];
+  ui.puppetSpeaker.textContent = line.speaker;
+  ui.puppetDialogue.classList.toggle('player-turn', line.who === 'player');
+  ui.puppetText.textContent = '';
+  ui.puppetNextHint.classList.add('hidden');
+  waitingForAdvance = false;
+
+  // Typewriter PALAVRA POR PALAVRA com efeito sonoro em cada palavra!
+  typingWords = line.text.split(' ');
+  typedCount = 0;
+
+  typeInterval = setInterval(() => {
+    if (typedCount < typingWords.length) {
+      ui.puppetText.textContent += (typedCount > 0 ? ' ' : '') + typingWords[typedCount];
+      audio.playWordBlip(line.who);
+      typedCount++;
+    } else {
+      clearInterval(typeInterval);
+      typeInterval = null;
+      waitingForAdvance = true;
+      ui.puppetNextHint.classList.remove('hidden');
+    }
+  }, 155);
+}
+
+function advanceHomeCall() {
+  if (state.mode !== 'home_call') return;
+  // Se ainda está digitando, completa a frase de uma vez
+  if (!waitingForAdvance) {
+    if (typeInterval) clearInterval(typeInterval);
+    typeInterval = null;
+    ui.puppetText.textContent = homeCallLines[callIndex].text;
+    waitingForAdvance = true;
+    ui.puppetNextHint.classList.remove('hidden');
+    return;
+  }
+
+  callIndex++;
+  if (callIndex < homeCallLines.length) {
+    playCallLine(callIndex);
+  } else {
+    // Fim do telefonema -> Mensagem explicativa com SOM ESTILO ANTIGRAVITY!
+    state.mode = 'briefing';
+    ui.homeHud.classList.add('hidden');
+    ui.briefingScreen.classList.remove('hidden');
+    audio.playAntigravityNotify();
+    audio.setMusicVolume(0.08);
+  }
+}
+
+ui.answerHomePhoneBtn.addEventListener('click', answerHomePhone);
+ui.puppetDialogue.addEventListener('click', advanceHomeCall);
+
+// ======================================================
+// 9. CONTROLES (1 MÃO NO CELULAR + PC)
 // ======================================================
 const keys = {};
 let isPointerLocked = false;
@@ -1023,6 +1104,10 @@ const moveStick = { x: 0, y: 0, activeId: null, originX: 0, originY: 0 };
 
 window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
+  if (state.mode === 'home_call' && (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE')) {
+    advanceHomeCall();
+    return;
+  }
   if (state.mode !== 'playing') return;
   if (e.code === 'KeyE') interact();
   if (e.code === 'KeyF') toggleFlashlight();
@@ -1033,14 +1118,11 @@ window.addEventListener('keyup', (e) => {
 });
 
 document.addEventListener('pointerlockchange', () => {
-  isPointerLocked = document.pointerLockElement === canvas;
+  isPointerLocked = document.pointerLockElement === ui.canvas;
 });
 
-canvas.addEventListener('mousedown', (e) => {
-  if (state.mode !== 'playing' || isTouchDevice) return;
-  if (!isPointerLocked && canvas.requestPointerLock) {
-    canvas.requestPointerLock();
-  }
+ui.canvas.addEventListener('mousedown', (e) => {
+  if (state.mode !== 'playing') return;
   lookDragging = true;
   lastLookX = e.clientX;
   lastLookY = e.clientY;
@@ -1060,13 +1142,13 @@ window.addEventListener('mousemove', (e) => {
     const dy = e.clientY - lastLookY;
     lastLookX = e.clientX;
     lastLookY = e.clientY;
-    player.yaw -= dx * 0.0045;
-    player.pitch -= dy * 0.0038;
+    player.yaw -= dx * 0.0052;
+    player.pitch -= dy * 0.0044;
   }
   player.pitch = Math.max(-1.05, Math.min(1.05, player.pitch));
 });
 
-// Touch: joystick esquerdo
+// Joystick touch (ergonômico para 1 polegar)
 ui.joystickZone.addEventListener('touchstart', (e) => {
   const t = e.changedTouches[0];
   moveStick.activeId = t.identifier;
@@ -1087,8 +1169,8 @@ window.addEventListener('touchmove', (e) => {
       const dy = t.clientY - lastLookY;
       lastLookX = t.clientX;
       lastLookY = t.clientY;
-      player.yaw -= dx * 0.0062;
-      player.pitch = Math.max(-1.05, Math.min(1.05, player.pitch - dy * 0.0052));
+      player.yaw -= dx * 0.0068;
+      player.pitch = Math.max(-1.05, Math.min(1.05, player.pitch - dy * 0.0055));
       e.preventDefault();
     }
   }
@@ -1102,14 +1184,11 @@ window.addEventListener('touchend', (e) => {
       moveStick.y = 0;
       ui.joystickKnob.style.transform = 'translate(0, 0)';
     }
-    if (t.identifier === lookTouchId) {
-      lookTouchId = null;
-    }
+    if (t.identifier === lookTouchId) lookTouchId = null;
   }
 });
 
-// Touch: olhar arrastando no canvas
-canvas.addEventListener('touchstart', (e) => {
+ui.canvas.addEventListener('touchstart', (e) => {
   if (state.mode !== 'playing') return;
   for (const t of e.changedTouches) {
     if (lookTouchId === null && t.identifier !== moveStick.activeId) {
@@ -1143,7 +1222,7 @@ ui.btnFlashlight.addEventListener('click', () => {
 });
 
 // ======================================================
-// 8. INTERAÇÕES & PROGRESSÃO (ROTEIRO DE DOPAMINA)
+// 10. INTERAÇÕES DO ANEXO 4 & FINAIS
 // ======================================================
 const raycaster = new THREE.Raycaster();
 const centerNDC = new THREE.Vector2(0, 0);
@@ -1154,7 +1233,7 @@ function updateTarget() {
   let best = null;
   for (const h of hits) {
     if (!h.object.visible) continue;
-    if (h.distance <= (h.object.userData.maxDist || 3.0)) {
+    if (h.distance <= (h.object.userData.maxDist || 3.1)) {
       best = h.object;
       break;
     }
@@ -1163,14 +1242,14 @@ function updateTarget() {
   if (best && state.mode === 'playing') {
     let label = best.userData.label;
     if (best.userData.interactId === 'fan') {
-      label = state.fanOn ? '[E] DESLIGAR EXAUSTOR' : '[E] RELIGAR EXAUSTOR';
+      label = state.fanOn ? 'DESLIGAR EXAUSTOR' : 'RELIGAR EXAUSTOR';
     } else if (best.userData.interactId === 'phone') {
-      label = state.phoneRinging ? '[E] ATENDER TELEFONE' : '[E] TELEFONE (MUDO)';
+      label = state.phoneRinging ? 'ATENDER TELEFONE' : 'TELEFONE (MUDO)';
     } else if (best.userData.interactId === 'panel') {
       label =
         state.fusesCollected > state.fusesInstalled
-          ? '[E] INSTALAR FUSÍVEL'
-          : `[E] PAINEL (${state.fusesInstalled}/2)`;
+          ? 'INSTALAR FUSÍVEL'
+          : `PAINEL (${state.fusesInstalled}/2)`;
     }
     ui.promptPill.textContent = label;
     ui.promptPill.classList.remove('hidden');
@@ -1188,7 +1267,7 @@ function toggleFlashlight() {
     return;
   }
   state.flashlightOn = !state.flashlightOn;
-  flashlight.intensity = state.flashlightOn ? 4.4 : 0;
+  flashlight.intensity = state.flashlightOn ? 4.5 : 0;
   audio.playClick(state.flashlightOn ? 780 : 480);
 }
 
@@ -1205,23 +1284,15 @@ function interact() {
       audio.playClick(700);
       handset.position.set(0, 0.08, 0.14);
       handset.rotation.y = 0.4;
-      showSubtitle(
-        'SUPERVISOR — 1ª LIGAÇÃO',
-        '"Você chegou ao Anexo 4? Só desligue o exaustor e registre a frequência."',
-        6.5
-      );
+      showSubtitle('SUPERVISOR — 1ª LIGAÇÃO', '"Você chegou ao Anexo 4? Só desligue o exaustor e registre a frequência."', 6.5);
       setObjective('VERIFIQUE O MEDIDOR DE Hz E DESLIGUE O EXAUSTOR');
     } else if (state.phoneStep === 2 && state.phoneRinging) {
       state.phoneRinging = false;
       state.phoneStep = 3;
       audio.stopRingLoop();
       audio.playClick(520);
-      showSubtitle(
-        'SUPERVISOR — 2ª LIGAÇÃO',
-        '"Você ainda está aí? Não deveria ter desligado."',
-        5.8
-      );
-      placeFigureStage(2); // move quando sair do foco!
+      showSubtitle('SUPERVISOR — 2ª LIGAÇÃO', '"Você ainda está aí? Não deveria ter desligado."', 5.8);
+      placeFigureStage(2);
       setObjective('ENCONTRE E INSTALE O ÚLTIMO FUSÍVEL');
     } else if (state.phoneStep === 4 && state.phoneRinging) {
       state.phoneRinging = false;
@@ -1230,16 +1301,12 @@ function interact() {
       audio.playStinger();
       triggerFlash(0.45);
       state.cameraShake = 0.22;
-      showSubtitle(
-        'LINHA DESCONHECIDA — 3ª LIGAÇÃO',
-        '"Por que você desligou o ventilador?"',
-        5.5
-      );
+      showSubtitle('LINHA DESCONHECIDA — 3ª LIGAÇÃO', '"Por que você desligou o ventilador?"', 5.5);
       placeFigureStage(3);
       setObjective('FAÇA SUA ESCOLHA');
     } else {
       audio.playClick(320);
-      showSubtitle('TELEFONE', 'Só estática e uma respiração muito baixa do outro lado.', 3.2);
+      showSubtitle('TELEFONE', 'Só estática e uma respiração baixa do outro lado.', 3.2);
     }
     return;
   }
@@ -1248,54 +1315,41 @@ function interact() {
     audio.playClick(820);
     state.checkedMeter = true;
     if (state.fanOn) {
-      showSubtitle(
-        'REGISTRO — 1998',
-        'Onda estacionária: 18.98 Hz. Mesma faixa de ressonância do globo ocular humano (caso Coventry).',
-        6.0
-      );
+      showSubtitle('REGISTRO — 1998', 'Onda estacionária: 18.98 Hz. Ressonância ocular (caso Coventry).', 5.5);
       if (state.act === 1) setObjective('DESLIGUE O EXAUSTOR (PAREDE ESQUERDA)');
     } else if (state.act === 4) {
       showSubtitle('REGISTRO', '0.00 Hz — SILÊNCIO. Mas a haste metálica ainda vibra.', 4.5);
     } else {
-      showSubtitle('REGISTRO', `Anomalia: ${state.targetHz.toFixed(2)} Hz mesmo sem ventilação.`, 4.5);
+      showSubtitle('REGISTRO', `Anomalia: ${state.targetHz.toFixed(2)} Hz sem ventilação.`, 4.5);
     }
     return;
   }
 
   if (id === 'fan') {
     if (state.fanOn) {
-      // VIRADA DO ATO 1 -> ATO 2!
       state.fanOn = false;
       state.act = 2;
       state.lampOn = false;
       state.tension = 0.55;
       state.targetHz = 0.0;
-      audio.setFan(false);
       audio.playClick(240);
       triggerFlash(0.35);
-      // Liga lanterna automaticamente para evitar frustração
       state.flashlightOn = true;
-      flashlight.intensity = 4.4;
-      // Revela os 2 fusíveis e muda iluminação para atmosfera azulada fria!
+      flashlight.intensity = 4.5;
       fuse1.visible = true;
       fuse2.visible = true;
       ambient.color.setHex(0x1f2d42);
       ambient.intensity = 0.36;
       scene.fog.color.setHex(0x05080f);
-      // Primeira aparição da Figura Periférica (perto da janela — mas já dentro!)
       placeFigureStage(1, true);
       showToast('EXAUSTOR: OFF');
-      showSubtitle(
-        'SISTEMA',
-        'Silêncio absoluto. A luz amarela apagou — agora só o azul frio da janela. Use a lanterna (F / LUZ) e ache os 2 fusíveis.',
-        6.5
-      );
+      showSubtitle('SISTEMA', 'A luz apagou. Use a lanterna e ache os 2 fusíveis na sala.', 5.5);
       setObjective('ENCONTRE OS FUSÍVEIS (0/2)');
     } else if (state.act === 4) {
       openChoice();
     } else {
       audio.playClick(280);
-      showSubtitle('EXAUSTOR', 'Sem energia no painel. Precisa religar os 2 fusíveis primeiro.', 3.8);
+      showSubtitle('EXAUSTOR', 'Sem energia no painel. Instale os 2 fusíveis primeiro.', 3.6);
     }
     return;
   }
@@ -1305,8 +1359,7 @@ function interact() {
     state.fusesCollected += 1;
     audio.playClick(920);
     showToast(`FUSÍVEL COLETADO (${state.fusesCollected}/2)`);
-    ui.fuses.textContent = `FUSÍVEIS: ${state.fusesInstalled}/2 (BOLSO: ${state.fusesCollected - state.fusesInstalled})`;
-    setObjective('INSTALE O FUSÍVEL NA CAIXA DE FORÇA (PAREDE DIREITA)');
+    setObjective('INSTALE NA CAIXA DE FORÇA (PAREDE DIREITA)');
     return;
   }
 
@@ -1325,11 +1378,10 @@ function interact() {
         placeFigureStage(2);
         audio.playFootstep(-0.75);
         showToast('FUSÍVEL 1/2 INSTALADO');
-        // Susto falso: telefone toca de novo!
         state.phoneStep = 2;
         state.phoneRinging = true;
         audio.startRingLoop();
-        setObjective('O TELEFONE ESTÁ TOCANDO — OU PROCURE O FUSÍVEL 2/2');
+        setObjective('ATENDA O TELEFONE OU ACHE O FUSÍVEL 2/2');
       } else {
         led2.material.color.setHex(0x5dd36a);
         emergencyLight.intensity = 2.8;
@@ -1338,36 +1390,31 @@ function interact() {
         state.targetHz = 0.0;
         state.tension = 0.92;
         state.lampOn = true;
-        lampLight.color.setHex(0x88aadd); // Retorno da luz agora frio/azulado
+        lampLight.color.setHex(0x88aadd);
         updateMeterTexture(0.0, true);
-        placeFigureStage(3, true); // Agora ela está ao lado da escrivaninha!
+        placeFigureStage(3, true);
         audio.playStinger();
-        triggerScareFrame(faceImageUrls.horror || faceCanvases.horror.toDataURL(), 140);
+        triggerScareFrame('./assets/textures_ps1/face_horror_ps1.png', 150);
         showToast('ENERGIA RESTAURADA — 0.00 Hz');
-        showSubtitle(
-          'ÚLTIMA LIGAÇÃO (SUA PRÓPRIA VOZ)',
-          '"Não atende. Não importa o que você escute. Não atende."',
-          5.0
-        );
+        showSubtitle('ÚLTIMA LIGAÇÃO (SUA VOZ)', '"Não atende. Não importa o que você escute. Não atende."', 5.0);
         setObjective('FAÇA SUA ESCOLHA');
       }
-      ui.fuses.textContent = `FUSÍVEIS: ${state.fusesInstalled}/2`;
     } else {
       audio.playClick(300);
-      showSubtitle('CAIXA DE FORÇA', `Faltam fusíveis (${state.fusesInstalled}/2). Procure na estante e no canto.`, 3.5);
+      showSubtitle('CAIXA DE FORÇA', `Faltam fusíveis (${state.fusesInstalled}/2). Procure na estante e no caixote.`, 3.5);
     }
     return;
   }
 
   if (id === 'door') {
     audio.playClick(200);
-    showSubtitle('PORTA', 'Trancada pelo lado de fora. O turno só acaba depois da leitura.', 3.2);
+    showSubtitle('PORTA', 'Trancada pelo lado de fora. Termine a leitura primeiro.', 3.2);
   }
 }
 
 function openChoice() {
   state.mode = 'choice';
-  if (document.pointerLockElement === canvas) document.exitPointerLock();
+  if (document.pointerLockElement === ui.canvas) document.exitPointerLock();
   ui.hud.classList.add('hidden');
   ui.choiceScreen.classList.remove('hidden');
 }
@@ -1379,30 +1426,30 @@ function finishGame(ending) {
   ui.endingScreen.classList.remove('hidden');
 
   if (ending === 'A') {
-    audio.setFan(true);
+    audio.setDreadFrequency(0.35);
     audio.playClick(760);
-    triggerScareFrame(faceImageUrls.wide || faceCanvases.wide.toDataURL(), 110);
+    triggerScareFrame('./assets/face_wide.jpg', 120);
     ui.endingTag.textContent = 'FINAL A — RELATÓRIO ARQUIVADO';
     ui.endingTitle.textContent = 'RESSONÂNCIA MECÂNICA';
     ui.endingText.textContent =
-      'Você religou o exaustor. O zumbido de 18.98 Hz voltou — e a figura sumiu. No papel oficial, tudo foi encerrado como "falha de ventilação". Mas você ainda sabe por que ela não queria o ar ligado.';
-    ui.endingMeta.textContent = 'Dica: tente o Final B para descobrir o que havia na linha.';
+      'Você religou o exaustor. O zumbido de 18.98 Hz voltou — e a figura sumiu. No papel oficial, foi só "falha de ventilação". Mas você ainda sabe por que ela não queria o ar ligado.';
+    ui.endingMeta.textContent = 'Jogue de novo e tente o Final B.';
   } else {
-    audio.setFan(false);
+    audio.setDreadFrequency(0.0);
     audio.playStinger();
-    triggerScareFrame(faceImageUrls.horror || faceCanvases.horror.toDataURL(), 240);
+    triggerScareFrame('./assets/textures_ps1/face_horror_ps1.png', 240);
     ui.endingTag.textContent = 'FINAL B — ANEXO APAGADO';
     ui.endingTitle.textContent = 'FREQUÊNCIA HUMANA DETECTADA';
     ui.endingText.textContent =
-      'Com a sala em 0.00 Hz, o telefone atendeu sozinho. Do outro lado não havia chiado — apenas a sua própria respiração. O exaustor nunca criou o vulto. Ele só impedia você de ouvi-lo chegar.';
-    ui.endingMeta.textContent = 'Dica: jogue novamente e religue o exaustor para ver o Final A.';
+      'Em 0.00 Hz, o telefone atendeu sozinho. Do outro lado não havia chiado — apenas a sua própria respiração. O exaustor nunca criou o vulto. Ele só impedia você de ouvi-lo chegar.';
+    ui.endingMeta.textContent = 'Jogue de novo e tente o Final A.';
   }
 }
 
 // ======================================================
-// 9. INÍCIO E REINÍCIO
+// 11. RESET & TRANSIÇÕES DE MENU
 // ======================================================
-function resetState() {
+function startAnexoGameplay() {
   state.mode = 'playing';
   state.act = 1;
   state.elapsed = 0;
@@ -1417,16 +1464,17 @@ function resetState() {
   state.fusesInstalled = 0;
   state.targetHz = 18.98;
   state.displayHz = 18.98;
-  state.tension = 0.25;
+  state.tension = 0.22;
   state.act4Timer = 0;
   state.cameraShake = 0;
   player.pos.set(0, 1.52, 2.15);
   player.yaw = 0;
   player.pitch = -0.04;
+  playerHandGroup.visible = true;
   flashlight.intensity = 0;
   emergencyLight.intensity = 0;
   ambient.color.setHex(0x2d332f);
-  ambient.intensity = 0.42;
+  ambient.intensity = 0.45;
   scene.fog.color.setHex(0x060706);
   lampLight.color.setHex(0xffcb66);
   lampLight.intensity = 3.6;
@@ -1436,69 +1484,107 @@ function resetState() {
   fuse2.visible = false;
   handset.position.set(0, 0.16, -0.04);
   handset.rotation.y = 0;
-  placeFigureStage(0);
+  placeFigureStage(0, true);
   updateMeterTexture(18.98, false);
-  ui.fuses.textContent = 'FUSÍVEIS: 0/2';
-  ui.battery.textContent = 'LANTERNA: 100%';
-  ui.hz.textContent = '18.98';
-  setObjective('ATENDA O TELEFONE');
+  setObjective('ATENDA O TELEFONE NO ANEXO 4');
   ui.subtitleBox.classList.add('hidden');
   ui.toast.classList.add('hidden');
+
+  ui.briefingScreen.classList.add('hidden');
+  ui.endingScreen.classList.add('hidden');
+  ui.hud.classList.remove('hidden');
+
+  // No Anexo 4: música 10-bit cai para quase zero e 18.98 Hz só entra em momentos de medo!
+  audio.setMusicVolume(0.0001);
+  audio.setRainVolume(0.10);
+  audio.setDreadFrequency(0.0);
+  audio.startRingLoop();
 }
+
+// Botão do menu para ativar música 10-bit + eco da ressonância + chuva já na tela inicial!
+ui.audioToggleBtn.addEventListener('click', () => {
+  audio.init();
+  audio.playClick(580);
+  audio.setRainVolume(0.22);
+  audio.start10BitHorrorMusic(0.24);
+  audio.setDreadFrequency(0.38); // Eco suave da ressonância no início!
+});
 
 ui.startBtn.addEventListener('click', () => {
   audio.init();
-  audio.playClick(640);
-  ui.titleScreen.classList.add('hidden');
-  ui.introScreen.classList.remove('hidden');
+  audio.playClick(740);
+  startHomePrologue();
 });
 
-ui.enterBtn.addEventListener('click', () => {
-  audio.init();
+ui.enterAnexoBtn.addEventListener('click', () => {
   audio.playClick(780);
-  ui.introScreen.classList.add('hidden');
-  if (ui.menuVideo) {
-    ui.menuVideo.pause();
-    ui.menuVideo.classList.add('hidden');
-  }
-  ui.hud.classList.remove('hidden');
-  resetState();
-  audio.setFan(true);
-  audio.setDreadFrequency(0.0); // Começa sem drone contínuo!
-  audio.startRingLoop();
+  triggerFlash(0.45);
+  startAnexoGameplay();
 });
 
 ui.choiceABtn.addEventListener('click', () => finishGame('A'));
 ui.choiceBBtn.addEventListener('click', () => finishGame('B'));
-
 ui.restartBtn.addEventListener('click', () => {
-  ui.endingScreen.classList.add('hidden');
-  ui.hud.classList.remove('hidden');
-  resetState();
-  audio.setFan(true);
-  audio.startRingLoop();
+  triggerFlash(0.35);
+  startAnexoGameplay();
 });
 
 // ======================================================
-// 10. LOOP PRINCIPAL
+// 12. LOOP PRINCIPAL
 // ======================================================
 let lastTime = performance.now();
 const forward = new THREE.Vector3();
 const right = new THREE.Vector3();
+const homeCamStart = new THREE.Vector3(-0.75, 1.38, 0.55);
+const homeCamPhone = new THREE.Vector3(0.08, 1.24, -0.78);
+const homeLookStart = new THREE.Vector3(-0.85, 1.15, -1.6);
+const homeLookPhone = new THREE.Vector3(0.32, 0.84, -1.62);
+const tempLook = new THREE.Vector3();
 
 function animate(now) {
   requestAnimationFrame(animate);
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
 
-  // Movimento suave da câmera no menu
+  // Granulação VHS viva sempre ativa!
+  const vhsStrength = state.mode === 'playing' ? state.tension : 0.25;
+  drawVhsNoise(vhsStrength);
+
+  if (state.flashTimer > 0) {
+    state.flashTimer -= dt;
+    if (state.flashTimer <= 0) ui.flash.style.opacity = '0';
+  }
+
+  // 1) Menu inicial
   if (state.mode === 'title') {
-    const t = now * 0.00035;
-    camera.position.set(Math.sin(t) * 0.85, 1.48, 1.4);
-    camera.lookAt(-0.1, 1.15, -2.2);
-    foilBlade.rotation.z = Math.sin(now * 0.06) * 0.055;
-    fanBlades.rotation.x += dt * 7.5;
-    renderer.render(scene, camera);
+    return;
+  }
+
+  // 2) Prólogo 3D na Casa do Personagem (câmera gira até o telefone tocando!)
+  if (state.mode === 'home_approach' || state.mode === 'home_call' || state.mode === 'briefing') {
+    state.homeTimer += dt;
+    const progress = Math.min(1, state.homeTimer / 3.2);
+    const ease = 1 - Math.pow(1 - progress, 3);
+
+    camera.position.lerpVectors(homeCamStart, homeCamPhone, ease);
+    camera.position.y += Math.sin(now * 0.002) * 0.012;
+    tempLook.lerpVectors(homeLookStart, homeLookPhone, ease);
+    camera.lookAt(tempLook);
+
+    // Telefone vibrando enquanto toca na casa
+    if (state.phoneRinging && state.mode === 'home_approach') {
+      homePhoneGroup.position.x = 0.28 + Math.sin(now * 0.095) * 0.012;
+    } else {
+      homePhoneGroup.position.x = 0.28;
+    }
+
+    // Mostra botão de atender quando a câmera foca no telefone
+    if (state.mode === 'home_approach' && progress >= 0.82 && ui.homeAnswerDock.classList.contains('hidden')) {
+      ui.homeAnswerDock.classList.remove('hidden');
+    }
+
+    homeLampLight.intensity = 3.0 + Math.sin(now * 0.009) * 0.18;
+    renderer.render(homeScene, camera);
     return;
   }
 
@@ -1507,16 +1593,14 @@ function animate(now) {
     return;
   }
 
+  // 3) Gameplay no Anexo 4
   state.elapsed += dt;
-
-  // Relógio VHS começando em 02:14:00
   const totalSec = 2 * 3600 + 14 * 60 + Math.floor(state.elapsed);
   const hh = String(Math.floor(totalSec / 3600)).padStart(2, '0');
   const mm = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
   const ss = String(totalSec % 60).padStart(2, '0');
   ui.clock.textContent = `${hh}:${mm}:${ss}`;
 
-  // Movimento do jogador (PC WASD + Celular Joystick)
   let moveX = moveStick.x;
   let moveY = moveStick.y;
   if (keys.KeyW || keys.ArrowUp) moveY -= 1;
@@ -1524,66 +1608,48 @@ function animate(now) {
   if (keys.KeyA || keys.ArrowLeft) moveX -= 1;
   if (keys.KeyD || keys.ArrowRight) moveX += 1;
 
-  const speed = 2.55;
+  const speed = 2.5;
   forward.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
   right.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
 
   if (Math.hypot(moveX, moveY) > 0.05) {
     const len = Math.hypot(moveX, moveY);
-    const nx = moveX / Math.max(1, len);
-    const ny = moveY / Math.max(1, len);
-    player.pos.addScaledVector(forward, -ny * speed * dt);
-    player.pos.addScaledVector(right, nx * speed * dt);
-    // Passos do jogador
+    player.pos.addScaledVector(forward, (-moveY / Math.max(1, len)) * speed * dt);
+    player.pos.addScaledVector(right, (moveX / Math.max(1, len)) * speed * dt);
     if (now - state.lastStepTime > 490) {
       state.lastStepTime = now;
       audio.playFootstep((Math.random() - 0.5) * 0.25);
     }
   }
 
-  // Limites da sala (colisão simples)
   player.pos.x = Math.max(-2.55, Math.min(2.55, player.pos.x));
   player.pos.z = Math.max(-1.62, Math.min(2.55, player.pos.z));
 
-  // Tremor leve na câmera (tensão)
   if (state.cameraShake > 0) state.cameraShake = Math.max(0, state.cameraShake - dt * 0.9);
   const sx = (Math.random() - 0.5) * state.cameraShake * 0.08;
   const sy = (Math.random() - 0.5) * state.cameraShake * 0.08;
   camera.position.set(player.pos.x + sx, player.pos.y + sy, player.pos.z);
   camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
 
-  // Exaustor e haste metálica (18.98 Hz!)
   if (state.fanOn) {
     fanBlades.rotation.x += dt * 8.2;
     foilBlade.rotation.z = Math.sin(now * 0.058) * 0.06;
   } else if (state.act === 4) {
-    // Clímax: mesmo com exaustor desligado, a haste vibra VIOLENTAMENTE
     foilBlade.rotation.z = Math.sin(now * 0.095) * 0.14;
   } else {
     foilBlade.rotation.z *= 0.92;
   }
 
-  // Telefone vibrando quando toca
-  if (state.phoneRinging) {
-    phoneGroup.position.x = -0.25 + Math.sin(now * 0.09) * 0.014;
-  } else {
-    phoneGroup.position.x = -0.25;
-  }
+  phoneGroup.position.x = state.phoneRinging ? -0.25 + Math.sin(now * 0.09) * 0.014 : -0.25;
 
-  // Luz do abajur (pisca no Ato 4!)
   if (state.lampOn) {
-    if (state.act === 4) {
-      lampLight.intensity = 2.6 + Math.sin(now * 0.025) * 1.1;
-    } else {
-      lampLight.intensity = 3.4 + Math.sin(now * 0.008) * 0.18;
-    }
+    lampLight.intensity = state.act === 4 ? 2.6 + Math.sin(now * 0.025) * 1.1 : 3.4 + Math.sin(now * 0.008) * 0.18;
   } else {
     lampLight.intensity = 0.0;
   }
 
-  // Bateria da lanterna
   if (state.flashlightOn) {
-    state.battery = Math.max(0, state.battery - dt * 1.8);
+    state.battery = Math.max(0, state.battery - dt * 1.6);
     if (state.battery === 0) {
       state.flashlightOn = false;
       flashlight.intensity = 0;
@@ -1592,83 +1658,64 @@ function animate(now) {
       flashlight.intensity = Math.random() > 0.25 ? 3.5 : 0.8;
     }
   }
-  ui.battery.textContent = `LANTERNA: ${Math.ceil(state.battery)}%`;
-  // Atualiza pilha diegética de 3 barras
-  if (ui.batteryBars) {
-    const bars = ui.batteryBars.querySelectorAll('.bar');
-    const lit = state.battery > 66 ? 3 : state.battery > 33 ? 2 : state.battery > 0 ? 1 : 0;
-    bars.forEach((b, i) => b.classList.toggle('on', i < lit));
-    ui.batteryBars.classList.toggle('low', state.battery <= 25);
-  }
-  // Atualiza ícones de fusíveis
-  if (ui.fuseIcons) {
-    const slots = ui.fuseIcons.querySelectorAll('.fuse-slot');
-    slots.forEach((s, i) => {
-      s.classList.toggle('installed', i < state.fusesInstalled);
-      s.classList.toggle('collected', i >= state.fusesInstalled && i < state.fusesCollected);
-    });
-  }
 
-  // Figura Periférica: NUNCA se move diante dos olhos; só troca de lugar fora do centro da visão!
+  // HUD diegético (pilha 3 barras + fusíveis)
+  const bars = ui.batteryBars.querySelectorAll('.bar');
+  const lit = state.battery > 66 ? 3 : state.battery > 33 ? 2 : state.battery > 0 ? 1 : 0;
+  bars.forEach((b, i) => b.classList.toggle('on', i < lit));
+  ui.batteryBars.classList.toggle('low', state.battery <= 25);
+
+  const slots = ui.fuseIcons.querySelectorAll('.fuse-slot');
+  slots.forEach((s, i) => {
+    s.classList.toggle('installed', i < state.fusesInstalled);
+    s.classList.toggle('collected', i >= state.fusesInstalled && i < state.fusesCollected);
+  });
+
+  // Figura Periférica: NUNCA se move diante dos olhos!
   if (state.figurePendingStage > 0 && !isFigureInCenterView()) {
     applyFigureStage(state.figurePendingStage);
   }
   if (figure.visible) {
     figure.lookAt(player.pos.x, 0, player.pos.z);
-    const dist = figure.position.distanceTo(player.pos);
-    if (dist < 2.2) {
-      setFigureExpression('horror');
-    } else if (state.figureStage === 2 && !isFigureInCenterView()) {
-      setFigureExpression('faceless');
-    } else if (state.act >= 3) {
-      setFigureExpression('wide');
-    }
   }
 
-  // Estática VHS cresce com a tensão, MAS a frequência 18.98 Hz só entra em momentos de medo!
-  audio.setTension(state.tension);
+  // Frequência 18.98 Hz entra APENAS em momentos de medo!
   let dreadIntensity = 0.0;
   if (figure.visible && isFigureInCenterView()) {
     const dist = figure.position.distanceTo(player.pos);
-    dreadIntensity = Math.max(0.45, Math.min(1.0, (4.2 - dist) / 2.6));
+    dreadIntensity = Math.max(0.45, Math.min(1.0, (4.4 - dist) / 2.6));
   } else if (state.act === 4) {
     dreadIntensity = 0.95;
   } else if (state.phoneRinging && state.phoneStep >= 2) {
     dreadIntensity = 0.35;
   }
   audio.setDreadFrequency(dreadIntensity);
-  ui.vhsNoise.style.opacity = String(0.05 + state.tension * 0.11 + dreadIntensity * 0.09);
 
-  // Mini osciloscópio diegético (reta no silêncio, vermelha/agitada no medo!)
+  // Mini osciloscópio no canto
   if (ui.hzScope) {
     const sc = ui.hzScope.getContext('2d');
     sc.fillStyle = 'rgba(6, 9, 8, 0.92)';
-    sc.fillRect(0, 0, 96, 28);
-    sc.strokeStyle = dreadIntensity > 0.35 ? '#c93b32' : '#5dd36a';
+    sc.fillRect(0, 0, 88, 24);
+    sc.strokeStyle = dreadIntensity > 0.35 ? '#d43f36' : '#5cd673';
     sc.lineWidth = 2;
     sc.beginPath();
-    const amp = 1.5 + dreadIntensity * 9.5;
-    for (let x = 0; x < 96; x += 2) {
-      const y = 14 + Math.sin(x * 0.25 + now * (0.008 + dreadIntensity * 0.025)) * amp;
+    const amp = 1.4 + dreadIntensity * 8.5;
+    for (let x = 0; x < 88; x += 2) {
+      const y = 12 + Math.sin(x * 0.25 + now * (0.008 + dreadIntensity * 0.025)) * amp;
       if (x === 0) sc.moveTo(x, y);
       else sc.lineTo(x, y);
     }
     sc.stroke();
   }
 
-  // Leitura de Hz
   state.displayHz += (state.targetHz - state.displayHz) * Math.min(1, dt * 4);
   ui.hz.textContent = state.displayHz.toFixed(2);
 
-  // Ato 4: após 3.8s da energia voltar, abre a escolha final
   if (state.act === 4) {
     state.act4Timer += dt;
-    if (state.act4Timer >= 3.8) {
-      openChoice();
-    }
+    if (state.act4Timer >= 3.8) openChoice();
   }
 
-  // Timers de UI
   if (state.subtitleTimer > 0) {
     state.subtitleTimer -= dt;
     if (state.subtitleTimer <= 0) ui.subtitleBox.classList.add('hidden');
@@ -1676,10 +1723,6 @@ function animate(now) {
   if (state.toastTimer > 0) {
     state.toastTimer -= dt;
     if (state.toastTimer <= 0) ui.toast.classList.add('hidden');
-  }
-  if (state.flashTimer > 0) {
-    state.flashTimer -= dt;
-    if (state.flashTimer <= 0) ui.flash.style.opacity = '0';
   }
 
   updateTarget();
