@@ -545,6 +545,9 @@ class HorrorAudio {
     this.telephoneBus = null;
     this.roomVoiceBus = null;
     this.crusherCurve = null;
+    this.synth10BitBus = null;
+    this.fallbackCrusher = null;
+    this.worklet10Bit = null;
     this.muted = false;
     this.initialized = false;
   }
@@ -670,6 +673,85 @@ class HorrorAudio {
     this.master.connect(this.ctx.destination);
     this.crusherCurve = this.make10BitCurve();
 
+    // BARRAMENTO MESTRE 10-BIT PS1 SPU (TODOS os sons gerados em código passam por aqui!)
+    // Quantização real 10-bit (1024 níveis = +-512 passos) + sample-hold ~22kHz estéreo + filtro SPU 7.8 kHz!
+    this.synth10BitBus = this.ctx.createGain();
+    this.synth10BitBus.gain.value = 1.0;
+    const spuFilter = this.ctx.createBiquadFilter();
+    spuFilter.type = 'lowpass';
+    spuFilter.frequency.value = 7800;
+    spuFilter.Q.value = 0.65;
+    spuFilter.connect(this.master);
+
+    this.fallbackCrusher = this.ctx.createWaveShaper();
+    this.fallbackCrusher.curve = this.crusherCurve;
+    this.fallbackCrusher.oversample = 'none';
+    this.synth10BitBus.connect(this.fallbackCrusher);
+    this.fallbackCrusher.connect(spuFilter);
+
+    if (this.ctx.audioWorklet && typeof Blob !== 'undefined' && typeof URL !== 'undefined') {
+      const workletSrc = `
+        class PS1TenBitProcessor extends AudioWorkletProcessor {
+          constructor() {
+            super();
+            this.holds = [0, 0];
+            this.phase = [0, 0];
+          }
+          process(inputs, outputs) {
+            const inp = inputs[0];
+            const out = outputs[0];
+            if (!inp || !out) return true;
+            const steps = 512.0;
+            const downsample = 2;
+            for (let ch = 0; ch < out.length; ch++) {
+              const iBuf = inp[ch] || inp[0];
+              const oBuf = out[ch];
+              if (!iBuf || !oBuf) continue;
+              let hold = this.holds[ch] || 0;
+              let ph = this.phase[ch] || 0;
+              for (let i = 0; i < oBuf.length; i++) {
+                ph++;
+                if (ph >= downsample) {
+                  ph = 0;
+                  const s = iBuf[i];
+                  if (Math.abs(s) < 0.00045) {
+                    hold = 0;
+                  } else {
+                    const dither = (Math.random() - Math.random()) * (0.45 / steps);
+                    const cl = Math.max(-1, Math.min(1, s + dither));
+                    hold = Math.round(cl * steps) / steps;
+                  }
+                }
+                oBuf[i] = hold;
+              }
+              this.holds[ch] = hold;
+              this.phase[ch] = ph;
+            }
+            return true;
+          }
+        }
+        registerProcessor('ps1-10bit-spu', PS1TenBitProcessor);
+      `;
+      try {
+        const blobUrl = URL.createObjectURL(new Blob([workletSrc], { type: 'application/javascript' }));
+        this.ctx.audioWorklet.addModule(blobUrl).then(() => {
+          URL.revokeObjectURL(blobUrl);
+          if (!this.ctx) return;
+          const spuNode = new AudioWorkletNode(this.ctx, 'ps1-10bit-spu', {
+            numberOfInputs: 1,
+            numberOfOutputs: 1,
+            outputChannelCount: [2],
+          });
+          this.synth10BitBus.disconnect(this.fallbackCrusher);
+          this.synth10BitBus.connect(spuNode);
+          spuNode.connect(spuFilter);
+          this.worklet10Bit = spuNode;
+        }).catch(() => {
+          URL.revokeObjectURL(blobUrl);
+        });
+      } catch (_e) {}
+    }
+
     // Chuva suave inicial (substituída por chuva_suave.mp3)
     const bufLen = this.ctx.sampleRate * 3;
     const noiseBuf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
@@ -703,9 +785,9 @@ class HorrorAudio {
     echoFeedback.gain.value = 0.42;
     echoDelay.connect(echoFeedback);
     echoFeedback.connect(echoDelay);
-    this.dreadGain.connect(this.master);
+    this.dreadGain.connect(this.synth10BitBus);
     this.dreadGain.connect(echoDelay);
-    echoDelay.connect(this.master);
+    echoDelay.connect(this.synth10BitBus);
 
     const lpDread = this.ctx.createBiquadFilter();
     lpDread.type = 'lowpass';
@@ -743,17 +825,17 @@ class HorrorAudio {
     oscHarm.start();
     oscMobile.start();
 
-    // Canal espacial da Haste / Diapasão metálico vibrando na mesa do Anexo 4!
+    // Canal espacial da Haste / Diapasão metálico vibrando na mesa do Anexo 4 (passa no 10-bit SPU!)
     this.rodGain = this.ctx.createGain();
     this.rodGain.gain.value = 0.0001;
-    this.rodGain.connect(this.master);
+    this.rodGain.connect(this.synth10BitBus);
 
     // Canal de música (Camada 1: Ambiente)
     this.musicGain = this.ctx.createGain();
     this.musicGain.gain.value = 0.0001;
     this.musicGain.connect(this.master);
 
-    // V2.5 Camada 2: Batimentos Binaurais EXATOS em 18.98 Hz (110.0 Hz Esq / 128.98 Hz Dir) no fone!
+    // V2.5 Camada 2: Batimentos Binaurais EXATOS em 18.98 Hz (110.0 Hz Esq / 128.98 Hz Dir) em 10-bit estéreo!
     this.binauralGain = this.ctx.createGain();
     this.binauralGain.gain.value = 0.0001;
     const binMerger = this.ctx.createChannelMerger(2);
@@ -766,18 +848,21 @@ class HorrorAudio {
     binL.connect(binMerger, 0, 0);
     binR.connect(binMerger, 0, 1);
     binMerger.connect(this.binauralGain);
-    this.binauralGain.connect(this.master);
+    this.binauralGain.connect(this.synth10BitBus);
     binL.start();
     binR.start();
 
-    // V2.5 Camada 3: Pulso Industrial / Batimento de Proximidade Crítica (perseguição)
+    // V2.6 Camada 3 (10-bit SPU): Pulso Industrial + Sub-Batimento Cardíaco Duplo em Proximidade Crítica!
     this.chaseGain = this.ctx.createGain();
     this.chaseGain.gain.value = 0.0001;
     const chaseOsc = this.ctx.createOscillator();
     chaseOsc.type = 'sawtooth';
     chaseOsc.frequency.value = 46.0;
+    const chaseSub = this.ctx.createOscillator();
+    chaseSub.type = 'triangle';
+    chaseSub.frequency.value = 69.0;
     const chaseLfo = this.ctx.createOscillator();
-    chaseLfo.frequency.value = 2.35;
+    chaseLfo.frequency.value = 2.4;
     const chaseLfoAmt = this.ctx.createGain();
     chaseLfoAmt.gain.value = 0.48;
     const chaseMod = this.ctx.createGain();
@@ -786,12 +871,14 @@ class HorrorAudio {
     chaseLfoAmt.connect(chaseMod.gain);
     const chaseLp = this.ctx.createBiquadFilter();
     chaseLp.type = 'lowpass';
-    chaseLp.frequency.value = 145;
+    chaseLp.frequency.value = 165;
     chaseOsc.connect(chaseMod);
+    chaseSub.connect(chaseMod);
     chaseMod.connect(chaseLp);
     chaseLp.connect(this.chaseGain);
-    this.chaseGain.connect(this.master);
+    this.chaseGain.connect(this.synth10BitBus);
     chaseOsc.start();
+    chaseSub.start();
     chaseLfo.start();
     this.lastHapticAt = 0;
 
@@ -808,7 +895,7 @@ class HorrorAudio {
     vocalComp.ratio.value = 6;
     vocalComp.attack.value = 0.004;
     vocalComp.release.value = 0.08;
-    vocalComp.connect(this.master);
+    vocalComp.connect(this.synth10BitBus);
 
     // BARRAMENTO TELEFONE (efeito real de alto-falante de celular anos 90!)
     this.telephoneBus = this.ctx.createGain();
@@ -862,7 +949,7 @@ class HorrorAudio {
     this.preloadAssets();
     state.audioEnabled = true;
     ui.audioToggleBtn.classList.add('active-audio');
-    ui.audioToggleLabel.textContent = 'SOM 10-BIT E CHUVA: LIGADO';
+    ui.audioToggleLabel.textContent = 'SOM 10-BIT SPU E CHUVA: LIGADO';
   }
 
   playSfx(key, volume = 0.78, loop = false) {
@@ -1292,7 +1379,7 @@ class HorrorAudio {
       g.gain.exponentialRampToValueAtTime(0.0008, now + 2.2);
       osc.connect(lp);
       lp.connect(g);
-      g.connect(this.master);
+      g.connect(this.synth10BitBus);
       osc.start(now);
       osc.stop(now + 2.3);
     });
@@ -1302,52 +1389,88 @@ class HorrorAudio {
     this.playBriefingChord();
   }
 
+  // V2.6: Teclado DTMF Dual-Tone real dos anos 90 passando pelo SPU 10-bit!
   playKeypadTone(key) {
     if (!this.initialized) return;
-    const map = { '1': 697, '2': 770, '3': 852, '4': 941, '5': 1020, '6': 1100, '7': 1209, '8': 1336, '9': 1477, '0': 640, CLR: 310, OK: 1620 };
-    const f = map[key] || 780;
+    const dtmf = {
+      '1': [697, 1209], '2': [697, 1336], '3': [697, 1477],
+      '4': [770, 1209], '5': [770, 1336], '6': [770, 1477],
+      '7': [852, 1209], '8': [852, 1336], '9': [852, 1477],
+      '0': [941, 1336], CLR: [320, 480], OK: [941, 1633],
+    };
+    const pair = dtmf[key] || [770, 1336];
     const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.value = f;
-    g.gain.setValueAtTime(0.16, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-    osc.connect(g);
-    g.connect(this.master);
-    osc.start(now);
-    osc.stop(now + 0.1);
+    pair.forEach((f) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = f;
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.11, now + 0.008);
+      g.gain.setValueAtTime(0.10, now + 0.07);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      osc.connect(g);
+      g.connect(this.synth10BitBus);
+      osc.start(now);
+      osc.stop(now + 0.12);
+    });
   }
 
+  // V2.6: Trava elétrica rejeitada — pulso duplo áspero 10-bit industrial!
   playErrorBuzz() {
     if (!this.initialized) return;
     const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.value = 145;
-    g.gain.setValueAtTime(0.22, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
-    osc.connect(g);
-    g.connect(this.master);
-    osc.start(now);
-    osc.stop(now + 0.3);
+    [0, 0.14].forEach((off) => {
+      [112, 151].forEach((f) => {
+        const osc = this.ctx.createOscillator();
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 680;
+        const g = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.value = f;
+        g.gain.setValueAtTime(0.001, now + off);
+        g.gain.linearRampToValueAtTime(0.13, now + off + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.11);
+        osc.connect(lp);
+        lp.connect(g);
+        g.connect(this.synth10BitBus);
+        osc.start(now + off);
+        osc.stop(now + off + 0.12);
+      });
+    });
   }
 
+  // V2.6: Clique mecânico estilo menu PS1 (transiente curto + pulso 10-bit SPU)
   playClick(pitch = 620) {
     if (!this.initialized) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
-    osc.type = 'square';
+    osc.type = 'triangle';
     osc.frequency.setValueAtTime(pitch, now);
-    osc.frequency.exponentialRampToValueAtTime(110, now + 0.06);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(120, pitch * 0.24), now + 0.045);
     g.gain.setValueAtTime(0.16, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
     osc.connect(g);
-    g.connect(this.master);
+    g.connect(this.synth10BitBus);
     osc.start(now);
-    osc.stop(now + 0.08);
+    osc.stop(now + 0.06);
+    if (this.noiseBuffer) {
+      const n = this.ctx.createBufferSource();
+      n.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 2100;
+      bp.Q.value = 2.0;
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(0.08, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.02);
+      n.connect(bp);
+      bp.connect(ng);
+      ng.connect(this.synth10BitBus);
+      n.start(now, Math.random(), 0.025);
+    }
   }
 
   playDoorOpen() {
@@ -1372,7 +1495,7 @@ class HorrorAudio {
     g.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
     osc.connect(lp);
     lp.connect(g);
-    g.connect(this.master);
+    g.connect(this.synth10BitBus);
     osc.start(now);
     osc.stop(now + 0.52);
   }
@@ -1413,7 +1536,7 @@ class HorrorAudio {
     g.gain.setValueAtTime(vol * 0.5, now);
     g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
     osc.connect(g);
-    g.connect(this.master);
+    g.connect(this.synth10BitBus);
     osc.start(now);
     osc.stop(now + 0.14);
   }
@@ -1435,7 +1558,7 @@ class HorrorAudio {
       g.gain.linearRampToValueAtTime(0.11, now + 0.03);
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
       osc.connect(g);
-      g.connect(this.master);
+      g.connect(this.synth10BitBus);
       osc.start(now);
       osc.stop(now + 0.75);
     });
@@ -1542,7 +1665,7 @@ class HorrorAudio {
     outG.gain.value = 0.55;
     lp.connect(panner);
     panner.connect(outG);
-    outG.connect(this.master);
+    outG.connect(this.synth10BitBus);
 
     // 3 sílabas abafadas em formantes imitando "A-lô... quem..." com leve desafinação uncanny
     const freqs = [[132, 720], [148, 520], [118, 490]];
@@ -1593,22 +1716,39 @@ class HorrorAudio {
     }
   }
 
-  // V2.5: Som de Interferência Destrutiva (vácuo súbito de cancelamento de fase!)
+  // V2.6: Som de Interferência Destrutiva 10-bit SPU (duas ondas convergindo + colapso para o vácuo!)
   playAntiPhaseVacuum() {
     if (!this.initialized || !this.ctx) return;
     const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(420, now);
-    osc.frequency.exponentialRampToValueAtTime(38, now + 0.55);
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(0.28, now + 0.04);
-    g.gain.exponentialRampToValueAtTime(0.0005, now + 0.62);
-    osc.connect(g);
-    g.connect(this.master);
-    osc.start(now);
-    osc.stop(now + 0.65);
+    [440, 458.98].forEach((startF) => {
+      const osc = this.ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(startF, now);
+      osc.frequency.exponentialRampToValueAtTime(37.96, now + 0.58);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.18, now + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.0004, now + 0.64);
+      osc.connect(g);
+      g.connect(this.synth10BitBus);
+      osc.start(now);
+      osc.stop(now + 0.68);
+    });
+    if (this.noiseBuffer) {
+      const ns = this.ctx.createBufferSource();
+      ns.buffer = this.noiseBuffer;
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(3200, now);
+      lp.frequency.exponentialRampToValueAtTime(90, now + 0.52);
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(0.16, now);
+      ng.gain.exponentialRampToValueAtTime(0.0005, now + 0.55);
+      ns.connect(lp);
+      lp.connect(ng);
+      ng.connect(this.synth10BitBus);
+      ns.start(now, Math.random(), 0.58);
+    }
   }
 
   // V2.5: Háptica Mobile sincronizada ao infrassom 18.98 Hz (graceful no-op no PC/iOS)
@@ -2168,11 +2308,11 @@ function addStoryTrigger(id, label, pos, size, maxDist = 3.2, visibleMesh = null
 
 // --- SALA 1: ANEXO 4 (11 pontos interativos — mesa, diapasão, crachá, bancada, ventilador, quadro, teclado...) ---
 const anexoNotebook = new THREE.Mesh(
-  new THREE.BoxGeometry(0.32, 0.03, 0.42),
+  new THREE.BoxGeometry(0.42, 0.06, 0.48),
   new THREE.MeshBasicMaterial({ map: texNote })
 );
 anexoNotebook.rotation.y = 0.28;
-addStoryTrigger('anexo_notebook', 'LIVRO DE OCORRÊNCIAS (DANIEL)', [1.45, 0.88, -0.18], [0.44, 0.22, 0.44], 3.3, anexoNotebook, [0.35, -0.25]);
+addStoryTrigger('anexo_notebook', 'LIVRO DE OCORRÊNCIAS (DANIEL)', [1.45, 0.89, -0.18], [0.50, 0.30, 0.50], 3.4, anexoNotebook, [0.35, -0.25]);
 
 const texDanielBadge = loadPS1Tex('./assets/textures_ps1/portrait_daniel.png');
 const danielDeskBadge = new THREE.Mesh(
@@ -2202,7 +2342,7 @@ addStoryTrigger('anexo_phone', 'TELEFONE FIXO DO ANEXO 4', [1.75, 0.98, 0.05], [
 // Props examináveis do Anexo 4 (todos respondem com fala coerente do Lucas!)
 addStoryTrigger('anexo_wall_fan', 'INTERRUPTOR DO VENTILADOR (PAREDE)', [-2.88, 1.24, 0.0], [0.42, 0.52, 0.46], 3.3, null, [-1.95, 0.0]);
 addStoryTrigger('anexo_toolbox', 'CAIXA DE FERRAMENTAS', [-2.68, 0.92, -1.18], [0.52, 0.36, 0.42], 3.3, null, [-1.75, -1.15]);
-addStoryTrigger('anexo_lamp', 'ABAJUR DA MESA', [1.15, 1.18, 0.0], [0.36, 0.46, 0.36], 3.3, null, [0.35, 0.0]);
+addStoryTrigger('anexo_lamp', 'ABAJUR DA MESA', [1.15, 1.24, 0.0], [0.24, 0.32, 0.24], 3.1, null, [0.35, 0.0]);
 addStoryTrigger('anexo_chair', 'CADEIRA DO ANEXO 4', [0.62, 0.52, 0.09], [0.54, 0.72, 0.54], 3.0, null, [-0.15, 0.35]);
 addStoryTrigger('anexo_exit_door', 'PORTA DE ENTRADA (PÁTIO)', [0.0, 1.25, 2.78], [1.2, 2.0, 0.45], 3.2, null, [0.0, 1.85]);
 
@@ -2247,7 +2387,7 @@ addStoryTrigger('serv_door_sm', 'PORTA DE SERVIÇO (MÁQUINAS)', [4.52, 1.25, -3
 
 // --- V2.0 ESCONDERIJOS FUNCIONAIS (4 PONTOS COM FRESTA & ESPIAR 360°) ---
 // Obs: o 2º esconderijo é o próprio 'daniel_locker' na Sala de Daniel!
-addStoryTrigger('hide_a4_desk', 'ESCONDER DEBAIXO DA MESA', [1.12, 0.38, -0.04], [0.72, 0.56, 0.88], 3.1, null, [0.25, 0.05]);
+addStoryTrigger('hide_a4_desk', 'ESCONDER DEBAIXO DA MESA', [1.12, 0.36, -0.22], [0.72, 0.54, 0.82], 3.2, null, [0.25, -0.25]);
 addStoryTrigger('hide_ar_shelf', 'ESCONDER ATRÁS DAS ESTANTES', [-2.12, 0.92, -28.00], [0.72, 1.45, 0.96], 3.2, null, [-1.50, -28.00]);
 addStoryTrigger('hide_serv_locker', 'ESCONDER NO ARMÁRIO DE SERVIÇO', [5.80, 1.05, -17.50], [0.66, 1.98, 0.98], 3.2, null, [5.12, -17.50]);
 
@@ -2277,9 +2417,9 @@ const HIDE_SPOTS = {
   hide_a4_desk: {
     id: 'hide_a4_desk',
     label: 'DEBAIXO DA MESA (ANEXO 4)',
-    camPos: [1.35, 0.56, 0.0],
-    baseYaw: Math.PI / 2,
-    exitPos: [0.25, 0.05],
+    camPos: [1.32, 0.54, -0.34],
+    baseYaw: 0.32,
+    exitPos: [0.25, -0.25],
   },
   daniel_locker: {
     id: 'daniel_locker',
@@ -2894,7 +3034,17 @@ ui.answerHomePhoneBtn.addEventListener('click', () => {
   startTypewriterScript(homeCallLines, transitionBedroomToCar);
 });
 
-ui.puppetDialogue.addEventListener('click', advanceScript);
+ui.puppetDialogue.addEventListener('click', (e) => {
+  e.stopPropagation();
+  advanceScript();
+});
+// Permite tocar em qualquer ponto da tela durante diálogos cinematográficos para avançar sem caçar o botão!
+ui.homeHud.addEventListener('click', (e) => {
+  if (e.target.closest('button')) return;
+  if (['home_call', 'drive_transition', 'crt_tape', 'final_call'].includes(state.mode)) {
+    advanceScript();
+  }
+});
 
 // ======================================================
 // 11B. UI INTERATIVA DOS PUZZLES: TECLADO NUMÉRICO + SINTONIZADOR DE RÁDIO!
@@ -3190,6 +3340,30 @@ ui.joystickZone.addEventListener('touchstart', (e) => {
   e.preventDefault();
 }, { passive: false });
 
+// Suporte adicional a mouse/stylus no joystick (além de multi-touch mobile!)
+let mouseStickActive = false;
+ui.joystickZone.addEventListener('mousedown', (e) => {
+  if (state.mode !== 'playing' || state.hiding) return;
+  cancelAutoWalk();
+  mouseStickActive = true;
+  const r = ui.joystickZone.getBoundingClientRect();
+  moveStick.originX = r.left + r.width / 2;
+  moveStick.originY = r.top + r.height / 2;
+  updateStick(e.clientX, e.clientY);
+  e.stopPropagation();
+});
+window.addEventListener('mousemove', (e) => {
+  if (!mouseStickActive) return;
+  updateStick(e.clientX, e.clientY);
+});
+window.addEventListener('mouseup', () => {
+  if (!mouseStickActive) return;
+  mouseStickActive = false;
+  moveStick.x = 0;
+  moveStick.y = 0;
+  ui.joystickKnob.style.transform = 'translate(0, 0)';
+});
+
 window.addEventListener('touchmove', (e) => {
   for (const t of e.changedTouches) {
     if (t.identifier === moveStick.activeId) {
@@ -3346,6 +3520,7 @@ function enterHideSpot(spot) {
     }
     stalker.lastHideSpotId = spot.id;
   }
+  if (ui.hud) ui.hud.classList.add('hiding-active');
   if (ui.hideOverlay) ui.hideOverlay.classList.remove('hidden');
   if (ui.hideHudBar) ui.hideHudBar.classList.remove('hidden');
   if (ui.hideStatusText) ui.hideStatusText.textContent = `ESCONDIDO: ${spot.label} — ARRASTE PARA ESPIAR`;
@@ -3362,6 +3537,7 @@ function exitHideSpot() {
   state.hiding = false;
   state.activeHideSpot = null;
   player.pos.set(spot.exitPos[0], state.eyeHeight, spot.exitPos[1]);
+  if (ui.hud) ui.hud.classList.remove('hiding-active');
   if (ui.hideOverlay) ui.hideOverlay.classList.add('hidden');
   if (ui.hideHudBar) ui.hideHudBar.classList.add('hidden');
   if (ui.touchControls) ui.touchControls.classList.remove('hidden');
@@ -3470,6 +3646,7 @@ function openAntiPhaseTuner() {
   antiPhase.playerDeg = (antiPhase.targetDeg + 65 + Math.floor(Math.random() * 90)) % 360;
   antiPhase.lockProgress = 0;
   if (ui.antiphaseSlider) ui.antiphaseSlider.value = String(antiPhase.playerDeg);
+  if (ui.hud) ui.hud.classList.add('antiphase-active');
   if (ui.antiphaseHud) ui.antiphaseHud.classList.remove('hidden');
   audio.startRadioStatic();
   audio.playClick(720);
@@ -3480,6 +3657,7 @@ function closeAntiPhaseTuner() {
   if (!antiPhase.open) return;
   antiPhase.open = false;
   antiPhase.lockProgress = 0;
+  if (ui.hud) ui.hud.classList.remove('antiphase-active');
   if (ui.antiphaseHud) ui.antiphaseHud.classList.add('hidden');
   audio.stopRadioStatic();
   updateAntiPhaseBtnUI();
@@ -3816,16 +3994,24 @@ function updateStalkerAI(dt, now, lookingAtFig) {
 const raycaster = new THREE.Raycaster();
 const centerNDC = new THREE.Vector2(0, 0);
 
+const DECOR_IDS = new Set(['anexo_lamp', 'anexo_chair', 'daniel_chair', 'archive_chair', 'archive_old_tapes', 'sm_pipes']);
+
 function updateTarget() {
   raycaster.setFromCamera(centerNDC, camera);
   const hits = raycaster.intersectObjects(interactables, false);
-  let best = null;
+  const valid = [];
   for (const h of hits) {
     if (!h.object.visible) continue;
     if (h.distance <= (h.object.userData.maxDist || 3.3)) {
-      best = h.object;
-      break;
+      valid.push(h);
     }
+  }
+  let best = valid.length ? valid[0].object : null;
+  // Prioridade tática: se um item decorativo (ex: abajur/cadeira) estiver logo à frente de um item de puzzle/história no mesmo raio, prioriza o item de história!
+  if (valid.length > 1 && DECOR_IDS.has(valid[0].object.userData.interactId)) {
+    const firstDist = valid[0].distance;
+    const priorityHit = valid.find((h) => !DECOR_IDS.has(h.object.userData.interactId) && h.distance - firstDist <= 0.85);
+    if (priorityHit) best = priorityHit.object;
   }
   state.activeTarget = best;
   if (best && state.mode === 'playing') {
@@ -4653,6 +4839,7 @@ function enterBuildingGameplay(saved = null) {
   stalker.heardAlertTimer = 0;
   updateCrouchUI();
   updatePhaseUI();
+  if (ui.hud) ui.hud.classList.remove('hiding-active', 'antiphase-active');
   if (ui.hideOverlay) ui.hideOverlay.classList.add('hidden');
   if (ui.hideHudBar) ui.hideHudBar.classList.add('hidden');
   if (ui.touchControls) ui.touchControls.classList.remove('hidden');
