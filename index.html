@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=40" />
+  <link rel="stylesheet" href="styles.css?v=50" />
   <script type="importmap">
     {
       "imports": {
@@ -186,7 +186,7 @@
 
           <div class="wide-col-right">
             <p class="sh1-body">
-              O carro do vigia <em>Daniel</em> está parado no pátio com o pisca-alerta ligado. Entre pelo <em>Anexo 4</em>, use o circuito do prédio e esconderijos para despistar o que habita a frequência — desvende a turbina <em>ou</em> encontre um meio de escapar pelo pátio.
+              Você estacionou no <em>Pátio do Bloco C</em> sob a tempestade. O carro do vigia <em>Daniel</em> está ali à frente com o pisca-alerta ligado e a porta principal está trancada — entre na <em>Guarita da Portaria</em> para pegar a chave, siga os objetivos pontuais e descubra a origem do zumbido constante.
             </p>
             <div class="sh1-divider subtle" aria-hidden="true"></div>
             <div class="sh1-controls-list">
@@ -203,7 +203,7 @@
             </div>
             <button id="enter-anexo-btn" class="sh1-menu-btn primary">
               <img class="px-ico cursor-blink" src="./assets/ui_ps1/ico_cursor.png" alt="" />
-              <span>ENTRAR NO PRÉDIO</span>
+              <span>SAIR DO CARRO (PÁTIO)</span>
             </button>
           </div>
         </div>
@@ -218,14 +218,14 @@
         <div class="hud-top-left">
           <div class="vhs-stamp">
             <span class="hud-only-full"><span class="dot blink"></span> REC <span id="hud-clock">02:14:00</span> &nbsp;·&nbsp; </span>
-            <span id="room-name" class="hz-readout">ANEXO 4 — <span id="hud-hz">---</span></span>
+            <span id="room-name" class="hz-readout">PÁTIO EXTERNO — <span id="hud-hz">---</span></span>
             <span class="hud-sep"> · </span>
             <span id="phase-badge" class="phase-badge">FASE I</span>
           </div>
           <div id="objective-bar">
-            <span id="objective-step" class="hud-only-full">ATO 1/4</span>
-            <span id="objective-text">Livro de ocorrências na mesa</span>
-            <span id="direction-guide" class="dir-inline">2.9m</span>
+            <span id="objective-step">PASSO 1/8</span>
+            <span id="objective-text">Chave da Portaria (Guarita do Pátio)</span>
+            <span id="direction-guide" class="dir-inline">11.8m</span>
           </div>
         </div>
 
@@ -236,6 +236,10 @@
             </div>
             <span id="hud-battery" class="sr-only">100%</span>
             <canvas id="hz-scope" class="hud-only-full" width="60" height="16"></canvas>
+            <button id="map-btn" class="mini-hud-btn hidden" title="Planta do Bloco C (M)">
+              <img class="px-ico" src="./assets/ui_ps1/ico_notes.png" alt="" />
+              <span>MAPA</span>
+            </button>
             <button id="notes-btn" class="mini-hud-btn" title="Diário do Plantão">
               <img class="px-ico" src="./assets/ui_ps1/ico_notes.png" alt="" />
               <span>NOTAS</span>
@@ -530,10 +534,43 @@
             </div>
 
             <div class="opt-row">
+              <span class="opt-label">Modo GOD (Dev / Paredes)</span>
+              <div class="opt-pills" id="opt-godmode">
+                <button class="opt-pill" data-val="off">DESATIVADO</button>
+                <button class="opt-pill" data-val="on">ATIVADO</button>
+              </div>
+            </div>
+
+            <div class="opt-row">
               <span class="opt-label">Volume <b id="opt-vol-val">75%</b></span>
               <input id="opt-vol" type="range" min="0" max="100" step="5" value="75" class="opt-range" />
             </div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================
+         6E. MAPA 2D DE CIMA COLETÁVEL (PLANTA DO BLOCO C COM ANOTAÇÕES DE DANIEL)
+         =================================================== -->
+    <section id="map-modal" class="screen sh1-fullscreen hidden">
+      <div class="sh1-sheet wide-sheet map-sheet">
+        <div class="notes-header-row">
+          <div>
+            <div class="sh1-kicker left-align">PLANTA TÉCNICA — BLOCO C (1998)</div>
+            <h2 class="sh1-title left-align">MAPA DO COMPLEXO</h2>
+          </div>
+          <button id="map-close-btn" class="sh1-menu-btn primary compact">FECHAR (M)</button>
+        </div>
+        <div class="sh1-divider" aria-hidden="true"></div>
+        <div class="map-canvas-wrap">
+          <canvas id="map-2d-canvas" width="760" height="390"></canvas>
+        </div>
+        <div class="map-legend-row">
+          <span><i class="map-dot player"></i> VOCÊ (POSIÇÃO E DIREÇÃO)</span>
+          <span><i class="map-dot obj"></i> OBJETIVO ATUAL</span>
+          <span><i class="map-dot scribble"></i> RABISCOS DE DANIEL</span>
+          <span id="map-room-readout" class="map-room-tag">PÁTIO EXTERNO</span>
         </div>
       </div>
     </section>
@@ -611,6 +648,6 @@
     </section>
   </div>
 
-  <script type="module" src="game.js?v=40"></script>
+  <script type="module" src="game.js?v=50"></script>
 </body>
 </html>
