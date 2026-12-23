@@ -30,6 +30,9 @@
     <div id="vhs-vignette" aria-hidden="true"></div>
     <div id="flash-overlay" aria-hidden="true"></div>
     <div id="scare-frame" aria-hidden="true"></div>
+    <div id="scene-fade" class="scene-fade hidden" aria-hidden="true">
+      <div id="scene-fade-text" class="scene-fade-text">01:58 • A CAMINHO DO BLOCO C</div>
+    </div>
 
     <!-- ===================================================
          1. TELA INICIAL VERTICAL (ARTE 18.98 Hz + ECO + VHS)
@@ -81,9 +84,6 @@
         <span id="home-rec-stamp"><span class="dot blink"></span> REC &nbsp; 01:48</span>
         <span id="home-loc-stamp">QUARTO • LUCAS</span>
       </div>
-
-      <!-- Canvas PS1 de transição: Lucas dirigindo sob a chuva até o Bloco C reclamando sozinho -->
-      <canvas id="drive-canvas" class="drive-canvas hidden" aria-hidden="true"></canvas>
 
       <div id="home-answer-dock" class="bottom-cta-dock hidden">
         <div class="ringing-label">📱 CELULAR TOCANDO — SR. HENRIQUE</div>
@@ -147,7 +147,7 @@
         </div>
 
         <p class="briefing-body">
-          <b>02:14 — Bloco C (MedTech Acústica).</b> Você saiu da cama sob a chuva e dirigiu até o laboratório antigo. O carro do vigia <b>Daniel</b> ainda está no pátio, mas ele não responde há 40 minutos. Entre pelo <b>Anexo 4</b>, leia o caderno na mesa e descubra o que ligaram lá atrás.
+          <b>02:14 — Bloco C (Antigo Prédio Industrial).</b> Você atravessou a cidade sob a chuva. O carro do vigia <b>Daniel</b> ainda está no pátio, mas a porta do fundo está trancada sem energia. Entre pelo <b>Anexo 4</b>, investigue o que aconteceu e descubra por que o Sr. Henrique não chamou a polícia.
         </p>
 
         <div class="onehand-guide">
@@ -172,7 +172,7 @@
       <div class="hud-top">
         <div class="vhs-stamp">
           <div><span class="dot blink"></span> REC <span id="hud-clock">02:14:00</span></div>
-          <div id="room-name" class="hz-readout">ANEXO 4 • <span id="hud-hz">18.98</span> Hz</div>
+          <div id="room-name" class="hz-readout">ANEXO 4 • <span id="hud-hz">---</span> Hz</div>
         </div>
         <div class="hud-right">
           <div class="diegetic-row">
@@ -188,10 +188,13 @@
         </div>
       </div>
 
-      <!-- Direção sutil da cena atual (guia sem poluir) -->
+      <!-- Direção sutil da cena atual + inventário de itens do puzzle -->
       <div id="objective-panel">
-        <div id="objective-bar"><span id="objective-step">CENA 1/4</span> &nbsp; <span id="objective-text">LEIA O CADERNO DE DANIEL NA MESA</span></div>
-        <div id="direction-guide">▲ À FRENTE</div>
+        <div id="objective-bar"><span id="objective-step">ATO 1/4</span> &nbsp; <span id="objective-text">LEIA O LIVRO DE OCORRÊNCIAS NA MESA</span></div>
+        <div class="hud-subrow">
+          <div id="direction-guide">▲ À FRENTE</div>
+          <div id="inventory-bar" class="inventory-bar"></div>
+        </div>
       </div>
 
       <div id="crosshair">+</div>
@@ -256,6 +259,61 @@
         <h2 class="briefing-title">O QUE SABEMOS</h2>
         <div id="notes-list" class="notes-list"></div>
         <button id="notes-close-btn" class="crt-menu-btn primary">VOLTAR</button>
+      </div>
+    </section>
+
+    <!-- ===================================================
+         6B. PUZZLE INTERATIVO 1 & 2: TECLADO NUMÉRICO PS1 (PORTA / COFRE)
+         =================================================== -->
+    <section id="keypad-modal" class="screen briefing-overlay hidden">
+      <div class="puzzle-card">
+        <div class="briefing-badge">
+          <span class="ag-dot"></span>
+          <span id="keypad-subtitle">TRANCA ELETRÔNICA • CORREDOR B</span>
+        </div>
+        <h3 id="keypad-title" class="puzzle-title">DIGITE O CÓDIGO</h3>
+        <div id="keypad-hint" class="puzzle-hint">Dica: verifique o livro de ocorrências de Daniel.</div>
+        <div id="keypad-display" class="keypad-display">_ _ _ _</div>
+        <div id="keypad-grid" class="keypad-grid">
+          <button class="kp-key" data-k="1">1</button>
+          <button class="kp-key" data-k="2">2</button>
+          <button class="kp-key" data-k="3">3</button>
+          <button class="kp-key" data-k="4">4</button>
+          <button class="kp-key" data-k="5">5</button>
+          <button class="kp-key" data-k="6">6</button>
+          <button class="kp-key" data-k="7">7</button>
+          <button class="kp-key" data-k="8">8</button>
+          <button class="kp-key" data-k="9">9</button>
+          <button class="kp-key alt" data-k="CLR">C</button>
+          <button class="kp-key" data-k="0">0</button>
+          <button class="kp-key ok" data-k="OK">OK</button>
+        </div>
+        <button id="keypad-close-btn" class="crt-menu-btn secondary">✕ VOLTAR</button>
+      </div>
+    </section>
+
+    <!-- ===================================================
+         6C. PUZZLE INTERATIVO 2: SINTONIZADOR DO RÁDIO DE DANIEL (89.4 MHz)
+         =================================================== -->
+    <section id="radio-modal" class="screen briefing-overlay hidden">
+      <div class="puzzle-card">
+        <div class="briefing-badge danger">
+          <span class="dot blink"></span>
+          <span>RÁDIO ANALÓGICO • SALA DE DANIEL</span>
+        </div>
+        <h3 class="puzzle-title">SINTONIZE A FREQUÊNCIA</h3>
+        <div class="puzzle-hint">Arraste o dial até limpar a estática. Cuidado: picos de ressonância atraem algo no corredor...</div>
+        <div class="radio-face">
+          <div class="radio-readout"><span id="radio-freq-val">85.4</span> <small>MHz</small></div>
+          <div class="radio-signal-wrap">
+            <span>SINAL:</span>
+            <div class="radio-bar-bg"><div id="radio-signal-bar" class="radio-bar-fill"></div></div>
+          </div>
+          <div id="radio-status" class="radio-status">ESTÁTICA PESADA...</div>
+          <input id="radio-slider" type="range" min="850" max="950" step="2" value="854" class="radio-slider" />
+          <div class="radio-scale"><span>85.0</span><span>89.0</span><span>92.0</span><span>95.0</span></div>
+        </div>
+        <button id="radio-close-btn" class="crt-menu-btn secondary">✕ SOLTAR RÁDIO</button>
       </div>
     </section>
 
