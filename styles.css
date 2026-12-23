@@ -408,6 +408,23 @@ html, body {
   opacity: 0;
 }
 
+.drive-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+#home-hud .vhs-topbar,
+#home-hud .bottom-cta-dock,
+#home-hud .puppet-dialogue {
+  position: relative;
+  z-index: 4;
+}
+
 .bottom-cta-dock {
   pointer-events: auto;
   display: grid;
