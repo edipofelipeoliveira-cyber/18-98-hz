@@ -200,10 +200,18 @@ function updateObjectiveUI() {
 function renderInventoryBar() {
   if (!ui.inventoryBar) return;
   const items = [];
-  if (state.puzzles.hasFuse && !state.puzzles.fuseInstalled) items.push('⚡ FUSÍVEL 30A');
-  if (state.puzzles.hasArchiveKey && !state.puzzles.archiveUnlocked) items.push('🔑 CHAVE ARQUIVO');
-  if (state.puzzles.hasVhsTape && !state.puzzles.vhsWatched) items.push('📼 FITA VHS #04');
-  ui.inventoryBar.innerHTML = items.map((lbl) => `<span class="inv-chip">${lbl}</span>`).join('');
+  if (state.puzzles.hasFuse && !state.puzzles.fuseInstalled) {
+    items.push({ ico: './assets/ui_ps1/ico_fuse.png', label: 'FUSÍVEL 30A' });
+  }
+  if (state.puzzles.hasArchiveKey && !state.puzzles.archiveUnlocked) {
+    items.push({ ico: './assets/ui_ps1/ico_key.png', label: 'CHAVE ARQUIVO' });
+  }
+  if (state.puzzles.hasVhsTape && !state.puzzles.vhsWatched) {
+    items.push({ ico: './assets/ui_ps1/ico_vhs.png', label: 'FITA VHS #04' });
+  }
+  ui.inventoryBar.innerHTML = items
+    .map((it) => `<span class="inv-slot"><img class="px-ico" src="${it.ico}" alt="" /><span>${it.label}</span></span>`)
+    .join('');
 }
 
 function addCaseNote(title, body) {
@@ -588,7 +596,7 @@ class HorrorAudio {
     this.preloadAssets();
     state.audioEnabled = true;
     ui.audioToggleBtn.classList.add('active-audio');
-    ui.audioToggleLabel.textContent = '♪ SOM 10-BIT + CHUVA: LIGADO';
+    ui.audioToggleLabel.textContent = 'SOM 10-BIT E CHUVA: LIGADO';
   }
 
   playSfx(key, volume = 0.78, loop = false) {
@@ -1645,10 +1653,10 @@ function updateCompassAndBeacon(now) {
   while (diff < -Math.PI) diff += Math.PI * 2;
 
   let label = '';
-  if (Math.abs(diff) < 0.38) label = `▲ À FRENTE (${dist.toFixed(1)}m)`;
-  else if (Math.abs(diff) > 2.35) label = `↻ ATRÁS DE VOCÊ (${dist.toFixed(1)}m)`;
-  else if (diff > 0) label = `◀ VIRE À ESQUERDA (${dist.toFixed(1)}m)`;
-  else label = `▶ VIRE À DIREITA (${dist.toFixed(1)}m)`;
+  if (Math.abs(diff) < 0.38) label = `À FRENTE — ${dist.toFixed(1)}m`;
+  else if (Math.abs(diff) > 2.35) label = `ATRÁS DE VOCÊ — ${dist.toFixed(1)}m`;
+  else if (diff > 0) label = `VIRE À ESQUERDA — ${dist.toFixed(1)}m`;
+  else label = `VIRE À DIREITA — ${dist.toFixed(1)}m`;
   ui.directionGuide.textContent = label;
 }
 
@@ -1936,7 +1944,7 @@ function openRadioPuzzle() {
   ui.radioSlider.value = '854';
   ui.radioFreqVal.textContent = '85.4';
   ui.radioSignalBar.style.width = '10%';
-  ui.radioSignalBar.style.background = '#d43f36';
+  ui.radioSignalBar.style.background = '#b54534';
   ui.radioStatus.textContent = 'ESTÁTICA PESADA... ARRASTE O DIAL';
   ui.radioModal.classList.remove('hidden');
   audio.startRadioStatic();
@@ -1967,7 +1975,7 @@ ui.radioSlider.addEventListener('input', () => {
   audio.setDreadFrequency(0.2 + closeness * 0.72);
 
   if (dist <= 0.3) {
-    ui.radioSignalBar.style.background = '#5cd673';
+    ui.radioSignalBar.style.background = '#7eb87a';
     ui.radioStatus.textContent = 'SINAL TRAVADO! MANTENHA EM 89.4 MHz...';
     if (!radioLockTimer) {
       radioLockTimer = setTimeout(() => {
@@ -1993,7 +2001,7 @@ ui.radioSlider.addEventListener('input', () => {
       clearTimeout(radioLockTimer);
       radioLockTimer = null;
     }
-    ui.radioSignalBar.style.background = closeness > 0.65 ? '#e0b84c' : '#d43f36';
+    ui.radioSignalBar.style.background = closeness > 0.65 ? '#c7a055' : '#b54534';
     ui.radioStatus.textContent = closeness > 0.65 ? 'VOZ ABAFADA NA ESTÁTICA... QUASE LÁ!' : 'ESTÁTICA PESADA...';
   }
 });
@@ -2756,7 +2764,7 @@ function animate(now) {
     const sc = ui.hzScope.getContext('2d');
     sc.fillStyle = 'rgba(6, 9, 8, 0.92)';
     sc.fillRect(0, 0, 84, 22);
-    sc.strokeStyle = dreadIntensity > 0.35 ? '#d43f36' : '#5cd673';
+    sc.strokeStyle = dreadIntensity > 0.35 ? '#d9644f' : '#7eb87a';
     sc.lineWidth = 2;
     sc.beginPath();
     const amp = 1.4 + dreadIntensity * 7.8;
@@ -2772,7 +2780,7 @@ function animate(now) {
   state.displayHz += (state.targetHz - state.displayHz) * Math.min(1, dt * 3);
   const currentRoom = getRoomLabel(player.pos.z, player.pos.x);
   const hzText = state.freqDiscovered ? `${state.displayHz.toFixed(2)} Hz` : 'SINAL ???';
-  ui.roomName.innerHTML = `${currentRoom} • <span id="hud-hz">${hzText}</span>`;
+  ui.roomName.innerHTML = `${currentRoom} — <span id="hud-hz">${hzText}</span>`;
 
   if (state.subtitleTimer > 0) {
     state.subtitleTimer -= dt;
