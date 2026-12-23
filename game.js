@@ -2208,22 +2208,22 @@ camera.add(handRimLight);
 
 const playerHandGroup = new THREE.Group();
 const torchRig = new THREE.Group();
-torchRig.position.set(0.24, -0.22, -0.43);
-torchRig.rotation.set(0.05, 0.16, -0.05);
+torchRig.position.set(0.24, -0.22, -0.44);
+torchRig.rotation.set(0.03, 0.14, -0.02);
 playerHandGroup.add(torchRig);
 
-// Cone volumétrico sutil de poeira iluminada na ponta da lanterna
+// Cone volumétrico sutil de poeira iluminada saindo exatamente da lente da lanterna
 const torchBeamMat = new THREE.MeshBasicMaterial({
   color: 0xffecc0,
   transparent: true,
-  opacity: 0.045,
+  opacity: 0.042,
   depthWrite: false,
   blending: THREE.AdditiveBlending,
   side: THREE.DoubleSide,
 });
-const torchBeamCone = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.44, 2.2, 10, 1, true), torchBeamMat);
+const torchBeamCone = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.42, 2.2, 10, 1, true), torchBeamMat);
 torchBeamCone.rotation.x = Math.PI / 2;
-torchBeamCone.position.set(0.0, 0.0, -1.28);
+torchBeamCone.position.set(-0.029, 0.004, -1.27);
 torchRig.add(torchBeamCone);
 
 let torchLensMesh = null;
@@ -2235,7 +2235,7 @@ let torchPrevPitch = -0.06;
 let torchSwayX = 0;
 let torchSwayY = 0;
 
-gltfLoader.load('./assets/models/prop_lanterna_ps1.glb?v=32', (gltf) => {
+gltfLoader.load('./assets/models/prop_lanterna_ps1.glb?v=33', (gltf) => {
   const m = gltf.scene;
   m.traverse((o) => {
     if (!o.isMesh || !o.material) return;
