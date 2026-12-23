@@ -3284,13 +3284,13 @@ window.addEventListener('keydown', (e) => {
     closeAntiPhaseTuner();
     return;
   }
-  if (e.code === 'KeyC' || e.code === 'ControlLeft') {
-    toggleCrouch();
+  if (state.hiding) {
+    if (e.code === 'KeyE' || e.code === 'KeyC' || e.code === 'Space' || e.code === 'Escape') exitHideSpot();
+    if (e.code === 'KeyF') toggleFlashlight();
     return;
   }
-  if (state.hiding) {
-    if (e.code === 'KeyE' || e.code === 'Escape') exitHideSpot();
-    if (e.code === 'KeyF') toggleFlashlight();
+  if (e.code === 'KeyC' || e.code === 'ControlLeft') {
+    toggleCrouch();
     return;
   }
   if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
@@ -3455,23 +3455,38 @@ if (ui.promptPill) {
     if (state.mode === 'playing' && state.activeTarget) interactWith(state.activeTarget);
   });
 }
-ui.btnInteract.addEventListener('click', () => {
+// Helper de toque instantâneo mobile + clique desktop (evita botão ignorar toque quando o polegar desliza 2px!)
+function bindTap(el, fn) {
+  if (!el) return;
+  let lastTap = 0;
+  const run = (e) => {
+    const now = performance.now();
+    if (now - lastTap < 220) return;
+    lastTap = now;
+    e.stopPropagation();
+    fn(e);
+  };
+  el.addEventListener('touchend', (e) => {
+    e.preventDefault();
+    run(e);
+  }, { passive: false });
+  el.addEventListener('click', run);
+}
+
+bindTap(ui.btnInteract, () => {
   if (state.mode !== 'playing') return;
   if (state.hiding) exitHideSpot();
   else interact();
 });
-ui.btnFlashlight.addEventListener('click', () => { if (state.mode === 'playing') toggleFlashlight(); });
-
-if (ui.btnCrouch) {
-  ui.btnCrouch.addEventListener('click', () => {
-    if (state.mode === 'playing') toggleCrouch();
-  });
-}
-if (ui.btnExitHide) {
-  ui.btnExitHide.addEventListener('click', () => {
-    if (state.mode === 'playing' && state.hiding) exitHideSpot();
-  });
-}
+bindTap(ui.btnFlashlight, () => { if (state.mode === 'playing') toggleFlashlight(); });
+bindTap(ui.btnCrouch, () => {
+  if (state.mode !== 'playing') return;
+  if (state.hiding) exitHideSpot();
+  else toggleCrouch();
+});
+bindTap(ui.btnExitHide, () => {
+  if (state.mode === 'playing' && state.hiding) exitHideSpot();
+});
 
 // ======================================================
 // 12B. MECÂNICAS V2.0: AGACHAR (DUTO) & ESCONDERIJOS COM FRESTA
@@ -3523,12 +3538,12 @@ function enterHideSpot(spot) {
   if (ui.hud) ui.hud.classList.add('hiding-active');
   if (ui.hideOverlay) ui.hideOverlay.classList.remove('hidden');
   if (ui.hideHudBar) ui.hideHudBar.classList.remove('hidden');
-  if (ui.hideStatusText) ui.hideStatusText.textContent = `ESCONDIDO: ${spot.label} — ARRASTE PARA ESPIAR`;
+  if (ui.hideStatusText) ui.hideStatusText.textContent = `ESCONDIDO: ${spot.label}`;
   if (ui.touchControls) ui.touchControls.classList.add('hidden');
   if (ui.crosshair) ui.crosshair.classList.add('hidden');
   if (ui.promptPill) ui.promptPill.classList.add('hidden');
   audio.playSfx('door_close', 0.72);
-  showToast('ESCONDIDO — LANTERNA APAGADA');
+  showToast('ESCONDIDO — TOQUE EM LEVANTAR / SAIR');
 }
 
 function exitHideSpot() {
@@ -3536,7 +3551,10 @@ function exitHideSpot() {
   const spot = state.activeHideSpot;
   state.hiding = false;
   state.activeHideSpot = null;
-  player.pos.set(spot.exitPos[0], state.eyeHeight, spot.exitPos[1]);
+  state.crouched = false;
+  state.eyeHeight = 1.52;
+  updateCrouchUI();
+  player.pos.set(spot.exitPos[0], 1.52, spot.exitPos[1]);
   if (ui.hud) ui.hud.classList.remove('hiding-active');
   if (ui.hideOverlay) ui.hideOverlay.classList.add('hidden');
   if (ui.hideHudBar) ui.hideHudBar.classList.add('hidden');
