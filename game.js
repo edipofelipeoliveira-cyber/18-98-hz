@@ -7,7 +7,7 @@ if ('serviceWorker' in navigator) {
 }
 
 // ======================================================
-// 1. UI & ESTADO GLOBAL (V2.0 ETAPA 1: HORIZONTAL 16:9 + 2 POLEGARES + AGACHAR + DUTO + CORREDOR SERVIÇO + 4 ESCONDERIJOS)
+// 1. UI & ESTADO GLOBAL (V2.5: SINTONIA DE FASE — SHADER PS1 GLSL + ÁUDIO 3D HRTF + IA CONTRA-VIGILANTE + ANTIFASE -18.98 Hz + DERIVA DE FASE + 2 ROTAS / 5 FINAIS)
 // ======================================================
 const $ = (id) => document.getElementById(id);
 
@@ -24,6 +24,16 @@ const ui = {
   touchControls: $('touch-controls'),
   btnCrouch: $('btn-crouch'),
   btnCrouchLabel: $('btn-crouch-label'),
+  phaseBadge: $('phase-badge'),
+  btnRadio: $('btn-radio'),
+  btnRadioLabel: $('btn-radio-label'),
+  antiphaseHud: $('antiphase-hud'),
+  antiphaseCanvas: $('antiphase-canvas'),
+  antiphaseDeg: $('antiphase-deg'),
+  antiphaseStatus: $('antiphase-status'),
+  antiphaseLockFill: $('antiphase-lock-fill'),
+  antiphaseSlider: $('antiphase-slider'),
+  antiphaseCloseBtn: $('antiphase-close-btn'),
   sceneFade: $('scene-fade'),
   sceneFadeText: $('scene-fade-text'),
   titleScreen: $('title-screen'),
@@ -152,6 +162,10 @@ const state = {
   hiding: false,
   activeHideSpot: null,
   ductHintCooldown: 0,
+  phaseLevel: 1, // Deriva de Fase (1=Estável, 2=Eco Mimético, 3=Ressonância, 4=Colapso -> Final D)
+  gaslightTimer: 0,
+  gaslightRoomText: '',
+  vacuumTimer: 0,
   inBuilding: false,
   activeTarget: null,
   audioEnabled: false,
@@ -174,6 +188,7 @@ const state = {
     readDanielPage: false,
     readDanielBoard: false,
     radioSolved: false,
+    hasPortableRadio: false,
     checkedLockerAfterRadio: false,
     hasArchiveKey: false,
     archiveUnlocked: false,
@@ -181,6 +196,8 @@ const state = {
     servA4Open: false,
     servCBOpen: false,
     servSMOpen: false,
+    hasCarKey: false,
+    patioGateUnlocked: false,
     readArchiveDossier: false,
     hasVhsTape: false,
     vhsWatched: false,
@@ -277,7 +294,7 @@ function updateObjectiveUI() {
   }
 }
 
-const SAVE_KEY = 'hz1898_save_v20';
+const SAVE_KEY = 'hz1898_save_v25';
 
 function countSecretClues() {
   return Object.values(state.secretClues).filter(Boolean).length;
@@ -294,15 +311,16 @@ function markSecretClue(key, label) {
 function saveCheckpoint() {
   try {
     const payload = {
-      v: 20,
+      v: 25,
       chapter: state.chapter,
+      phaseLevel: state.phaseLevel,
       elapsed: Math.floor(state.elapsed),
       freqDiscovered: state.freqDiscovered,
       anexoFanStopped: state.anexoFanStopped,
       corridorScareDone: state.corridorScareDone,
       puzzles: { ...state.puzzles },
       secretClues: { ...state.secretClues },
-      unlockedNotes: state.unlockedNotes.slice(0, 24),
+      unlockedNotes: state.unlockedNotes.slice(0, 28),
       pos: [Number(player.pos.x.toFixed(2)), Number(player.pos.z.toFixed(2))],
       yaw: Number(player.yaw.toFixed(2)),
     };
@@ -315,7 +333,7 @@ function loadSavedCheckpoint() {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
     const data = JSON.parse(raw);
-    if (!data || data.v !== 20 || !data.puzzles) return null;
+    if (!data || data.v !== 25 || !data.puzzles) return null;
     return data;
   } catch (_e) {
     return null;
@@ -355,6 +373,9 @@ function renderInventoryBar() {
   }
   if (state.puzzles.hasVhsTape && !state.puzzles.vhsWatched) {
     items.push({ ico: './assets/ui_ps1/ico_vhs.png', label: 'FITA VHS #04' });
+  }
+  if (state.puzzles.hasCarKey) {
+    items.push({ ico: './assets/ui_ps1/ico_key.png', label: 'CHAVE CARRO' });
   }
   ui.inventoryBar.innerHTML = items
     .map((it) => `<span class="inv-slot"><img class="px-ico" src="${it.ico}" alt="" /><span>${it.label}</span></span>`)
@@ -727,10 +748,52 @@ class HorrorAudio {
     this.rodGain.gain.value = 0.0001;
     this.rodGain.connect(this.master);
 
-    // Canal de música
+    // Canal de música (Camada 1: Ambiente)
     this.musicGain = this.ctx.createGain();
     this.musicGain.gain.value = 0.0001;
     this.musicGain.connect(this.master);
+
+    // V2.5 Camada 2: Batimentos Binaurais EXATOS em 18.98 Hz (110.0 Hz Esq / 128.98 Hz Dir) no fone!
+    this.binauralGain = this.ctx.createGain();
+    this.binauralGain.gain.value = 0.0001;
+    const binMerger = this.ctx.createChannelMerger(2);
+    const binL = this.ctx.createOscillator();
+    const binR = this.ctx.createOscillator();
+    binL.type = 'sine';
+    binR.type = 'sine';
+    binL.frequency.value = 110.0;
+    binR.frequency.value = 128.98;
+    binL.connect(binMerger, 0, 0);
+    binR.connect(binMerger, 0, 1);
+    binMerger.connect(this.binauralGain);
+    this.binauralGain.connect(this.master);
+    binL.start();
+    binR.start();
+
+    // V2.5 Camada 3: Pulso Industrial / Batimento de Proximidade Crítica (perseguição)
+    this.chaseGain = this.ctx.createGain();
+    this.chaseGain.gain.value = 0.0001;
+    const chaseOsc = this.ctx.createOscillator();
+    chaseOsc.type = 'sawtooth';
+    chaseOsc.frequency.value = 46.0;
+    const chaseLfo = this.ctx.createOscillator();
+    chaseLfo.frequency.value = 2.35;
+    const chaseLfoAmt = this.ctx.createGain();
+    chaseLfoAmt.gain.value = 0.48;
+    const chaseMod = this.ctx.createGain();
+    chaseMod.gain.value = 0.52;
+    chaseLfo.connect(chaseLfoAmt);
+    chaseLfoAmt.connect(chaseMod.gain);
+    const chaseLp = this.ctx.createBiquadFilter();
+    chaseLp.type = 'lowpass';
+    chaseLp.frequency.value = 145;
+    chaseOsc.connect(chaseMod);
+    chaseMod.connect(chaseLp);
+    chaseLp.connect(this.chaseGain);
+    this.chaseGain.connect(this.master);
+    chaseOsc.start();
+    chaseLfo.start();
+    this.lastHapticAt = 0;
 
     // Ruído branco + Onda Glótica Rosenberg
     const vLen = this.ctx.sampleRate * 2;
@@ -1399,6 +1462,167 @@ class HorrorAudio {
       this.ringSource = null;
     }
   }
+
+  // V2.5: Sincroniza o ouvinte 3D HRTF da Web Audio com a câmera Three.js a cada frame (zero alocação!)
+  updateListener(cam) {
+    if (!this.initialized || !this.ctx || !this.ctx.listener) return;
+    const L = this.ctx.listener;
+    const now = this.ctx.currentTime;
+    if (!this._fwdVec) this._fwdVec = new THREE.Vector3();
+    cam.getWorldDirection(this._fwdVec);
+    if (L.positionX) {
+      L.positionX.setValueAtTime(cam.position.x, now);
+      L.positionY.setValueAtTime(cam.position.y, now);
+      L.positionZ.setValueAtTime(cam.position.z, now);
+      L.forwardX.setValueAtTime(this._fwdVec.x, now);
+      L.forwardY.setValueAtTime(this._fwdVec.y, now);
+      L.forwardZ.setValueAtTime(this._fwdVec.z, now);
+      L.upX.setValueAtTime(0, now);
+      L.upY.setValueAtTime(1, now);
+      L.upZ.setValueAtTime(0, now);
+    } else if (L.setPosition) {
+      L.setPosition(cam.position.x, cam.position.y, cam.position.z);
+      L.setOrientation(this._fwdVec.x, this._fwdVec.y, this._fwdVec.z, 0, 1, 0);
+    }
+  }
+
+  // V2.5: Áudio Espacial 3D HRTF real + Oclusão Acústica de Paredes (BiquadFilter lowpass)!
+  playSpatial3D(sfxKey, worldPos, volume = 0.72, occluded = false) {
+    if (!this.initialized || !this.ctx) return null;
+    const buf = this.sfxMap[sfxKey];
+    if (!buf) return null;
+    const now = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = occluded ? 480 : 12000;
+    const panner = this.ctx.createPanner();
+    panner.panningModel = 'HRTF';
+    panner.distanceModel = 'inverse';
+    panner.refDistance = 1.6;
+    panner.maxDistance = 28;
+    panner.rolloffFactor = 1.3;
+    if (panner.positionX) {
+      panner.positionX.setValueAtTime(worldPos.x, now);
+      panner.positionY.setValueAtTime(worldPos.y || 1.4, now);
+      panner.positionZ.setValueAtTime(worldPos.z, now);
+    } else if (panner.setPosition) {
+      panner.setPosition(worldPos.x, worldPos.y || 1.4, worldPos.z);
+    }
+    const g = this.ctx.createGain();
+    g.gain.value = volume;
+    src.connect(filter);
+    filter.connect(panner);
+    panner.connect(g);
+    g.connect(this.master);
+    src.start();
+    return src;
+  }
+
+  // V2.5: Mimetismo Acústico 3D HRTF — projeta um eco distorcido da voz de Lucas vindo de outra sala!
+  playMimeticVoice3D(worldPos, occluded = true) {
+    if (!this.initialized || !this.ctx || !this.glottalWave) return;
+    const now = this.ctx.currentTime;
+    const panner = this.ctx.createPanner();
+    panner.panningModel = 'HRTF';
+    panner.distanceModel = 'inverse';
+    panner.refDistance = 1.8;
+    panner.maxDistance = 26;
+    panner.rolloffFactor = 1.2;
+    if (panner.positionX) {
+      panner.positionX.setValueAtTime(worldPos.x, now);
+      panner.positionY.setValueAtTime(1.5, now);
+      panner.positionZ.setValueAtTime(worldPos.z, now);
+    }
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = occluded ? 780 : 2100;
+    const outG = this.ctx.createGain();
+    outG.gain.value = 0.55;
+    lp.connect(panner);
+    panner.connect(outG);
+    outG.connect(this.master);
+
+    // 3 sílabas abafadas em formantes imitando "A-lô... quem..." com leve desafinação uncanny
+    const freqs = [[132, 720], [148, 520], [118, 490]];
+    freqs.forEach(([f0, form], idx) => {
+      const t0 = now + idx * 0.24;
+      const osc = this.ctx.createOscillator();
+      osc.setPeriodicWave(this.glottalWave);
+      osc.frequency.setValueAtTime(f0, t0);
+      osc.frequency.exponentialRampToValueAtTime(f0 * (idx === 1 ? 1.18 : 0.84), t0 + 0.19);
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = form;
+      bp.Q.value = 3.6;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(0.65, t0 + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.21);
+      osc.connect(bp);
+      bp.connect(g);
+      g.connect(lp);
+      osc.start(t0);
+      osc.stop(t0 + 0.23);
+    });
+  }
+
+  // V2.5: Música Dinâmica em 3 Camadas + Batimentos Binaurais 18.98 Hz + Vácuo de Antifase!
+  setDynamicLayers(tensionLvl, chaseLvl, vacuumActive = false) {
+    if (!this.initialized || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    if (vacuumActive) {
+      if (this.binauralGain) this.binauralGain.gain.setTargetAtTime(0.0001, now, 0.06);
+      if (this.chaseGain) this.chaseGain.gain.setTargetAtTime(0.0001, now, 0.06);
+      if (this.dreadGain) this.dreadGain.gain.setTargetAtTime(0.0001, now, 0.06);
+      if (this.musicGain) this.musicGain.gain.setTargetAtTime(0.0001, now, 0.08);
+      return;
+    }
+    const tC = Math.max(0, Math.min(1, tensionLvl));
+    const cC = Math.max(0, Math.min(1, chaseLvl));
+    if (this.binauralGain) {
+      this.binauralGain.gain.setTargetAtTime(tC < 0.05 ? 0.0001 : tC * 0.14, now, 0.25);
+    }
+    if (this.chaseGain) {
+      this.chaseGain.gain.setTargetAtTime(cC < 0.05 ? 0.0001 : cC * 0.22, now, 0.22);
+    }
+    if (this.musicGain && state.mode === 'playing') {
+      const targetMusic = Math.max(0.07, 0.18 - cC * 0.08);
+      this.musicGain.gain.setTargetAtTime(targetMusic, now, 0.4);
+    }
+  }
+
+  // V2.5: Som de Interferência Destrutiva (vácuo súbito de cancelamento de fase!)
+  playAntiPhaseVacuum() {
+    if (!this.initialized || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(420, now);
+    osc.frequency.exponentialRampToValueAtTime(38, now + 0.55);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.28, now + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0005, now + 0.62);
+    osc.connect(g);
+    g.connect(this.master);
+    osc.start(now);
+    osc.stop(now + 0.65);
+  }
+
+  // V2.5: Háptica Mobile sincronizada ao infrassom 18.98 Hz (graceful no-op no PC/iOS)
+  triggerHaptics(pattern, minGapMs = 1100) {
+    if (this.muted) return;
+    const nowMs = performance.now();
+    if (nowMs - (this.lastHapticAt || 0) < minGapMs) return;
+    this.lastHapticAt = nowMs;
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(pattern);
+      }
+    } catch (_e) {}
+  }
 }
 
 const audio = new HorrorAudio();
@@ -1456,6 +1680,49 @@ function loadPS1Tex(url, repeatX = 1, repeatY = 1) {
   return t;
 }
 
+// V2.5: Shader GPU PS1 Real (onBeforeCompile — Vertex Snapping + Dithering Ordenado Bayer 4x4 em 15-bit)
+// Inspirado nos projetos open-source GitHub picpakcode/ps1-three e codedgar/three-psx, reativo a 18.98 Hz!
+const ps1Uniforms = {
+  uSnapRes: { value: new THREE.Vector2(240, 135) },
+  uDitherStrength: { value: 1.0 },
+};
+
+function applyPS1Shader(m) {
+  if (!m || m.userData._ps1Patched) return;
+  if (m.transparent && m.opacity === 0) return;
+  m.userData._ps1Patched = true;
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.uSnapRes = ps1Uniforms.uSnapRes;
+    shader.uniforms.uDitherStrength = ps1Uniforms.uDitherStrength;
+    shader.vertexShader = 'uniform vec2 uSnapRes;\n' + shader.vertexShader;
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <project_vertex>',
+      `#include <project_vertex>
+       vec4 ps1Snap = gl_Position;
+       if (abs(ps1Snap.w) > 0.001) {
+         ps1Snap.xyz /= ps1Snap.w;
+         ps1Snap.xy = floor(ps1Snap.xy * uSnapRes) / uSnapRes;
+         ps1Snap.xyz *= ps1Snap.w;
+         gl_Position = ps1Snap;
+       }`
+    );
+    shader.fragmentShader = 'uniform float uDitherStrength;\n' + shader.fragmentShader;
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <dithering_fragment>',
+      `#include <dithering_fragment>
+       vec2 dPix = mod(floor(gl_FragCoord.xy), 4.0);
+       float bayer = (
+         (dPix.x < 1.0 ? (dPix.y < 1.0 ? 0.0 : dPix.y < 2.0 ? 12.0 : dPix.y < 3.0 ? 3.0 : 15.0) :
+          dPix.x < 2.0 ? (dPix.y < 1.0 ? 8.0 : dPix.y < 2.0 ? 4.0 : dPix.y < 3.0 ? 11.0 : 7.0) :
+          dPix.x < 3.0 ? (dPix.y < 1.0 ? 2.0 : dPix.y < 2.0 ? 14.0 : dPix.y < 3.0 ? 1.0 : 13.0) :
+                         (dPix.y < 1.0 ? 10.0 : dPix.y < 2.0 ? 6.0 : dPix.y < 3.0 ? 9.0 : 5.0))
+       ) / 16.0 - 0.5;
+       gl_FragColor.rgb = floor((gl_FragColor.rgb + bayer * 0.036 * uDitherStrength) * 31.0 + 0.5) / 31.0;`
+    );
+  };
+  m.needsUpdate = true;
+}
+
 function makePS1MaterialsInModel(root) {
   root.traverse((n) => {
     if (n.isMesh && n.material) {
@@ -1468,6 +1735,7 @@ function makePS1MaterialsInModel(root) {
         }
         m.roughness = 1.0;
         m.metalness = 0.0;
+        applyPS1Shader(m);
       });
     }
   });
@@ -1982,6 +2250,28 @@ addStoryTrigger('serv_door_sm', 'PORTA DE SERVIÇO (MÁQUINAS)', [4.52, 1.25, -3
 addStoryTrigger('hide_a4_desk', 'ESCONDER DEBAIXO DA MESA', [1.12, 0.38, -0.04], [0.72, 0.56, 0.88], 3.1, null, [0.25, 0.05]);
 addStoryTrigger('hide_ar_shelf', 'ESCONDER ATRÁS DAS ESTANTES', [-2.12, 0.92, -28.00], [0.72, 1.45, 0.96], 3.2, null, [-1.50, -28.00]);
 addStoryTrigger('hide_serv_locker', 'ESCONDER NO ARMÁRIO DE SERVIÇO', [5.80, 1.05, -17.50], [0.66, 1.98, 0.98], 3.2, null, [5.12, -17.50]);
+
+// --- V2.5 ROTA DE FUGA #2: CHAVE DO CARRO DE DANIEL + RELÉ DO PORTÃO (NO CORREDOR DE SERVIÇO LESTE!) ---
+const carKeyMesh = new THREE.Mesh(
+  new THREE.BoxGeometry(0.14, 0.20, 0.05),
+  new THREE.MeshStandardMaterial({ color: 0xe6be56, emissive: 0x6b4c10, roughness: 0.85 })
+);
+applyPS1Shader(carKeyMesh.material);
+addStoryTrigger('serv_patio_key', 'CHAVE DO CARRO DE DANIEL (GANCHO)', [6.08, 1.18, -6.50], [0.36, 0.44, 0.52], 3.2, carKeyMesh, [5.15, -6.50]);
+
+const patioRelayBox = new THREE.Group();
+const relayBody = new THREE.Mesh(
+  new THREE.BoxGeometry(0.16, 0.42, 0.32),
+  new THREE.MeshStandardMaterial({ color: 0x2c3034, roughness: 1.0 })
+);
+applyPS1Shader(relayBody.material);
+const patioRelayLedMesh = new THREE.Mesh(
+  new THREE.BoxGeometry(0.06, 0.08, 0.08),
+  new THREE.MeshStandardMaterial({ color: 0xf2281e, emissive: 0xd42218, roughness: 0.7 })
+);
+patioRelayLedMesh.position.set(-0.09, 0.12, 0);
+patioRelayBox.add(relayBody, patioRelayLedMesh);
+addStoryTrigger('serv_gate_relay', 'RELÉ DO PORTÃO DO PÁTIO (TRAVADO)', [6.10, 1.42, -25.00], [0.42, 0.62, 0.58], 3.2, patioRelayBox, [5.15, -25.00]);
 
 const HIDE_SPOTS = {
   hide_a4_desk: {
@@ -2653,6 +2943,7 @@ ui.keypadGrid.addEventListener('click', (e) => {
       if (cb) cb();
     } else {
       audio.playErrorBuzz();
+      alertStalker(player.pos.x, player.pos.z, 0.92);
       ui.keypadDisplay.classList.add('error');
       keypadConfig.input = '';
       setTimeout(() => {
@@ -2720,19 +3011,26 @@ ui.radioSlider.addEventListener('input', () => {
         radioLockTimer = null;
         if (state.mode !== 'radio') return;
         state.puzzles.radioSolved = true;
-        state.freqDiscovered = true; // AGORA Lucas descobre o número 18.98 Hz!
+        state.puzzles.hasPortableRadio = true;
+        state.freqDiscovered = true; // AGORA Lucas descobre o número 18.98 Hz e leva o rádio portátil de Antifase!
         closeRadioPuzzle();
+        updateAntiPhaseBtnUI();
         audio.playStinger();
+        audio.triggerHaptics([80, 40, 160], 200);
         triggerFlash(0.35);
         state.cameraShake = 0.28;
-        // A frequência atraiu A Presença até a entrada da Sala de Daniel no corredor (expressão 2: Olhar Fixo)!
+        // A frequência atraiu A Presença até a entrada da Sala de Daniel no corredor (expressão 2: Olhar Fixo) e desperta a IA!
         figure.visible = true;
         setFigureFace('stare');
         figure.position.set(-0.95, 0.0, -13.3);
-        addCaseNote('Rádio em 89.4 MHz (Pista de Daniel)', 'Gravação oculta na estática: "A frequência 18.98 Hz está ATRAINDO aquilo! Colei o código do cofre de chaves por dentro do meu armário de vestiário."');
+        stalker.active = true;
+        stalker.node = 'cb_mid';
+        stalker.mode = 'STALK';
+        stalker.moveCooldown = 4.2;
+        addCaseNote('Rádio Portátil (Antifase -18.98 Hz)', 'Peguei o rádio de Daniel! Além da gravação ("código do cofre no armário"), posso ativar RÁDIO (tecla R) para alinhar em 180° e cancelar a onda de 18.98 Hz por interferência destrutiva.');
         updateObjectiveUI();
-        showToast('FREQUÊNCIA DESCOBERTA: 18.98 Hz');
-        showSubtitle('RÁDIO — VOZ DE DANIEL', '[ESTÁTICA] ...18.98 Hz atrai aquilo pra porta! Escondi o código do cofre por dentro do meu armário de vestiário... abra e pegue a chave do Arquivo!', 7.5, 'daniel');
+        showToast('OBTIDO: RÁDIO ANTIFASE (-18.98 Hz)');
+        showSubtitle('RÁDIO — VOZ DE DANIEL', '[ESTÁTICA] ...18.98 Hz atrai aquilo! Leve o rádio — gire em ANTIFASE (botão RÁDIO / R) para repelir a presença. Código do cofre no meu armário!', 8.2, 'daniel');
       }, 950);
     }
   } else {
@@ -2828,6 +3126,14 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (state.mode !== 'playing') return;
+  if (e.code === 'KeyR') {
+    toggleAntiPhaseTuner();
+    return;
+  }
+  if (antiPhase.open && e.code === 'Escape') {
+    closeAntiPhaseTuner();
+    return;
+  }
   if (e.code === 'KeyC' || e.code === 'ControlLeft') {
     toggleCrouch();
     return;
@@ -2840,7 +3146,7 @@ window.addEventListener('keydown', (e) => {
   if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
     cancelAutoWalk();
   }
-  if (e.code === 'KeyE') interact();
+  if (e.code === 'KeyE' && !antiPhase.open) interact();
   if (e.code === 'KeyF') toggleFlashlight();
 });
 
@@ -3018,6 +3324,7 @@ function toggleCrouch(forceVal = null) {
 function enterHideSpot(spot) {
   if (!spot || state.hiding) return;
   cancelAutoWalk();
+  closeAntiPhaseTuner();
   state.hiding = true;
   state.activeHideSpot = spot;
   if (state.flashlightOn) {
@@ -3026,6 +3333,19 @@ function enterHideSpot(spot) {
   }
   player.yaw = spot.baseYaw;
   player.pitch = -0.04;
+  // Memória de Esconderijo da IA Contra-Vigilante!
+  if (stalker.active && figure.visible) {
+    const fDist = figure.position.distanceTo(player.pos);
+    if (stalker.lastHideSpotId === spot.id && fDist < 12.0) {
+      stalker.hideRepeats++;
+      if (stalker.hideRepeats >= 1) {
+        showToast('ELA RECONHECEU ESSE ESCONDERIJO...');
+      }
+    } else {
+      stalker.hideRepeats = 0;
+    }
+    stalker.lastHideSpotId = spot.id;
+  }
   if (ui.hideOverlay) ui.hideOverlay.classList.remove('hidden');
   if (ui.hideHudBar) ui.hideHudBar.classList.remove('hidden');
   if (ui.hideStatusText) ui.hideStatusText.textContent = `ESCONDIDO: ${spot.label} — ARRASTE PARA ESPIAR`;
@@ -3047,6 +3367,447 @@ function exitHideSpot() {
   if (ui.touchControls) ui.touchControls.classList.remove('hidden');
   if (ui.crosshair) ui.crosshair.classList.remove('hidden');
   audio.playDoorOpen();
+}
+
+// ======================================================
+// 12C. V2.5 SISTEMAS AUTORAIS: DERIVA DE FASE + ANTIFASE (-18.98 Hz) + IA CONTRA-VIGILANTE 3D HRTF
+// ======================================================
+const PHASE_NAMES = {
+  1: 'FASE I',
+  2: 'FASE II • ECO',
+  3: 'FASE III • RESSONÂNCIA',
+  4: 'FASE IV • COLAPSO',
+};
+
+function updatePhaseUI() {
+  if (!ui.phaseBadge) return;
+  const lv = Math.max(1, Math.min(4, state.phaseLevel || 1));
+  ui.phaseBadge.textContent = PHASE_NAMES[lv];
+  ui.phaseBadge.className = `phase-badge phase-${lv}`;
+}
+
+function triggerPhaseDrift(reasonText) {
+  cancelAutoWalk();
+  closeAntiPhaseTuner();
+  if (state.hiding) exitHideSpot();
+
+  if (state.phaseLevel >= 4) {
+    finishGame('D');
+    return;
+  }
+  state.phaseLevel++;
+  state.eyePressure = 0.18;
+  state.cameraShake = 0.65;
+  state.gaslightTimer = 3.2;
+  state.gaslightRoomText = '01:48 — ATRÁS DE VOCÊ';
+  updatePhaseUI();
+  audio.playStinger();
+  audio.triggerHaptics([120, 60, 260, 80, 180], 100);
+  triggerScareFrame('./assets/textures_ps1/face_horror_ps1.png', 240);
+  triggerFlash(0.55);
+
+  // Recuo tático contínuo no mesmo prédio (SEM tela de "Dia 2"!) + A Presença recua 12s!
+  const safeFallback = state.puzzles.vhsWatched && player.pos.z < -28.0
+    ? { x: 0.0, z: -31.8 }
+    : state.puzzles.corridorUnlocked
+    ? { x: 0.0, z: -6.2 }
+    : { x: -0.6, z: 1.85 };
+  if (isWalkable(safeFallback.x, safeFallback.z, false)) {
+    player.pos.set(safeFallback.x, state.eyeHeight, safeFallback.z);
+  }
+  stalker.mode = 'RECOIL';
+  stalker.recoilTimer = 12.0;
+  const farNode = pickFarthestUnlockedNode(player.pos.x, player.pos.z);
+  if (farNode && NAV_NODES[farNode]) {
+    stalker.node = farNode;
+    figure.position.set(NAV_NODES[farNode].x, 0, NAV_NODES[farNode].z);
+  }
+
+  const driftMessages = {
+    2: 'DERIVA DE FASE II (ECO): O prédio começou a repetir seus próprios passos e sua voz em salas vazias...',
+    3: 'DERIVA DE FASE III (RESSONÂNCIA): A geometria das paredes vibra sob 18.98 Hz. Use o RÁDIO em Antifase ou os esconderijos!',
+    4: 'DERIVA DE FASE IV (COLAPSO): Limite sensorial crítico! Mais um encontro e você não sairá mais das 01:48.',
+  };
+  addCaseNote(`Deriva de Fase ${state.phaseLevel}`, driftMessages[state.phaseLevel]);
+  saveCheckpoint();
+  showToast(`DESLOCAMENTO DE FASE — ${PHASE_NAMES[state.phaseLevel]}`);
+  showSubtitle('LUCAS', reasonText || driftMessages[state.phaseLevel], 6.4);
+}
+
+// --- RÁDIO PORTÁTIL DE ANTIFASE (-18.98 Hz — INTERFERÊNCIA DESTRUTIVA REAL AO VIVO!) ---
+const antiPhase = {
+  open: false,
+  targetDeg: 140,
+  playerDeg: 40,
+  lockProgress: 0, // 0..1 (1.05s alinhado = disparo de Vácuo!)
+  cooldown: 0,
+  screechCooldown: 0,
+};
+
+function updateAntiPhaseBtnUI() {
+  if (!ui.btnRadio) return;
+  const has = !!state.puzzles.hasPortableRadio;
+  ui.btnRadio.classList.toggle('hidden', !has);
+  if (!has) return;
+  const cooling = antiPhase.cooldown > 0.1;
+  ui.btnRadio.classList.toggle('cooling', cooling);
+  const fDist = figure.visible ? figure.position.distanceTo(player.pos) : 99;
+  ui.btnRadio.classList.toggle('ready-alert', !cooling && fDist < 10.5 && stalker.mode !== 'RECOIL');
+  if (ui.btnRadioLabel) {
+    ui.btnRadioLabel.textContent = cooling ? `${Math.ceil(antiPhase.cooldown)}s` : antiPhase.open ? 'FECHAR' : 'RÁDIO';
+  }
+}
+
+function openAntiPhaseTuner() {
+  if (!state.puzzles.hasPortableRadio || state.mode !== 'playing') return;
+  if (antiPhase.cooldown > 0.1) {
+    audio.playErrorBuzz();
+    showToast(`CAPACITOR DO RÁDIO CARREGANDO (${Math.ceil(antiPhase.cooldown)}s)`);
+    return;
+  }
+  antiPhase.open = true;
+  antiPhase.targetDeg = Math.floor(Math.random() * 360);
+  antiPhase.playerDeg = (antiPhase.targetDeg + 65 + Math.floor(Math.random() * 90)) % 360;
+  antiPhase.lockProgress = 0;
+  if (ui.antiphaseSlider) ui.antiphaseSlider.value = String(antiPhase.playerDeg);
+  if (ui.antiphaseHud) ui.antiphaseHud.classList.remove('hidden');
+  audio.startRadioStatic();
+  audio.playClick(720);
+  updateAntiPhaseBtnUI();
+}
+
+function closeAntiPhaseTuner() {
+  if (!antiPhase.open) return;
+  antiPhase.open = false;
+  antiPhase.lockProgress = 0;
+  if (ui.antiphaseHud) ui.antiphaseHud.classList.add('hidden');
+  audio.stopRadioStatic();
+  updateAntiPhaseBtnUI();
+}
+
+function toggleAntiPhaseTuner() {
+  if (antiPhase.open) closeAntiPhaseTuner();
+  else openAntiPhaseTuner();
+}
+
+function fireAntiPhaseBurst() {
+  closeAntiPhaseTuner();
+  antiPhase.cooldown = 18.0;
+  state.vacuumTimer = 2.4;
+  state.eyePressure = 0;
+  state.cameraShake = 0.25;
+  audio.playAntiPhaseVacuum();
+  audio.triggerHaptics([45, 35, 130], 100);
+  triggerFlash(0.42);
+  if (stalker.active) {
+    stalker.mode = 'RECOIL';
+    stalker.recoilTimer = 16.0;
+    const farNode = pickFarthestUnlockedNode(player.pos.x, player.pos.z);
+    if (farNode && NAV_NODES[farNode]) {
+      stalker.node = farNode;
+      figure.position.set(NAV_NODES[farNode].x, 0, NAV_NODES[farNode].z);
+    }
+    figure.visible = false;
+  }
+  updateAntiPhaseBtnUI();
+  showToast('VÁCUO DE ANTIFASE (-18.98 Hz) — PRESENÇA REPELIDA!');
+  showSubtitle('LUCAS', 'A onda se cancelou em silêncio absoluto! Ela recuou pros fundos do prédio — tenho alguns segundos pra agir!', 5.2);
+}
+
+function updateAntiPhaseHUD(dt, now) {
+  if (antiPhase.cooldown > 0) {
+    antiPhase.cooldown = Math.max(0, antiPhase.cooldown - dt);
+  }
+  if (antiPhase.screechCooldown > 0) antiPhase.screechCooldown -= dt;
+  updateAntiPhaseBtnUI();
+  if (!antiPhase.open) return;
+
+  // A fase alvo deriva lentamente sob 18.98 Hz (mais rápido em Fases altas!)
+  const driftRate = 9.0 + (state.phaseLevel - 1) * 4.5;
+  antiPhase.targetDeg = (antiPhase.targetDeg + dt * driftRate) % 360;
+  if (keys.KeyQ) {
+    antiPhase.playerDeg = (antiPhase.playerDeg - dt * 160 + 360) % 360;
+    if (ui.antiphaseSlider) ui.antiphaseSlider.value = String(Math.round(antiPhase.playerDeg));
+  }
+  if (keys.KeyE && !state.hiding) {
+    antiPhase.playerDeg = (antiPhase.playerDeg + dt * 160) % 360;
+    if (ui.antiphaseSlider) ui.antiphaseSlider.value = String(Math.round(antiPhase.playerDeg));
+  }
+
+  const idealAnti = (antiPhase.targetDeg + 180) % 360;
+  let err = Math.abs(antiPhase.playerDeg - idealAnti);
+  if (err > 180) err = 360 - err;
+  const closeness = Math.max(0, 1 - err / 95);
+  audio.setRadioStaticLevel(Math.max(0.05, 1.0 - closeness * 0.88));
+
+  if (err <= 22) {
+    antiPhase.lockProgress = Math.min(1, antiPhase.lockProgress + dt / 1.05);
+    if (ui.antiphaseStatus) ui.antiphaseStatus.textContent = 'INTERFERÊNCIA DESTRUTIVA! MANTENHA...';
+    if (antiPhase.lockProgress >= 1.0) {
+      fireAntiPhaseBurst();
+      return;
+    }
+  } else {
+    antiPhase.lockProgress = Math.max(0, antiPhase.lockProgress - dt * 0.55);
+    if (ui.antiphaseStatus) {
+      ui.antiphaseStatus.textContent = err > 110 ? 'FASE CONSTRUTIVA! (AMPLIFICANDO SINAL!)' : 'GIRE O DIAL ATÉ ACHATAR A ONDA (180°)';
+    }
+    if (err > 135 && antiPhase.screechCooldown <= 0) {
+      antiPhase.screechCooldown = 3.2;
+      alertStalker(player.pos.x, player.pos.z, 0.88);
+    }
+  }
+
+  if (ui.antiphaseDeg) ui.antiphaseDeg.textContent = `${Math.round(antiPhase.playerDeg)}°`;
+  if (ui.antiphaseLockFill) ui.antiphaseLockFill.style.width = `${Math.round(antiPhase.lockProgress * 100)}%`;
+
+  // Desenho ao vivo das 3 ondas: 18.98 Hz (vermelha), Antifase do Jogador (ciano) e Resultante (verde achatada!)
+  if (ui.antiphaseCanvas) {
+    const c = ui.antiphaseCanvas.getContext('2d');
+    const w = ui.antiphaseCanvas.width;
+    const h = ui.antiphaseCanvas.height;
+    const mid = h * 0.5;
+    c.fillStyle = '#040706';
+    c.fillRect(0, 0, w, h);
+    const tRad = (antiPhase.targetDeg * Math.PI) / 180;
+    const pRad = (antiPhase.playerDeg * Math.PI) / 180;
+    const phaseShift = now * 0.008;
+
+    const drawWave = (color, fn, lw = 1.5) => {
+      c.strokeStyle = color;
+      c.lineWidth = lw;
+      c.beginPath();
+      for (let x = 0; x < w; x += 3) {
+        const a = x * 0.095 + phaseShift;
+        const y = mid + fn(a) * (h * 0.34);
+        if (x === 0) c.moveTo(x, y);
+        else c.lineTo(x, y);
+      }
+      c.stroke();
+    };
+    drawWave('rgba(217, 100, 79, 0.72)', (a) => Math.sin(a + tRad), 1.5);
+    drawWave('rgba(110, 224, 200, 0.72)', (a) => Math.sin(a + pRad), 1.5);
+    drawWave(err <= 22 ? '#7cffc2' : '#e6c373', (a) => 0.55 * (Math.sin(a + tRad) + Math.sin(a + pRad)), 2.2);
+  }
+}
+
+if (ui.btnRadio) {
+  ui.btnRadio.addEventListener('click', () => toggleAntiPhaseTuner());
+}
+if (ui.antiphaseCloseBtn) {
+  ui.antiphaseCloseBtn.addEventListener('click', () => closeAntiPhaseTuner());
+}
+if (ui.antiphaseSlider) {
+  ui.antiphaseSlider.addEventListener('input', () => {
+    antiPhase.playerDeg = Number(ui.antiphaseSlider.value);
+  });
+}
+
+// --- IA CONTRA-VIGILANTE NOS 23 NÓS DO LOOP 360° + MIMETISMO ACÚSTICO 3D HRTF ---
+const stalker = {
+  active: false,
+  mode: 'DORMANT', // DORMANT | PATROL | INVESTIGATE | STALK | RECOIL
+  node: 'cb_end',
+  targetNode: null,
+  moveCooldown: 4.5,
+  recoilTimer: 0,
+  mimicCooldown: 18.0,
+  tapCooldown: 4.0,
+  lastNoiseNode: null,
+  lastHideSpotId: null,
+  hideRepeats: 0,
+  heardAlertTimer: 0,
+};
+
+function getUnlockedNavNodes() {
+  const start = nearestNavNode(player.pos.x, player.pos.z) || 'a4_center';
+  const visited = new Set([start]);
+  const q = [start];
+  while (q.length > 0) {
+    const cur = q.shift();
+    for (const nxt of (NAV_NODES[cur]?.adj || [])) {
+      if (!visited.has(nxt) && canCrossNavEdge(cur, nxt)) {
+        visited.add(nxt);
+        q.push(nxt);
+      }
+    }
+  }
+  return [...visited];
+}
+
+function pickFarthestUnlockedNode(fromX, fromZ) {
+  const unlocked = getUnlockedNavNodes();
+  let best = unlocked[0] || 'cb_end';
+  let bestD = -1;
+  for (const k of unlocked) {
+    const n = NAV_NODES[k];
+    if (!n) continue;
+    const d = Math.hypot(n.x - fromX, n.z - fromZ);
+    if (d > bestD) {
+      bestD = d;
+      best = k;
+    }
+  }
+  return best;
+}
+
+function bfsNextNode(startKey, goalKey) {
+  if (startKey === goalKey) return goalKey;
+  const q = [[startKey]];
+  const visited = new Set([startKey]);
+  while (q.length > 0) {
+    const path = q.shift();
+    const last = path[path.length - 1];
+    if (last === goalKey) return path[1] || goalKey;
+    for (const nxt of (NAV_NODES[last]?.adj || [])) {
+      if (!visited.has(nxt) && canCrossNavEdge(last, nxt)) {
+        visited.add(nxt);
+        q.push([...path, nxt]);
+      }
+    }
+  }
+  return null;
+}
+
+function alertStalker(x, z, loudness = 0.7) {
+  if (!stalker.active || stalker.mode === 'RECOIL') return;
+  const dist = Math.hypot(figure.position.x - x, figure.position.z - z);
+  const hearRange = 7.0 + loudness * 16.0 + (state.phaseLevel - 1) * 3.0;
+  if (dist <= hearRange) {
+    stalker.lastNoiseNode = nearestNavNode(x, z);
+    stalker.mode = loudness >= 0.8 ? 'STALK' : 'INVESTIGATE';
+    stalker.heardAlertTimer = 10.0;
+  }
+}
+
+function updateStalkerAI(dt, now, lookingAtFig) {
+  // Desperta assim que o susto do Corredor B acontece (ou após rádio/disjuntores!)
+  if (!stalker.active && state.puzzles.corridorUnlocked && state.corridorScareDone && !(state.puzzles.breakerA && state.puzzles.breakerB)) {
+    stalker.active = true;
+    stalker.mode = 'PATROL';
+    stalker.node = pickFarthestUnlockedNode(player.pos.x, player.pos.z);
+    if (NAV_NODES[stalker.node]) {
+      figure.position.set(NAV_NODES[stalker.node].x, 0, NAV_NODES[stalker.node].z);
+    }
+    figure.visible = true;
+  }
+  if (!stalker.active) return 0;
+
+  // Se a turbina já foi desligada (0.00 Hz), entra em modo silêncio aguardando o celular final
+  if (state.puzzles.breakerA && state.puzzles.breakerB) {
+    figure.visible = true;
+    setFigureFace('stare');
+    return 0;
+  }
+
+  if (stalker.mode === 'RECOIL') {
+    stalker.recoilTimer -= dt;
+    if (stalker.recoilTimer <= 0) {
+      stalker.mode = 'PATROL';
+      figure.visible = true;
+      setFigureFace('blank');
+    }
+    return 0;
+  }
+
+  if (stalker.heardAlertTimer > 0) stalker.heardAlertTimer -= dt;
+  const fDist = figure.position.distanceTo(player.pos);
+  const myRoom = getRoomLabel(player.pos.z, player.pos.x);
+  const figRoom = getRoomLabel(figure.position.z, figure.position.x);
+  const occluded = myRoom !== figRoom;
+
+  // Troca dinâmica do rosto 2D conforme a proximidade (Blank -> Olhar Fixo -> Distorcido!)
+  if (fDist < 4.5 || state.phaseLevel >= 3) setFigureFace('horror');
+  else if (fDist < 9.5) setFigureFace('stare');
+  else setFigureFace('blank');
+
+  // Háptica mobile sutil sincronizada quando ela está próxima atrás de uma parede ou corredor!
+  if (fDist < 8.5 && !state.hiding) {
+    const gap = Math.max(700, Math.round(fDist * 260));
+    audio.triggerHaptics(fDist < 4.0 ? [55, 45, 95] : [30], gap);
+  }
+
+  // Mimetismo Acústico 3D HRTF (Fase II+ ou quando patrulhando): projeta passos ou a voz abafada de Lucas de outra sala!
+  stalker.mimicCooldown -= dt;
+  if (stalker.mimicCooldown <= 0 && (state.phaseLevel >= 2 || state.puzzles.radioSolved) && fDist > 4.2) {
+    stalker.mimicCooldown = Math.max(15, 28 - state.phaseLevel * 3.5) + Math.random() * 10;
+    const unlocked = getUnlockedNavNodes().filter((k) => {
+      const n = NAV_NODES[k];
+      return n && Math.hypot(n.x - player.pos.x, n.z - player.pos.z) > 4.5 && Math.hypot(n.x - player.pos.x, n.z - player.pos.z) < 16.0;
+    });
+    if (unlocked.length > 0) {
+      const decoyKey = unlocked[Math.floor(Math.random() * unlocked.length)];
+      const dn = NAV_NODES[decoyKey];
+      const decoyPos = new THREE.Vector3(dn.x, 1.45, dn.z);
+      const decoyOcc = getRoomLabel(dn.z, dn.x) !== myRoom;
+      if (Math.random() < 0.55) {
+        audio.playMimeticVoice3D(decoyPos, decoyOcc);
+      } else {
+        audio.playSpatial3D('step_tile_1', decoyPos, 0.65, decoyOcc);
+        setTimeout(() => audio.playSpatial3D('step_tile_2', decoyPos, 0.55, decoyOcc), 380);
+      }
+    }
+  }
+
+  // REGRA DE OURO DO TERROR: A Presença NUNCA caminha diante dos seus olhos!
+  // Se você está olhando diretamente para ela (e na mesma sala), ela congela imóvel!
+  if (lookingAtFig && !occluded) {
+    stalker.moveCooldown = Math.max(stalker.moveCooldown, 1.4);
+  } else {
+    stalker.moveCooldown -= dt;
+    if (stalker.moveCooldown <= 0) {
+      const baseStepDelay = Math.max(1.85, 4.4 - (state.phaseLevel - 1) * 0.65 - (state.puzzles.vhsWatched ? 0.55 : 0));
+      stalker.moveCooldown = baseStepDelay;
+
+      const playerNode = nearestNavNode(player.pos.x, player.pos.z);
+      let nextNode = null;
+
+      if (state.hiding) {
+        // Se você se escondeu com lanterna apagada e NÃO repetiu esconderijo, ela perde você e patrulha para longe!
+        if (!state.flashlightOn && stalker.hideRepeats === 0) {
+          const adj = (NAV_NODES[stalker.node]?.adj || []).filter((k) => canCrossNavEdge(stalker.node, k) && k !== playerNode);
+          nextNode = adj.length ? adj[Math.floor(Math.random() * adj.length)] : stalker.node;
+          stalker.mode = 'PATROL';
+        } else {
+          // Lanterna acesa no armário OU esconderijo repetido -> ela bate no metal do lado de fora!
+          audio.playSpatial3D('metal_tap', figure.position, 0.78, occluded);
+          nextNode = bfsNextNode(stalker.node, playerNode);
+        }
+      } else if (stalker.mode === 'STALK' || stalker.heardAlertTimer > 0 || fDist < 11.0) {
+        const goal = stalker.lastNoiseNode || playerNode;
+        nextNode = bfsNextNode(stalker.node, goal);
+        if (stalker.node === goal) stalker.lastNoiseNode = null;
+      } else {
+        const adj = (NAV_NODES[stalker.node]?.adj || []).filter((k) => canCrossNavEdge(stalker.node, k));
+        if (adj.length) nextNode = adj[Math.floor(Math.random() * adj.length)];
+      }
+
+      if (nextNode && NAV_NODES[nextNode]) {
+        // Evita materializar direto dentro do cone de visão aberto do jogador
+        const cand = NAV_NODES[nextNode];
+        const toCand = new THREE.Vector3(cand.x - camera.position.x, 0, cand.z - camera.position.z).normalize();
+        const camFwd = new THREE.Vector3();
+        camera.getWorldDirection(camFwd);
+        const sameRoomCand = getRoomLabel(cand.z, cand.x) === myRoom;
+        if (!(sameRoomCand && camFwd.dot(toCand) > 0.78 && Math.hypot(cand.x - player.pos.x, cand.z - player.pos.z) > 2.8)) {
+          stalker.node = nextNode;
+          figure.position.set(cand.x, 0, cand.z);
+          figure.visible = true;
+          const stepKey = Math.random() < 0.5 ? 'step_tile_1' : 'metal_tap';
+          audio.playSpatial3D(stepKey, figure.position, 0.62, getRoomLabel(cand.z, cand.x) !== myRoom);
+        }
+      }
+    }
+  }
+
+  // Se alcançar Lucas fora de esconderijo -> DESLOCAMENTO DE FASE (sem "Dia 2"!)
+  if (!state.hiding && !occluded && fDist < 1.85) {
+    triggerPhaseDrift();
+    return 1.0;
+  }
+
+  // Retorna intensidade de proximidade (0..1) para a música em 3 camadas e Shader PS1!
+  return Math.max(0, Math.min(1, (13.5 - fDist) / 11.0));
 }
 
 // ======================================================
@@ -3309,6 +4070,7 @@ function interactWith(t) {
     worldTargets.serv_door_cb.visible = false;
     audio.playSfx('key_unlock', 0.78);
     setTimeout(() => audio.playDoorOpen(), 200);
+    alertStalker(player.pos.x, player.pos.z, 0.78);
     addCaseNote('Corredor de Serviço Leste', 'Abri a porta de serviço no meio do Corredor B — corredor estreito que contorna o complexo inteiro e possui um armário esconderijo.');
     saveCheckpoint();
     showToast('CORREDOR DE SERVIÇO LESTE ABERTO');
@@ -3339,6 +4101,48 @@ function interactWith(t) {
   if (id === 'hide_serv_locker') {
     enterHideSpot(HIDE_SPOTS.hide_serv_locker);
     showSubtitle('LUCAS', 'Entrei no armário metálico do corredor de serviço. Respiração baixa...', 4.0);
+    return;
+  }
+
+  if (id === 'serv_patio_key') {
+    if (p.hasCarKey) return;
+    p.hasCarKey = true;
+    carKeyMesh.visible = false;
+    worldTargets.serv_patio_key.visible = false;
+    audio.playSfx('key_unlock', 0.82);
+    const text =
+      'BILHETE PRESO AO CHAVEIRO DO CARRO (DANIEL)\n\n' +
+      '"Se você está lendo isso no Corredor de Serviço, a turbina já piorou. Meu carro está ligado no pátio esperando.\n\n' +
+      'Se não quiser descer até a Sala das Máquinas: puxe o RELÉ DO PORTÃO DO PÁTIO mais ao fundo deste corredor (cuidado: o estalo chama aquilo!) e volte correndo pela porta de entrada do Anexo 4!"';
+    addCaseNote('Rota Alternativa: Chave do Carro', 'Peguei a chave do carro de Daniel! Posso puxar o Relé do Portão neste Corredor de Serviço e escapar pela porta do Anexo 4 (Final E), ou seguir até a Sala das Máquinas.');
+    renderInventoryBar();
+    saveCheckpoint();
+    openDocument('CORREDOR DE SERVIÇO', 'CHAVE DO CARRO DE DANIEL', text, () => {
+      showToast('OBTIDO: CHAVE DO CARRO (ROTA DE FUGA #2)');
+      showSubtitle('LUCAS', 'A chave do carro do Daniel! Se eu puxar o relé do portão lá no fundo desse corredor, consigo escapar vivo pelo Anexo 4!', 6.4);
+    });
+    return;
+  }
+
+  if (id === 'serv_gate_relay') {
+    if (p.patioGateUnlocked) {
+      audio.playSfx('metal_tap', 0.5);
+      showSubtitle('LUCAS', 'O relé do portão já está liberado! A saída no Anexo 4 está aberta.', 4.6);
+      return;
+    }
+    p.patioGateUnlocked = true;
+    setMeshGreen(patioRelayLedMesh);
+    worldTargets.serv_gate_relay.userData.label = 'RELÉ DO PORTÃO (LIBERADO)';
+    audio.playSfx('breaker_clank', 0.94);
+    audio.triggerHaptics([90, 40, 150], 100);
+    triggerFlash(0.32);
+    state.cameraShake = 0.28;
+    // Barulho alto do relé alerta imediatamente a IA Contra-Vigilante!
+    alertStalker(player.pos.x, player.pos.z, 1.0);
+    addCaseNote('Portão do Pátio Liberado', 'Puxei o relé no Corredor de Serviço — a saída do Anexo 4 está destravada, mas o barulho ecoou pelo prédio inteiro!');
+    saveCheckpoint();
+    showToast('PORTÃO DO PÁTIO DESTRAVADO — BARULHO DETECTADO!');
+    showSubtitle('LUCAS', 'O portão do Anexo 4 destravou com um estalo alto! Droga, isso ecoou no prédio todo — se eu tiver a chave do carro, posso correr pro Anexo 4 agora!', 6.6);
     return;
   }
 
@@ -3382,8 +4186,21 @@ function interactWith(t) {
   }
 
   if (id === 'anexo_exit_door') {
+    if (p.hasCarKey && p.patioGateUnlocked) {
+      audio.playDoorOpen();
+      audio.playSfx('car_engine_loop', 0.65);
+      triggerFlash(0.5);
+      finishGame('E');
+      return;
+    }
     audio.playSfx('door_close', 0.65);
-    showSubtitle('LUCAS', 'Chuva pesada lá fora... não vou embora sem saber o que aconteceu com o Daniel.', 4.6);
+    if (p.hasCarKey && !p.patioGateUnlocked) {
+      showSubtitle('LUCAS', 'Estou com a chave do carro do Daniel, mas a trava magnética do portão ainda está fechada — preciso puxar o Relé do Portão no Corredor de Serviço Leste!', 6.0);
+    } else if (!p.hasCarKey && p.patioGateUnlocked) {
+      showSubtitle('LUCAS', 'O portão abriu, mas não vou longe a pé nessa tempestade. A chave do carro do Daniel está pendurada no Corredor de Serviço!', 5.6);
+    } else {
+      showSubtitle('LUCAS', 'Chuva pesada lá fora e a trava externa está fechada... preciso descobrir o que aconteceu com o Daniel (ou liberar o portão pelo Corredor de Serviço).', 5.2);
+    }
     return;
   }
 
@@ -3637,6 +4454,7 @@ function interactWith(t) {
     }
     p.breakerA = true;
     audio.playSfx('breaker_clank', 0.92);
+    alertStalker(player.pos.x, player.pos.z, 1.0);
     audio.playStinger();
     triggerFlash(0.45);
     state.cameraShake = 0.35;
@@ -3659,6 +4477,7 @@ function interactWith(t) {
     }
     p.breakerB = true;
     audio.playSfx('breaker_clank', 0.92);
+    alertStalker(player.pos.x, player.pos.z, 1.0);
     audio.playStinger();
     triggerFlash(0.45);
     state.cameraShake = 0.35;
@@ -3724,13 +4543,17 @@ function checkMachineBreakers() {
 
 function finishGame(ending) {
   cancelAutoWalk();
+  closeAntiPhaseTuner();
   clearCheckpoint();
   state.mode = 'ending';
   state.inBuilding = false;
   state.eyePressure = 0;
+  stalker.active = false;
   if (ui.panicVignette) ui.panicVignette.style.opacity = '0';
+  if (ui.hud) ui.hud.classList.add('hidden');
   audio.stopRingLoop();
   audio.stopRodHum();
+  audio.setDynamicLayers(0, 0, false);
   ui.choiceScreen.classList.add('hidden');
   ui.endingScreen.classList.remove('hidden');
   audio.playBriefingChord();
@@ -3745,7 +4568,7 @@ function finishGame(ending) {
     ui.endingTitle.textContent = 'O CHAMARIZ DE 18.98 Hz';
     ui.endingText.textContent =
       'Você religou a turbina gigante em 18.98 Hz para mascarar o silêncio. O zumbido preencheu o prédio e a silhueta recuou para as sombras. Sr. Henrique arquivou tudo como "pane de ventilação" e Daniel nunca foi encontrado — mas toda noite às 01:48, seu celular ainda vibra no criado-mudo com a mesma frequência.';
-    ui.endingMeta.textContent = `${clueHint} Jogue novamente para ver os outros finais.`;
+    ui.endingMeta.textContent = `${clueHint} Existem 5 finais possíveis (A, B, C, D e E).`;
   } else if (ending === 'C') {
     audio.setDreadFrequency(0.0);
     triggerFlash(0.45);
@@ -3754,6 +4577,23 @@ function finishGame(ending) {
     ui.endingText.textContent =
       'Ao cruzar o diapasão, o relógio travado em 01:48, o café ainda morno e o Dossiê 1998-B, você encontra a gravação oculta na memória do celular. Daniel não morreu: ele percebeu que o Sr. Henrique chamava sempre um novo técnico às 01:48 para testar o limite humano na sala. Daniel deixou as pistas abertas, escapou pela saída de serviço minutos antes de você chegar e levou a cópia original do dossiê para a imprensa. Na manhã seguinte, o Bloco C foi lacrado definitivamente — e a turbina nunca mais girou.';
     ui.endingMeta.textContent = 'Parabéns! Você desbloqueou o Final C Secreto investigando os indícios ocultos do Bloco C.';
+  } else if (ending === 'D') {
+    audio.setDreadFrequency(0.45);
+    audio.playStinger();
+    triggerScareFrame('./assets/textures_ps1/face_horror_ps1.png', 280);
+    ui.endingTag.textContent = 'FINAL D — COLAPSO DE FASE (FASE ZERO)';
+    ui.endingTitle.textContent = 'O PRÓXIMO VIGIA';
+    ui.endingText.textContent =
+      'A Deriva de Fase atingiu o colapso total. Seus olhos pararam de distinguir a parede do vulto cinza, e os ecos dos seus próprios passos preencheram o corredor em 18.98 Hz. Na noite seguinte, exatamente às 01:48, um celular toca sobre um criado-mudo do outro lado da cidade — e a voz abafada na linha pedindo ajuda para o próximo técnico é a sua.';
+    ui.endingMeta.textContent = 'Dica: use o Rádio em Antifase (-18.98 Hz), o Duto Agachado e os 4 Esconderijos (sem repetir o mesmo) para sobreviver!';
+  } else if (ending === 'E') {
+    audio.setDreadFrequency(0.0);
+    triggerFlash(0.45);
+    ui.endingTag.textContent = 'FINAL E — ROTA DE FUGA PELO PÁTIO';
+    ui.endingTitle.textContent = 'FUGA NA CHUVA';
+    ui.endingText.textContent =
+      'Você disparou pelo Corredor de Serviço, atravessou o portão destravado sob a tempestade e deu partida no carro de Daniel. Pelo retrovisor, uma silhueta de dois metros ficou imóvel sob a luz amarela do Anexo 4 enquanto a sirene de 18.98 Hz sumia atrás da chuva. Você escapou vivo — mas o mistério dentro da Sala das Máquinas ainda pulsa no escuro.';
+    ui.endingMeta.textContent = `Rota tática alternativa concluída! ${clueHint} Experimente também descer até a Sala das Máquinas para os Finais A, B e C.`;
   } else {
     audio.setDreadFrequency(0.0);
     audio.playStinger();
@@ -3762,7 +4602,7 @@ function finishGame(ending) {
     ui.endingTitle.textContent = 'SENSAÇÃO DE PRESENÇA';
     ui.endingText.textContent =
       'No silêncio absoluto de 0.00 Hz, você encarou a Presença e atendeu a chamada. A figura ao lado da turbina parou de tremer. Do outro lado da linha havia apenas a sua própria voz repetida com 1 segundo de atraso. A sala ficou vazia — e na capa do livro de ocorrências que você carregou desde o Anexo 4, o nome do vigia nunca foi Daniel. Sempre foi Lucas.';
-    ui.endingMeta.textContent = `${clueHint} Jogue novamente para descobrir todos os finais.`;
+    ui.endingMeta.textContent = `${clueHint} Existem 5 finais possíveis (A, B, C, D e E).`;
   }
 }
 
@@ -3795,7 +4635,24 @@ function enterBuildingGameplay(saved = null) {
   state.hiding = false;
   state.activeHideSpot = null;
   state.ductHintCooldown = 0;
+  state.phaseLevel = saved ? Math.max(1, Math.min(4, saved.phaseLevel || 1)) : 1;
+  state.gaslightTimer = 0;
+  state.gaslightRoomText = '';
+  state.vacuumTimer = 0;
+  closeAntiPhaseTuner();
+  antiPhase.cooldown = 0;
+  stalker.active = false;
+  stalker.mode = 'DORMANT';
+  stalker.node = 'cb_end';
+  stalker.moveCooldown = 4.5;
+  stalker.recoilTimer = 0;
+  stalker.mimicCooldown = 18.0;
+  stalker.lastNoiseNode = null;
+  stalker.lastHideSpotId = null;
+  stalker.hideRepeats = 0;
+  stalker.heardAlertTimer = 0;
   updateCrouchUI();
+  updatePhaseUI();
   if (ui.hideOverlay) ui.hideOverlay.classList.add('hidden');
   if (ui.hideHudBar) ui.hideHudBar.classList.add('hidden');
   if (ui.touchControls) ui.touchControls.classList.remove('hidden');
@@ -3823,6 +4680,11 @@ function enterBuildingGameplay(saved = null) {
   worldTargets.serv_door_a4.visible = !p.servA4Open;
   worldTargets.serv_door_cb.visible = !p.servCBOpen;
   worldTargets.serv_door_sm.visible = !p.servSMOpen;
+  carKeyMesh.visible = !p.hasCarKey;
+  worldTargets.serv_patio_key.visible = !p.hasCarKey;
+  worldTargets.serv_gate_relay.userData.label = p.patioGateUnlocked ? 'RELÉ DO PORTÃO (LIBERADO)' : 'RELÉ DO PORTÃO DO PÁTIO (TRAVADO)';
+  setMeshTint(patioRelayLedMesh, p.patioGateUnlocked ? 0x42e868 : 0xf2281e, p.patioGateUnlocked ? 0x28b84c : 0xd42218);
+  updateAntiPhaseBtnUI();
   if (ventGrateMesh) ventGrateMesh.visible = !p.ventOpen;
   if (arTapeBoxMesh) arTapeBoxMesh.visible = !p.hasVhsTape;
 
@@ -4172,6 +5034,7 @@ function animate(now) {
     if (now - state.lastStepTime > stepGap) {
       state.lastStepTime = now;
       audio.playFootstep(state.crouched ? 0.16 : 0.36);
+      if (!state.crouched) alertStalker(player.pos.x, player.pos.z, 0.42);
     }
   } else if (!state.hiding && autoWalk.active && autoWalk.waypoints.length > 0) {
     isWalkingNow = true;
@@ -4319,69 +5182,54 @@ function animate(now) {
 
   if (figure.visible) figure.lookAt(player.pos.x, 0, player.pos.z);
 
-  // Frequência 18.98 Hz entra APENAS nos momentos de medo / aproximação da entidade!
-  let dreadIntensity = 0.0;
+  // V2.5: Sincroniza áudio espacial 3D HRTF + atualiza IA Contra-Vigilante e Rádio Antifase ao vivo!
+  audio.updateListener(camera);
+  if (state.vacuumTimer > 0) state.vacuumTimer = Math.max(0, state.vacuumTimer - dt);
+  if (state.gaslightTimer > 0) state.gaslightTimer = Math.max(0, state.gaslightTimer - dt);
+  updateAntiPhaseHUD(dt, now);
+
+  // Frequência 18.98 Hz + IA Contra-Vigilante nos 23 nós do circuito 360°!
   const lookingAtFig = figure.visible && isFigureInCenterView();
+  const stalkerProx = updateStalkerAI(dt, now, lookingAtFig);
+  let dreadIntensity = stalkerProx * 0.78;
   if (lookingAtFig) {
     const dist = figure.position.distanceTo(player.pos);
-    dreadIntensity = Math.max(0.45, Math.min(1.0, (9.0 - dist) / 6.5));
-  } else if (state.puzzles.vhsWatched && player.pos.z < -30.5 && !(state.puzzles.breakerA && state.puzzles.breakerB)) {
-    dreadIntensity = 0.72;
+    dreadIntensity = Math.max(dreadIntensity, Math.min(1.0, (9.5 - dist) / 6.5));
+  } else if (state.puzzles.vhsWatched && player.pos.z < -30.5 && player.pos.x < 4.5 && !(state.puzzles.breakerA && state.puzzles.breakerB)) {
+    dreadIntensity = Math.max(dreadIntensity, 0.72);
   }
+  if (state.vacuumTimer > 0) dreadIntensity = 0.0;
 
-  // Pressão ocular & deslocamento fora do olhar na Sala das Máquinas (entre o 1º e o 2º disjuntor!)
-  const inClimaxChase =
+  // Pressão ocular progressiva quando encara de perto ou permanece no pico de 18.98 Hz (recua rápido escondido ou sob Vácuo!)
+  const fDistNow = figure.visible ? figure.position.distanceTo(player.pos) : 99;
+  const underHighResonance =
     !state.hiding &&
-    player.pos.z < -30.4 &&
-    player.pos.x < 4.5 &&
-    (state.puzzles.breakerA !== state.puzzles.breakerB) &&
-    figure.visible;
+    state.vacuumTimer <= 0 &&
+    figure.visible &&
+    stalker.mode !== 'RECOIL' &&
+    ((lookingAtFig && fDistNow < 6.0) || (player.pos.z < -30.4 && player.pos.x < 4.5 && state.puzzles.breakerA !== state.puzzles.breakerB));
 
-  if (inClimaxChase) {
-    const fDist = figure.position.distanceTo(player.pos);
-    if (!lookingAtFig) {
-      state.figureLookAwayTimer += dt;
-      // Regra de ouro: ela NUNCA anda na sua frente — muda de lugar quando você desvia o olhar!
-      if (state.figureLookAwayTimer > 2.4 && fDist > 2.7) {
-        state.figureLookAwayTimer = 0;
-        const dirX = player.pos.x - figure.position.x;
-        const dirZ = player.pos.z - figure.position.z;
-        const len = Math.max(0.01, Math.hypot(dirX, dirZ));
-        const tx = figure.position.x + (dirX / len) * 1.1;
-        const tz = figure.position.z + (dirZ / len) * 1.1;
-        if (isWalkable(tx, tz)) {
-          figure.position.set(tx, 0, tz);
-          audio.playSfx('metal_tap', 0.45);
-        }
-      }
-    } else {
-      state.figureLookAwayTimer = 0;
-    }
-
-    // Sobe pressão ocular ao encarar de perto ou demorar demais no pico de 18.98 Hz!
-    const rate = lookingAtFig && fDist < 5.0 ? 0.22 : fDist < 3.4 ? 0.16 : 0.04;
+  if (underHighResonance) {
+    const rate = lookingAtFig && fDistNow < 4.6 ? 0.20 : fDistNow < 3.4 ? 0.15 : 0.05;
     state.eyePressure = Math.min(1.0, state.eyePressure + dt * rate);
-    dreadIntensity = Math.max(dreadIntensity, 0.65 + state.eyePressure * 0.35);
-
+    dreadIntensity = Math.max(dreadIntensity, 0.62 + state.eyePressure * 0.38);
     if (state.eyePressure >= 1.0) {
-      // Blackout de pânico justo: empurra Lucas ofegante até a entrada da Sala das Máquinas (sem perder save!)
-      cancelAutoWalk();
-      state.eyePressure = 0.22;
-      state.cameraShake = 0.55;
-      audio.playStinger();
-      triggerScareFrame('./assets/textures_ps1/face_horror_ps1.png', 190);
-      player.pos.set(0.0, 1.52, -31.8);
-      figure.position.set(state.puzzles.breakerA ? 2.1 : -2.1, 0.0, -36.5);
-      showSubtitle('LUCAS', 'Meus olhos... a vibração quase me derrubou! Preciso correr e desligar o outro disjuntor antes que chegue perto!', 5.8);
+      triggerPhaseDrift('Meus olhos... a vibração de 18.98 Hz deslocou minha percepção! Preciso usar o Rádio em Antifase ou fugir pelo circuito!');
     }
   } else {
-    state.eyePressure = Math.max(0, state.eyePressure - dt * 0.55);
+    state.eyePressure = Math.max(0, state.eyePressure - dt * (state.hiding ? 0.95 : 0.52));
   }
 
   if (ui.panicVignette) {
     const pulse = state.eyePressure > 0.05 ? state.eyePressure * (0.65 + Math.sin(now * 0.016) * 0.28) : 0;
     ui.panicVignette.style.opacity = pulse.toFixed(2);
   }
+
+  // V2.5: Shader GPU PS1 reativo à frequência 18.98 Hz & Deriva de Fase (vértices vibram mais sob pressão!)
+  const jitterFactor = Math.min(1.0, dreadIntensity * 0.65 + (state.phaseLevel - 1) * 0.16);
+  const snapW = Math.round(256 - jitterFactor * 124);
+  const snapH = Math.round(144 - jitterFactor * 70);
+  ps1Uniforms.uSnapRes.value.set(snapW, snapH);
 
   // Poeira industrial 3D flutuando devagar (e vibrando sob picos de 18.98 Hz!)
   const dArr = dustGeo.attributes.position.array;
@@ -4393,7 +5241,11 @@ function animate(now) {
   }
   dustGeo.attributes.position.needsUpdate = true;
 
+  // Música Dinâmica em 3 Camadas + Batimentos Binaurais 18.98 Hz + Vácuo de Antifase!
   audio.setDreadFrequency(dreadIntensity);
+  const tensionLayer = Math.max(stalkerProx * 0.85, (state.phaseLevel - 1) * 0.22);
+  const chaseLayer = Math.max(0, (stalkerProx - 0.38) / 0.62);
+  audio.setDynamicLayers(tensionLayer, chaseLayer, state.vacuumTimer > 0);
 
   if (ui.hzScope) {
     const sw = ui.hzScope.width || 76;
@@ -4401,10 +5253,10 @@ function animate(now) {
     const sc = ui.hzScope.getContext('2d');
     sc.fillStyle = 'rgba(6, 9, 8, 0.92)';
     sc.fillRect(0, 0, sw, sh);
-    sc.strokeStyle = dreadIntensity > 0.35 ? '#d9644f' : '#7eb87a';
+    sc.strokeStyle = state.vacuumTimer > 0 ? '#7cffc2' : dreadIntensity > 0.35 ? '#d9644f' : '#7eb87a';
     sc.lineWidth = 2;
     sc.beginPath();
-    const amp = 1.4 + dreadIntensity * (sh * 0.34);
+    const amp = state.vacuumTimer > 0 ? 0.3 : 1.4 + dreadIntensity * (sh * 0.34);
     for (let x = 0; x < sw; x += 2) {
       const y = sh * 0.5 + Math.sin(x * 0.25 + now * (0.008 + dreadIntensity * 0.025)) * amp;
       if (x === 0) sc.moveTo(x, y);
@@ -4413,10 +5265,19 @@ function animate(now) {
     sc.stroke();
   }
 
+  // Gaslighting sutil de UI em Fase III+ (relógio volta brevemente para 01:48:00 ou sala pisca "ATRÁS DE VOCÊ")
+  if (state.phaseLevel >= 3 && state.gaslightTimer <= 0 && Math.random() < dt * 0.055) {
+    state.gaslightTimer = 0.95;
+    state.gaslightRoomText = Math.random() < 0.5 ? 'ATRÁS DE VOCÊ' : '01:48 — SEM SAÍDA';
+  }
+  if (state.gaslightTimer > 0) {
+    ui.clock.textContent = '01:48:00';
+  }
+
   // Só revela o valor "18.98 Hz" no HUD depois que Lucas descobre a pista no rádio/fita!
-  state.displayHz += (state.targetHz - state.displayHz) * Math.min(1, dt * 3);
-  const currentRoom = getRoomLabel(player.pos.z, player.pos.x);
-  const hzText = state.freqDiscovered ? `${state.displayHz.toFixed(2)} Hz` : 'SINAL ???';
+  state.displayHz += ((state.vacuumTimer > 0 ? 0.0 : state.targetHz) - state.displayHz) * Math.min(1, dt * 4);
+  const currentRoom = state.gaslightTimer > 0 ? state.gaslightRoomText : getRoomLabel(player.pos.z, player.pos.x);
+  const hzText = state.vacuumTimer > 0 ? '0.00 Hz' : state.freqDiscovered ? `${state.displayHz.toFixed(2)} Hz` : 'SINAL ???';
   ui.roomName.innerHTML = `${currentRoom} — <span id="hud-hz">${hzText}</span>`;
 
   if (state.subtitleTimer > 0) {
