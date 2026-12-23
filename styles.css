@@ -356,23 +356,81 @@ html, body {
   animation: blink 0.7s steps(1) infinite;
 }
 
-/* Diálogo estilo Puppet Combo (caixa limpa na base, texto palavra a palavra) */
+/* Diálogo estilo Puppet Combo (caixa limpa na base com retrato PS1 + texto palavra a palavra) */
 .puppet-dialogue {
   pointer-events: auto;
   cursor: pointer;
-  padding: 14px 16px 12px;
-  background: rgba(5, 7, 8, 0.93);
+  padding: 12px 14px 10px;
+  background: rgba(5, 7, 8, 0.94);
   border: 2px solid rgba(228, 223, 208, 0.42);
   border-left: 4px solid var(--accent);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.9);
-  min-height: 132px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.92);
+  min-height: 128px;
 }
 
 .puppet-dialogue.player-turn {
-  border-left-color: var(--cold);
+  border-left-color: var(--ag-cyan);
+}
+
+.puppet-layout {
+  display: flex;
+  gap: 11px;
+  align-items: stretch;
+}
+
+.puppet-portrait-wrap {
+  position: relative;
+  flex: 0 0 74px;
+  width: 74px;
+  height: 86px;
+  border: 2px solid rgba(224, 184, 76, 0.65);
+  background: #06090c;
+  overflow: hidden;
+  align-self: center;
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.85);
+}
+
+.puppet-dialogue.player-turn .puppet-portrait-wrap {
+  border-color: rgba(123, 227, 255, 0.72);
+}
+
+.puppet-portrait-wrap::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0px,
+    rgba(0, 0, 0, 0) 2px,
+    rgba(0, 0, 0, 0.28) 3px
+  );
+}
+
+.puppet-portrait-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  display: block;
+}
+
+.puppet-portrait-wrap.talking img {
+  animation: talkJitter 0.22s steps(2) infinite;
+}
+
+@keyframes talkJitter {
+  0% { transform: translateY(0) scale(1.02); }
+  50% { transform: translateY(-1px) scale(1.04); }
+  100% { transform: translateY(0) scale(1.02); }
+}
+
+.puppet-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
 }
 
 .puppet-header {
@@ -479,6 +537,129 @@ html, body {
   font-size: 13px;
   line-height: 1.55;
   color: var(--fg);
+}
+
+/* Dossiê PS1 com render 3D do corpo do Lucas + retratos do elenco */
+.cast-dossier {
+  display: grid;
+  grid-template-columns: 102px 1fr;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.cast-hero-card {
+  position: relative;
+  border: 2px solid rgba(123, 227, 255, 0.55);
+  background: #06090c;
+  overflow: hidden;
+  height: 142px;
+}
+
+.cast-hero-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  image-rendering: pixelated;
+  display: block;
+}
+
+.cast-tag {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 3px 4px;
+  text-align: center;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  background: rgba(4, 7, 10, 0.88);
+  border-top: 1px solid rgba(123, 227, 255, 0.45);
+  color: var(--ag-cyan);
+}
+
+.cast-side-stack {
+  display: grid;
+  gap: 8px;
+}
+
+.cast-mini-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 8px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(228, 223, 208, 0.22);
+}
+
+.cast-mini-card img {
+  width: 50px;
+  height: 50px;
+  object-fit: cover;
+  image-rendering: pixelated;
+  border: 1px solid rgba(224, 184, 76, 0.5);
+  flex-shrink: 0;
+}
+
+.cast-mini-card b {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 0.95;
+  letter-spacing: 0.08em;
+  color: var(--fg);
+}
+
+.cast-mini-card b.accent {
+  color: var(--accent);
+}
+
+.cast-mini-card span {
+  display: block;
+  font-size: 10.5px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+/* Face-off na Escolha Final */
+.choice-faceoff {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: rgba(6, 9, 12, 0.72);
+  border: 1px solid rgba(228, 223, 208, 0.16);
+}
+
+.faceoff-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-display);
+  font-size: 18px;
+  letter-spacing: 0.08em;
+  color: var(--ag-cyan);
+}
+
+.faceoff-item.danger {
+  flex-direction: row-reverse;
+  color: #ff7c73;
+}
+
+.faceoff-item img {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  image-rendering: pixelated;
+  border: 1px solid currentColor;
+}
+
+.faceoff-vs {
+  font-family: var(--font-display);
+  font-size: 18px;
+  color: var(--muted);
+  letter-spacing: 0.1em;
 }
 
 .onehand-guide {
@@ -715,6 +896,36 @@ html, body {
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.98), 0 0 4px rgba(0, 0, 0, 0.95);
 }
 
+/* Foto 3x4 do crachá de Daniel presa no canto da folha */
+.paper-id-photo {
+  float: right;
+  margin: -4px -2px 8px 12px;
+  padding: 4px 4px 5px;
+  background: rgba(235, 226, 204, 0.92);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.78);
+  transform: rotate(3.2deg);
+  text-align: center;
+}
+
+.paper-id-photo img {
+  width: 62px;
+  height: 62px;
+  object-fit: cover;
+  image-rendering: pixelated;
+  display: block;
+  border: 1px solid #1b1a18;
+}
+
+.paper-id-photo span {
+  display: block;
+  margin-top: 3px;
+  font-size: 8px;
+  letter-spacing: 0.06em;
+  color: #1c1915;
+  text-shadow: none;
+  font-weight: bold;
+}
+
 .paper-meta {
   font-size: 11px;
   letter-spacing: 0.18em;
@@ -832,10 +1043,36 @@ html, body {
   left: 12px;
   right: 12px;
   bottom: 164px;
-  padding: 10px 12px;
-  background: rgba(6, 8, 9, 0.90);
+  padding: 9px 11px;
+  background: rgba(6, 8, 9, 0.92);
+  border: 1px solid rgba(228, 223, 208, 0.25);
   border-left: 3px solid var(--accent);
   text-shadow: 1px 1px 0 #000;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.subtitle-portrait-wrap {
+  flex: 0 0 52px;
+  width: 52px;
+  height: 52px;
+  border: 1px solid rgba(224, 184, 76, 0.65);
+  background: #06090c;
+  overflow: hidden;
+}
+
+.subtitle-portrait-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  display: block;
+}
+
+.subtitle-main {
+  flex: 1;
+  min-width: 0;
 }
 
 #subtitle-speaker {
