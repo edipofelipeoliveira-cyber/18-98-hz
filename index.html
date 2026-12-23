@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="./assets/ui_ps1/icon_192.png" />
-  <title>18.98 Hz — PS1 Psychological Horror</title>
+  <title>18.98 Hz — PS1 Survival Horror (16:9)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
@@ -23,15 +23,30 @@
   </script>
 </head>
 <body>
-  <!-- Viewport Vertical 9:16 (uma mão só no celular / moldura CRT centralizada no PC) -->
+  <!-- Aviso obrigatório se o celular estiver em pé (Portrait -> Gire para Horizontal 16:9 estilo Granny!) -->
+  <div id="rotate-overlay" class="rotate-overlay" aria-live="polite">
+    <div class="rotate-box">
+      <img class="rotate-ico" src="./assets/ui_ps1/ico_rotate.png" alt="Girar celular" />
+      <div class="sh1-divider" aria-hidden="true"></div>
+      <h2>GIRE O CELULAR PARA A HORIZONTAL</h2>
+      <p><strong>18.98 Hz</strong> agora usa tela widescreen 16:9 com visão periférica real e controles de 2 polegares.</p>
+      <button id="fullscreen-landscape-btn" class="sh1-menu-btn primary compact">
+        <img class="px-ico cursor-blink" src="./assets/ui_ps1/ico_cursor.png" alt="" />
+        <span>TELA CHEIA HORIZONTAL</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Viewport Horizontal 16:9 (Widescreen PS1 estilo Granny / Silent Hill 1) -->
   <div id="stage">
     <canvas id="game-canvas"></canvas>
 
-    <!-- Camadas CRT / VHS passando sobre o 3D e toda a UI para unificar o visual PS1 -->
+    <!-- Camadas CRT / VHS + Fresta de Esconderijo + Vinheta de Pânico -->
     <canvas id="vhs-canvas" aria-hidden="true"></canvas>
     <div id="vhs-scanlines" aria-hidden="true"></div>
     <div id="vhs-tracking" aria-hidden="true"></div>
     <div id="vhs-vignette" aria-hidden="true"></div>
+    <div id="hide-overlay" class="hide-overlay hidden" aria-hidden="true"></div>
     <div id="panic-vignette" aria-hidden="true"></div>
     <div id="flash-overlay" aria-hidden="true"></div>
     <div id="scare-frame" aria-hidden="true"></div>
@@ -40,53 +55,52 @@
     </div>
 
     <!-- ===================================================
-         1. TELA INICIAL VERTICAL (SILENT HILL 1 / PS1 MENU)
+         1. TELA INICIAL HORIZONTAL 16:9 (SILENT HILL 1 / PS1)
          =================================================== -->
-    <section id="title-screen" class="screen title-vertical active">
+    <section id="title-screen" class="screen title-landscape active">
       <div class="title-art-bg"></div>
       <div class="resonance-echo" aria-hidden="true"></div>
 
       <div class="vhs-topbar">
         <span>PLAY &nbsp; SP</span>
-        <span>NOV 14 1998</span>
+        <span>NOV 14 1998 — 16:9 PS1</span>
       </div>
 
-      <div class="title-spacer"></div>
+      <div class="title-body-grid">
+        <div class="title-left-spacer"></div>
+        <div class="title-menu-dock">
+          <div class="resonance-status">
+            <span class="dot blink"></span>
+            <span>COVENTRY 1998 — 18.98 Hz</span>
+          </div>
+          <div class="sh1-divider" aria-hidden="true"></div>
 
-      <div class="title-menu-dock">
-        <div class="resonance-status">
-          <span class="dot blink"></span>
-          <span>COVENTRY 1998 — 18.98 Hz</span>
-        </div>
+          <button id="continue-btn" class="sh1-menu-btn primary hidden">
+            <img class="px-ico cursor-blink" src="./assets/ui_ps1/ico_cursor.png" alt="" />
+            <span id="continue-btn-label">CONTINUAR (ATO 1/4)</span>
+          </button>
 
-        <div class="sh1-divider" aria-hidden="true"></div>
+          <button id="start-btn" class="sh1-menu-btn primary">
+            <img class="px-ico cursor-blink" src="./assets/ui_ps1/ico_cursor.png" alt="" />
+            <span id="start-btn-label">INICIAR JOGO</span>
+          </button>
 
-        <button id="continue-btn" class="sh1-menu-btn primary hidden">
-          <img class="px-ico cursor-blink" src="./assets/ui_ps1/ico_cursor.png" alt="" />
-          <span id="continue-btn-label">CONTINUAR (ATO 1/4)</span>
-        </button>
+          <button id="audio-toggle-btn" class="sh1-menu-btn secondary">
+            <img class="px-ico" src="./assets/ui_ps1/ico_sound.png" alt="" />
+            <span id="audio-toggle-label">ATIVAR SOM 10-BIT E CHUVA</span>
+          </button>
 
-        <button id="start-btn" class="sh1-menu-btn primary">
-          <img class="px-ico cursor-blink" src="./assets/ui_ps1/ico_cursor.png" alt="" />
-          <span id="start-btn-label">INICIAR JOGO</span>
-        </button>
-
-        <button id="audio-toggle-btn" class="sh1-menu-btn secondary">
-          <img class="px-ico" src="./assets/ui_ps1/ico_sound.png" alt="" />
-          <span id="audio-toggle-label">ATIVAR SOM 10-BIT E CHUVA</span>
-        </button>
-
-        <div class="sh1-divider subtle" aria-hidden="true"></div>
-
-        <div class="one-hand-note">
-          Use fones de ouvido e jogue no escuro.<br />
-          <span>Modo vertical projetado para uma mão</span>
+          <div class="sh1-divider subtle" aria-hidden="true"></div>
+          <div class="one-hand-note">
+            Use fones de ouvido e jogue no escuro.<br />
+            <span>Horizontal 16:9 • 2 Polegares ou Teclado + Mouse</span>
+          </div>
         </div>
       </div>
     </section>
 
     <!-- ===================================================
-         2. PRÓLOGO NO QUARTO DE LUCAS (ACORDANDO NA CAMA + CELULAR 3D)
+         2. PRÓLOGO NO QUARTO & CARRO 3D (HORIZONTAL 16:9)
          =================================================== -->
     <div id="home-hud" class="overlay-layer hidden">
       <div id="eyelids-overlay" class="eyelids-overlay hidden" aria-hidden="true">
@@ -101,20 +115,18 @@
       </div>
 
       <div id="home-answer-dock" class="bottom-cta-dock hidden">
-        <div class="sh1-divider" aria-hidden="true"></div>
         <div class="ringing-label">
           <img class="px-ico" src="./assets/ui_ps1/ico_phone.png" alt="" />
           <span>CHAMADA RECEBIDA — SR. HENRIQUE</span>
         </div>
-        <button id="answer-home-phone-btn" class="sh1-menu-btn primary">
+        <button id="answer-home-phone-btn" class="sh1-menu-btn primary compact">
           <img class="px-ico cursor-blink" src="./assets/ui_ps1/ico_cursor.png" alt="" />
           <span>ATENDER CELULAR</span>
         </button>
       </div>
 
-      <!-- Diálogo cinematográfico estilo Silent Hill 1 (faixa sombria + divisórias metálicas finas) -->
+      <!-- Diálogo cinematográfico horizontal com painel PNG dithered -->
       <div id="puppet-dialogue" class="puppet-dialogue hidden">
-        <div class="sh1-divider" aria-hidden="true"></div>
         <div class="puppet-layout">
           <div id="puppet-portrait-wrap" class="puppet-portrait-wrap">
             <img id="puppet-portrait" src="./assets/textures_ps1/portrait_henrique.png" alt="Retrato do personagem" />
@@ -131,91 +143,89 @@
             </div>
           </div>
         </div>
-        <div class="sh1-divider subtle" aria-hidden="true"></div>
       </div>
     </div>
 
     <!-- ===================================================
-         3. PRONTUÁRIO PRÉ-ENTRADA (LAYOUT SILENT HILL 1 SEM CARDS WEB)
+         3. PRONTUÁRIO PRÉ-ENTRADA (2 COLUNAS WIDESCREEN SILENT HILL 1)
          =================================================== -->
     <section id="briefing-screen" class="screen sh1-fullscreen hidden">
-      <div class="sh1-sheet">
+      <div class="sh1-sheet wide-sheet">
         <div class="sh1-kicker">BLOCO C — 14 NOV 1998 — 02:14</div>
         <div class="sh1-divider" aria-hidden="true"></div>
 
-        <h2 class="sh1-title">EM BUSCA DE DANIEL</h2>
-
-        <!-- Fotos PS1 com moldura oxidada 9-slice flutuando direto sobre o fundo granulado -->
-        <div class="cast-dossier">
-          <div class="cast-hero-frame">
-            <img src="./assets/renders/render_lucas_fullbody.png" alt="Lucas - Técnico" />
-            <span class="cast-caption">LUCAS — TÉCNICO</span>
-          </div>
-          <div class="cast-side-stack">
-            <div class="cast-person">
-              <div class="sh1-portrait-box">
-                <img src="./assets/textures_ps1/portrait_daniel.png" alt="Daniel - Vigia" />
+        <div class="wide-two-col">
+          <div class="wide-col-left">
+            <h2 class="sh1-title left-align">EM BUSCA DE DANIEL</h2>
+            <div class="cast-dossier">
+              <div class="cast-hero-frame">
+                <img src="./assets/renders/render_lucas_fullbody.png" alt="Lucas - Técnico" />
+                <span class="cast-caption">LUCAS</span>
               </div>
-              <div class="cast-meta">
-                <b class="accent">DANIEL</b>
-                <span>Vigia desaparecido</span>
+              <div class="cast-side-stack">
+                <div class="cast-person">
+                  <div class="sh1-portrait-box">
+                    <img src="./assets/textures_ps1/portrait_daniel.png" alt="Daniel - Vigia" />
+                  </div>
+                  <div class="cast-meta">
+                    <b class="accent">DANIEL</b>
+                    <span>Vigia desaparecido</span>
+                  </div>
+                </div>
+                <div class="cast-person">
+                  <div class="sh1-portrait-box">
+                    <img src="./assets/textures_ps1/portrait_henrique.png" alt="Sr. Henrique - Diretor" />
+                  </div>
+                  <div class="cast-meta">
+                    <b>SR. HENRIQUE</b>
+                    <span>Diretor do Bloco C</span>
+                  </div>
+                </div>
               </div>
             </div>
-            <div class="cast-person">
-              <div class="sh1-portrait-box">
-                <img src="./assets/textures_ps1/portrait_henrique.png" alt="Sr. Henrique - Diretor" />
+          </div>
+
+          <div class="wide-col-right">
+            <p class="sh1-body">
+              O carro do vigia <em>Daniel</em> está parado no pátio com o pisca-alerta ligado, mas a porta dos fundos está travada. Entre pelo <em>Anexo 4</em>, procure passagens alternativas, esconda-se se necessário e descubra o que o Sr. Henrique esconde.
+            </p>
+            <div class="sh1-divider subtle" aria-hidden="true"></div>
+            <div class="sh1-controls-list">
+              <div class="sh1-sublabel">CONTROLES (HORIZONTAL — 2 POLEGARES)</div>
+              <div class="sh1-ctrl-row">
+                <span class="ctrl-left"><img class="px-ico" src="./assets/ui_ps1/ico_walk.png" alt="" /> Esquerda: Joystick + Agachar</span>
+                <b>Andar / Dutos</b>
               </div>
-              <div class="cast-meta">
-                <b>SR. HENRIQUE</b>
-                <span>Diretor do Bloco C</span>
+              <div class="sh1-ctrl-row">
+                <span class="ctrl-left"><img class="px-ico" src="./assets/ui_ps1/ico_look.png" alt="" /> Direita: Arrastar + USAR / LUZ</span>
+                <b>Olhar / Esconder</b>
               </div>
+              <div class="sh1-ctrl-pc">PC: WASD mover • C agachar • Mouse olhar • E usar • F lanterna</div>
             </div>
+            <button id="enter-anexo-btn" class="sh1-menu-btn primary">
+              <img class="px-ico cursor-blink" src="./assets/ui_ps1/ico_cursor.png" alt="" />
+              <span>ENTRAR NO PRÉDIO</span>
+            </button>
           </div>
         </div>
-
-        <div class="sh1-divider subtle" aria-hidden="true"></div>
-
-        <p class="sh1-body">
-          Você atravessou a cidade sob a chuva até o antigo prédio industrial. O carro do vigia <em>Daniel</em> ainda está parado no pátio, mas a porta dos fundos está travada sem energia. Entre pelo <em>Anexo 4</em>, descubra o que aconteceu e por que o Sr. Henrique não chamou a polícia.
-        </p>
-
-        <div class="sh1-divider subtle" aria-hidden="true"></div>
-
-        <div class="sh1-controls-list">
-          <div class="sh1-sublabel">COMANDOS (1 MÃO)</div>
-          <div class="sh1-ctrl-row">
-            <span class="ctrl-left"><img class="px-ico" src="./assets/ui_ps1/ico_cursor.png" alt="" /> Toque num objeto</span>
-            <b>Ir até ele e examinar</b>
-          </div>
-          <div class="sh1-ctrl-row">
-            <span class="ctrl-left"><img class="px-ico" src="./assets/ui_ps1/ico_walk.png" alt="" /> Botão IR ou toque no chão</span>
-            <b>Andar automaticamente</b>
-          </div>
-          <div class="sh1-ctrl-row">
-            <span class="ctrl-left"><img class="px-ico" src="./assets/ui_ps1/ico_look.png" alt="" /> Arrastar a tela</span>
-            <b>Olhar ao redor (360°)</b>
-          </div>
-          <div class="sh1-ctrl-pc">No PC: clique direto nos objetos ou use WASD + Mouse + E + F</div>
-        </div>
-
-        <div class="sh1-divider" aria-hidden="true"></div>
-
-        <button id="enter-anexo-btn" class="sh1-menu-btn primary">
-          <img class="px-ico cursor-blink" src="./assets/ui_ps1/ico_cursor.png" alt="" />
-          <span>ENTRAR NO PRÉDIO</span>
-        </button>
       </div>
     </section>
 
     <!-- ===================================================
-         4. HUD DO JOGO (COMPLEXO 4 SALAS — VISUAL PS1 LIMPO)
+         4. HUD HORIZONTAL 16:9 ESTILO GRANNY + SILENT HILL 1
          =================================================== -->
     <div id="hud" class="overlay-layer hidden">
       <div class="hud-top">
-        <div class="vhs-stamp">
-          <div><span class="dot blink"></span> REC <span id="hud-clock">02:14:00</span></div>
-          <div id="room-name" class="hz-readout">ANEXO 4 — <span id="hud-hz">---</span></div>
+        <div class="hud-top-left">
+          <div class="vhs-stamp">
+            <span class="dot blink"></span> REC <span id="hud-clock">02:14:00</span> &nbsp;|&nbsp; <span id="room-name" class="hz-readout">ANEXO 4 — <span id="hud-hz">---</span></span>
+          </div>
+          <div id="objective-bar">
+            <span id="objective-step">ATO 1/4</span> &nbsp; <span id="objective-text">LEIA O LIVRO DE OCORRÊNCIAS</span>
+            <span id="direction-guide" class="dir-inline">À FRENTE</span>
+          </div>
         </div>
+
         <div class="hud-right">
           <div class="diegetic-row">
             <button id="hud-mute-btn" class="mini-hud-btn" title="Silenciar ou ativar áudio">
@@ -230,18 +240,8 @@
               <span class="bar on"></span><span class="bar on"></span><span class="bar on"></span>
             </div>
             <span id="hud-battery" class="sr-only">100%</span>
+            <canvas id="hz-scope" width="76" height="20"></canvas>
           </div>
-          <div class="diegetic-row">
-            <canvas id="hz-scope" width="84" height="22"></canvas>
-          </div>
-        </div>
-      </div>
-
-      <!-- Direção sutil e slots de inventário PS1 -->
-      <div id="objective-panel">
-        <div id="objective-bar"><span id="objective-step">ATO 1/4</span> &nbsp; <span id="objective-text">LEIA O LIVRO DE OCORRÊNCIAS NA MESA</span></div>
-        <div class="hud-subrow">
-          <div id="direction-guide">A FRENTE</div>
           <div id="inventory-bar" class="inventory-bar"></div>
         </div>
       </div>
@@ -260,20 +260,32 @@
       </div>
 
       <div id="toast" class="hidden"></div>
-      <div id="autowalk-pill" class="hidden">CAMINHANDO... TOQUE PARA PARAR</div>
+      <div id="autowalk-pill" class="hidden">CAMINHANDO... TOQUE P/ PARAR</div>
 
-      <!-- Controles de 1 mão com Auto-Walk + Toque Direto nos objetos -->
+      <!-- Barra flutuante quando estiver ESCONDIDO (armário / debaixo da mesa!) -->
+      <div id="hide-hud-bar" class="hide-hud-bar hidden">
+        <span class="hide-status">
+          <img class="px-ico" src="./assets/ui_ps1/ico_hide.png" alt="" />
+          <span id="hide-status-text">ESCONDIDO — APAGUE A LANTERNA PARA NÃO SER VISTO</span>
+        </span>
+        <button id="btn-exit-hide" class="sh1-menu-btn primary compact">SAIR DO ESCONDERIJO</button>
+      </div>
+
+      <!-- Controles Horizontais 2 Polegares Estilo Granny (Esquerda: Agachar + Joystick | Direita: Olhar + LUZ + USAR) -->
       <div id="touch-controls">
-        <div id="joystick-zone">
-          <div id="joystick-base">
-            <div id="joystick-knob"></div>
+        <div id="left-controls">
+          <button id="btn-crouch" class="touch-btn crouch-btn">
+            <img class="px-ico" src="./assets/ui_ps1/ico_crouch.png" alt="" />
+            <span id="btn-crouch-label">AGACHAR</span>
+          </button>
+          <div id="joystick-zone">
+            <div id="joystick-base">
+              <div id="joystick-knob"></div>
+            </div>
           </div>
         </div>
+
         <div id="action-zone">
-          <button id="btn-autowalk" class="touch-btn auto">
-            <img class="px-ico" src="./assets/ui_ps1/ico_walk.png" alt="" />
-            <span id="btn-autowalk-label">IR</span>
-          </button>
           <button id="btn-flashlight" class="touch-btn">
             <img class="px-ico" src="./assets/ui_ps1/ico_torch.png" alt="" />
             <span>LUZ</span>
@@ -284,7 +296,7 @@
     </div>
 
     <!-- ===================================================
-         5. DOCUMENTO / FOLHA LEVANTADA NA MÃO (PAPEL MANCHADO PS1)
+         5. DOCUMENTO / FOLHA LEVANTADA NA MÃO (WIDESCREEN COMPACTO)
          =================================================== -->
     <section id="doc-modal" class="screen paper-hold-overlay hidden">
       <div class="paper-sheet-wrap">
@@ -307,32 +319,35 @@
     </section>
 
     <!-- ===================================================
-         6. DIÁRIO / NOTAS DA HISTÓRIA (TELA CHEIA SILENT HILL 1)
+         6. DIÁRIO / NOTAS & MAPA DE CIRCUITOS
          =================================================== -->
     <section id="notes-modal" class="screen sh1-fullscreen hidden">
-      <div class="sh1-sheet">
-        <div class="sh1-kicker">DIÁRIO DO PLANTÃO — LUCAS</div>
+      <div class="sh1-sheet wide-sheet">
+        <div class="notes-header-row">
+          <div>
+            <div class="sh1-kicker left-align">DIÁRIO DO PLANTÃO — LUCAS</div>
+            <h2 class="sh1-title left-align">ANOTAÇÕES &amp; ROTAS</h2>
+          </div>
+          <button id="notes-close-btn" class="sh1-menu-btn primary compact">VOLTAR</button>
+        </div>
         <div class="sh1-divider" aria-hidden="true"></div>
-        <h2 class="sh1-title">ANOTAÇÕES</h2>
         <div id="notes-progress" class="notes-progress"></div>
         <div id="notes-list" class="notes-list"></div>
-        <div class="sh1-divider" aria-hidden="true"></div>
-        <button id="notes-close-btn" class="sh1-menu-btn primary">
-          <img class="px-ico cursor-blink" src="./assets/ui_ps1/ico_cursor.png" alt="" />
-          <span>VOLTAR</span>
-        </button>
       </div>
     </section>
 
     <!-- ===================================================
-         6B. PUZZLE 1 & 2: TECLADO METÁLICO PS1 (CHAPA ENFERRUJADA COM PARAFUSOS)
+         6B. TECLADO METÁLICO PS1 (COMPACTO P/ 16:9)
          =================================================== -->
     <section id="keypad-modal" class="screen sh1-modal-dim hidden">
       <div class="keypad-plate">
-        <div id="keypad-subtitle" class="plate-label">TRANCA ELETRÔNICA — CORREDOR B</div>
-        <h3 id="keypad-title" class="plate-title">DIGITE O CÓDIGO</h3>
-        <div id="keypad-hint" class="plate-hint">Verifique o livro de ocorrências de Daniel.</div>
-        <div id="keypad-display" class="keypad-display">_ _ _ _</div>
+        <div class="kp-left">
+          <div id="keypad-subtitle" class="plate-label">TRANCA ELETRÔNICA</div>
+          <h3 id="keypad-title" class="plate-title">DIGITE O CÓDIGO</h3>
+          <div id="keypad-hint" class="plate-hint">Verifique as pistas do plantão.</div>
+          <div id="keypad-display" class="keypad-display">_ _ _ _</div>
+          <button id="keypad-close-btn" class="sh1-menu-btn secondary compact">AFASTAR-SE</button>
+        </div>
         <div id="keypad-grid" class="keypad-grid">
           <button class="kp-key" data-k="1">1</button>
           <button class="kp-key" data-k="2">2</button>
@@ -347,12 +362,11 @@
           <button class="kp-key" data-k="0">0</button>
           <button class="kp-key ok" data-k="OK">OK</button>
         </div>
-        <button id="keypad-close-btn" class="sh1-menu-btn secondary compact">AFASTAR-SE</button>
       </div>
     </section>
 
     <!-- ===================================================
-         6C. PUZZLE 2: RÁDIO PORTÁTIL DE DANIEL (ESTILO SILENT HILL 1)
+         6C. RÁDIO PORTÁTIL DE DANIEL (16:9)
          =================================================== -->
     <section id="radio-modal" class="screen sh1-modal-dim hidden">
       <div class="radio-plate">
@@ -374,81 +388,74 @@
     </section>
 
     <!-- ===================================================
-         7. ESCOLHA FINAL (SALA DAS MÁQUINAS — 0.00 Hz)
+         7. ESCOLHA FINAL (WIDESCREEN 2 COLUNAS)
          =================================================== -->
     <section id="choice-screen" class="screen sh1-fullscreen hidden">
-      <div class="sh1-sheet">
+      <div class="sh1-sheet wide-sheet">
         <div class="sh1-kicker danger">SALA DAS MÁQUINAS — 0.00 Hz</div>
         <div class="sh1-divider" aria-hidden="true"></div>
-        <h2 class="sh1-title">A ESCOLHA FINAL</h2>
-
-        <div class="choice-faceoff">
-          <div class="faceoff-item">
-            <div class="sh1-portrait-box">
-              <img src="./assets/textures_ps1/portrait_lucas.png" alt="Lucas" />
+        <div class="wide-two-col">
+          <div class="wide-col-left">
+            <h2 class="sh1-title left-align">A ESCOLHA FINAL</h2>
+            <div class="choice-faceoff">
+              <div class="faceoff-item">
+                <div class="sh1-portrait-box"><img src="./assets/textures_ps1/portrait_lucas.png" alt="Lucas" /></div>
+                <span>LUCAS</span>
+              </div>
+              <div class="faceoff-vs">0.00 Hz</div>
+              <div class="faceoff-item danger">
+                <div class="sh1-portrait-box"><img src="./assets/textures_ps1/portrait_presenca.png" alt="A Presença" /></div>
+                <span>A PRESENÇA</span>
+              </div>
             </div>
-            <span>LUCAS</span>
+            <p class="sh1-body">
+              A turbina gigante de 18.98 Hz parou, mas o silêncio é ensurdecedor. A Presença permanece imóvel e <em>seu celular</em> toca com a sua própria voz atrasada em um segundo.
+            </p>
           </div>
-          <div class="faceoff-vs">0.00 Hz</div>
-          <div class="faceoff-item danger">
-            <div class="sh1-portrait-box">
-              <img src="./assets/textures_ps1/portrait_presenca.png" alt="A Presença" />
-            </div>
-            <span>A PRESENÇA</span>
+          <div class="wide-col-right choice-buttons">
+            <button id="choice-a-btn" class="sh1-menu-btn primary">
+              <img class="px-ico cursor-blink" src="./assets/ui_ps1/ico_cursor.png" alt="" />
+              <span>RELIGAR A TURBINA (18.98 Hz)</span>
+            </button>
+            <button id="choice-b-btn" class="sh1-menu-btn danger">
+              <img class="px-ico" src="./assets/ui_ps1/ico_phone.png" alt="" />
+              <span>ATENDER EM SILÊNCIO (0.00 Hz)</span>
+            </button>
+            <button id="choice-c-btn" class="sh1-menu-btn secret hidden">
+              <img class="px-ico cursor-blink" src="./assets/ui_ps1/ico_notes.png" alt="" />
+              <span>REVELAR GRAVAÇÃO OCULTA (FINAL C)</span>
+            </button>
           </div>
-        </div>
-
-        <div class="sh1-divider subtle" aria-hidden="true"></div>
-
-        <p class="sh1-body">
-          A turbina gigante de 18.98 Hz está parada à sua frente, mas a sala inteira pulsa em silêncio absoluto. A Presença permanece imóvel junto às pás, e o <em>seu celular</em> acaba de tocar com a sua própria voz repetida com um segundo de atraso.
-        </p>
-
-        <div class="sh1-divider" aria-hidden="true"></div>
-
-        <div class="choice-buttons">
-          <button id="choice-a-btn" class="sh1-menu-btn primary">
-            <img class="px-ico cursor-blink" src="./assets/ui_ps1/ico_cursor.png" alt="" />
-            <span>RELIGAR A TURBINA (18.98 Hz)</span>
-          </button>
-          <button id="choice-b-btn" class="sh1-menu-btn danger">
-            <img class="px-ico" src="./assets/ui_ps1/ico_phone.png" alt="" />
-            <span>ATENDER EM SILÊNCIO (0.00 Hz)</span>
-          </button>
-          <button id="choice-c-btn" class="sh1-menu-btn secret hidden">
-            <img class="px-ico cursor-blink" src="./assets/ui_ps1/ico_notes.png" alt="" />
-            <span>REVELAR GRAVAÇÃO OCULTA (FINAL C)</span>
-          </button>
         </div>
       </div>
     </section>
 
     <!-- ===================================================
-         8. ENCERRAMENTO + CIÊNCIA REAL (SILENT HILL 1 ENDING SCREEN)
+         8. ENCERRAMENTO + CIÊNCIA REAL (WIDESCREEN 2 COLUNAS)
          =================================================== -->
     <section id="ending-screen" class="screen sh1-fullscreen hidden">
-      <div class="sh1-sheet ending-scroll">
+      <div class="sh1-sheet wide-sheet ending-scroll">
         <div id="ending-tag" class="sh1-kicker">FINAL A</div>
         <div class="sh1-divider" aria-hidden="true"></div>
-        <h2 id="ending-title" class="sh1-title">O CHAMARIZ DE 18.98 Hz</h2>
-        <p id="ending-text" class="sh1-body"></p>
-
-        <div class="sh1-divider subtle" aria-hidden="true"></div>
-
-        <div class="science-notes">
-          <div class="sh1-sublabel">BASE CIENTÍFICA REAL</div>
-          <div><b>18.98 Hz (Vic Tandy, 1998) —</b> infrassom de exaustor em Coventry fazia olhos vibrarem (vultos periféricos) e uma lâmina de esgrima tremer sozinha.</div>
-          <div><b>Estática (Efeito Ganzfeld) —</b> ruído contínuo no escuro induz o cérebro a amplificar ruído interno e ouvir passos ou vozes.</div>
-          <div><b>Sensação de Presença (Olaf Blanke, 2014) —</b> atraso sensório-motor leva o cérebro a projetar o próprio corpo como alguém parado atrás de você.</div>
+        <div class="wide-two-col">
+          <div class="wide-col-left">
+            <h2 id="ending-title" class="sh1-title left-align">O CHAMARIZ DE 18.98 Hz</h2>
+            <p id="ending-text" class="sh1-body"></p>
+            <p id="ending-meta" class="one-hand-note left-align"></p>
+          </div>
+          <div class="wide-col-right">
+            <div class="science-notes">
+              <div class="sh1-sublabel">BASE CIENTÍFICA REAL</div>
+              <div><b>18.98 Hz (Vic Tandy, 1998) —</b> infrassom de exaustor em Coventry fazia olhos vibrarem e uma lâmina de esgrima tremer sozinha.</div>
+              <div><b>Estática (Efeito Ganzfeld) —</b> ruído contínuo no escuro induz falsos passos e vozes.</div>
+              <div><b>Sensação de Presença (Olaf Blanke, 2014) —</b> atraso sensório-motor projeta o próprio corpo como alguém imóvel atrás de você.</div>
+            </div>
+            <button id="restart-btn" class="sh1-menu-btn primary">
+              <img class="px-ico cursor-blink" src="./assets/ui_ps1/ico_cursor.png" alt="" />
+              <span>JOGAR NOVAMENTE</span>
+            </button>
+          </div>
         </div>
-
-        <div class="sh1-divider" aria-hidden="true"></div>
-
-        <p id="ending-meta" class="one-hand-note"></p>
-        <button id="restart-btn" class="sh1-menu-btn primary">
-          <img class="px-ico cursor-blink" src="./assets/ui_ps1/ico_cursor.png" alt="" />
-          <span>JOGAR NOVAMENTE</span>
-        </button>
       </div>
     </section>
   </div>
