@@ -139,6 +139,16 @@ html, body {
   box-shadow: inset 0 0 34px rgba(0, 0, 0, 0.94);
 }
 
+#panic-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 29;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 48%, transparent 32%, rgba(128, 22, 16, 0.85) 100%);
+  transition: opacity 0.14s linear;
+}
+
 #flash-overlay {
   position: absolute;
   inset: 0;
@@ -293,6 +303,13 @@ html, body {
   image-rendering: pixelated;
   color: #f2b4a8;
   filter: saturate(1.35);
+}
+
+.sh1-menu-btn.secret {
+  background: url('./assets/ui_ps1/ui_sh1_select_glow.png') center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  color: #f4d68c;
+  filter: hue-rotate(36deg) brightness(1.12);
 }
 
 .sh1-menu-btn.compact {
@@ -906,6 +923,25 @@ html, body {
 
 .mini-hud-btn:active {
   filter: brightness(1.3);
+}
+
+.mini-hud-btn.muted {
+  opacity: 0.55;
+  color: var(--rust-bright);
+}
+
+.notes-progress {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 4px;
+  font-family: var(--font-title);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--amber);
+  text-shadow: 1px 1px 0 #000;
+  border-bottom: 1px solid rgba(170, 158, 136, 0.22);
 }
 
 .battery-icon {
