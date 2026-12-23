@@ -1,20 +1,21 @@
 :root {
-  --bg: #050708;
-  --fg: #e4dfd0;
-  --muted: #98a296;
-  --accent: #e0b84c;
-  --cold: #5b84ad;
-  --danger: #d43f36;
-  --ok: #5cd673;
-  --ag-cyan: #7be3ff;
-  --font-display: "VT323", "Courier New", monospace;
-  --font: "Share Tech Mono", "Courier New", monospace;
+  --bg: #050506;
+  --bone: #dcd4c0;
+  --bone-dim: #9c9484;
+  --rust: #b54534;
+  --rust-bright: #d9644f;
+  --amber: #c7a055;
+  --crt-green: #7eb87a;
+  --font-title: "IM Fell English SC", Georgia, "Times New Roman", serif;
+  --font-body: "IM Fell English", Georgia, "Times New Roman", serif;
+  --font-osd: "Silkscreen", monospace;
 }
 
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
+  border-radius: 0 !important;
 }
 
 html, body {
@@ -23,16 +24,19 @@ html, body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #020304;
-  color: var(--fg);
-  font-family: var(--font);
+  background: #020203;
+  color: var(--bone);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeSpeed;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 /* =========================================================
-   VIEWPORT VERTICAL 9:16 (MOBILE-FIRST, 1 MÃO SÓ)
+   VIEWPORT VERTICAL 9:16 (TUBO CRT PS1)
    ========================================================= */
 #stage {
   position: relative;
@@ -42,7 +46,7 @@ html, body {
   max-height: 100dvh;
   overflow: hidden;
   background: var(--bg);
-  box-shadow: 0 0 60px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  box-shadow: 0 0 70px #000, 0 0 0 2px #1a1816;
 }
 
 @media (max-width: 540px) {
@@ -61,8 +65,18 @@ html, body {
   touch-action: none;
 }
 
+.px-ico {
+  width: 16px;
+  height: 16px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
 /* =========================================================
-   CAMADAS VHS REAIS (GRANULAÇÃO + TRACKING + CRT)
+   CAMADAS CRT / VHS UNIFICANDO 3D + INTERFACE PS1
    ========================================================= */
 #vhs-canvas {
   position: absolute;
@@ -70,9 +84,10 @@ html, body {
   width: 100%;
   height: 100%;
   pointer-events: none;
-  opacity: 0.14;
+  opacity: 0.16;
   mix-blend-mode: screen;
   z-index: 25;
+  image-rendering: pixelated;
 }
 
 #vhs-scanlines {
@@ -83,13 +98,12 @@ html, body {
     to bottom,
     rgba(0, 0, 0, 0) 0px,
     rgba(0, 0, 0, 0) 2px,
-    rgba(0, 0, 0, 0.30) 3px,
-    rgba(0, 0, 0, 0.30) 4px
+    rgba(0, 0, 0, 0.34) 3px,
+    rgba(0, 0, 0, 0.34) 4px
   );
   z-index: 26;
 }
 
-/* Faixa de tracking analógico correndo devagar na tela */
 #vhs-tracking {
   position: absolute;
   left: 0;
@@ -101,9 +115,9 @@ html, body {
   background: linear-gradient(
     to bottom,
     transparent,
-    rgba(255, 255, 255, 0.09) 35%,
-    rgba(212, 63, 54, 0.08) 55%,
-    rgba(91, 132, 173, 0.10) 75%,
+    rgba(255, 255, 255, 0.08) 35%,
+    rgba(181, 69, 52, 0.09) 55%,
+    rgba(110, 128, 146, 0.09) 75%,
     transparent
   );
   animation: vhsTrack 6.5s linear infinite;
@@ -112,7 +126,7 @@ html, body {
 @keyframes vhsTrack {
   0% { transform: translateY(-20px); opacity: 0.25; }
   45% { opacity: 0.8; }
-  50% { transform: translateY(50dvh) skewX(6deg); opacity: 0.55; }
+  50% { transform: translateY(50dvh) skewX(5deg); opacity: 0.55; }
   100% { transform: translateY(108dvh); opacity: 0.2; }
 }
 
@@ -121,8 +135,8 @@ html, body {
   inset: 0;
   pointer-events: none;
   z-index: 28;
-  background: radial-gradient(circle at 50% 45%, transparent 46%, rgba(0, 0, 0, 0.84) 100%);
-  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.9);
+  background: radial-gradient(circle at 50% 46%, transparent 44%, rgba(0, 0, 0, 0.88) 100%);
+  box-shadow: inset 0 0 34px rgba(0, 0, 0, 0.94);
 }
 
 #flash-overlay {
@@ -130,7 +144,7 @@ html, body {
   inset: 0;
   pointer-events: none;
   z-index: 32;
-  background: #f5efe0;
+  background: #ebe3cf;
   opacity: 0;
   transition: opacity 0.12s ease-out;
 }
@@ -144,13 +158,14 @@ html, body {
   background-color: #050505;
   background-position: center;
   background-size: cover;
+  image-rendering: pixelated;
 }
 
 .scene-fade {
   position: absolute;
   inset: 0;
   z-index: 38;
-  background: #020304;
+  background: #020203;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -164,13 +179,13 @@ html, body {
 }
 
 .scene-fade-text {
-  font-family: var(--font-display);
-  font-size: 26px;
-  letter-spacing: 0.14em;
-  color: var(--accent);
+  font-family: var(--font-title);
+  font-size: 20px;
+  letter-spacing: 0.18em;
+  color: var(--bone);
   text-align: center;
-  padding: 0 20px;
-  text-shadow: 0 0 12px rgba(224, 184, 76, 0.35);
+  padding: 0 24px;
+  text-shadow: 2px 2px 0 #000;
 }
 
 .hidden {
@@ -189,49 +204,166 @@ html, body {
 }
 
 /* =========================================================
-   1. TELA INICIAL VERTICAL (ARTE 18.98 Hz + ECO)
+   ELEMENTOS ASSINATURA SILENT HILL 1 (DIVISÓRIAS + BOTÕES + MOLDURA 9-SLICE)
+   ========================================================= */
+.sh1-divider {
+  width: 100%;
+  height: 7px;
+  background: url('./assets/ui_ps1/ui_sh1_divider.png') center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+
+.sh1-divider.subtle {
+  opacity: 0.62;
+}
+
+.sh1-portrait-box {
+  width: 54px;
+  height: 54px;
+  flex-shrink: 0;
+  padding: 4px;
+  background: #060607;
+  border: 6px solid transparent;
+  border-image: url('./assets/ui_ps1/ui_sh1_frame_9slice.png') 6 fill stretch;
+  image-rendering: pixelated;
+}
+
+.sh1-portrait-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  display: block;
+  filter: contrast(1.08) sepia(0.18) brightness(0.92);
+}
+
+/* Botões estilo Silent Hill 1: texto serifado flutuando sobre faixa dithered sem caixa HTML */
+.sh1-menu-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: none;
+  background: transparent;
+  font-family: var(--font-title);
+  font-size: 22px;
+  letter-spacing: 0.16em;
+  color: var(--bone);
+  text-shadow: 2px 2px 0 #000, -1px 0 0 rgba(181, 69, 52, 0.45);
+  cursor: pointer;
+  pointer-events: auto;
+  text-transform: uppercase;
+  position: relative;
+}
+
+.sh1-menu-btn.primary {
+  background: url('./assets/ui_ps1/ui_sh1_select_glow.png') center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  color: #f0e8d5;
+}
+
+.sh1-menu-btn.primary:hover,
+.sh1-menu-btn.primary:active {
+  filter: brightness(1.22);
+  transform: translateY(1px);
+}
+
+.sh1-menu-btn.secondary {
+  font-size: 14px;
+  letter-spacing: 0.14em;
+  padding: 9px 10px;
+  color: var(--bone-dim);
+}
+
+.sh1-menu-btn.secondary:hover,
+.sh1-menu-btn.secondary:active {
+  color: var(--bone);
+  background: url('./assets/ui_ps1/ui_sh1_select_glow.png') center / 90% 100% no-repeat;
+}
+
+.sh1-menu-btn.secondary.active-audio {
+  color: var(--crt-green);
+}
+
+.sh1-menu-btn.danger {
+  background: url('./assets/ui_ps1/ui_sh1_select_glow.png') center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  color: #f2b4a8;
+  filter: saturate(1.35);
+}
+
+.sh1-menu-btn.compact {
+  width: auto;
+  min-width: 210px;
+  padding: 10px 22px;
+  font-size: 18px;
+}
+
+.cursor-blink {
+  animation: blink 0.9s steps(2, start) infinite;
+}
+
+@keyframes blink {
+  50% { opacity: 0.12; }
+}
+
+.dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: var(--rust-bright);
+  box-shadow: 1px 1px 0 #000;
+}
+
+.dot.blink {
+  animation: blink 1s steps(1) infinite;
+}
+
+/* =========================================================
+   1. TELA INICIAL VERTICAL (SILENT HILL 1 / VHS)
    ========================================================= */
 .title-vertical {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   padding: 18px 18px calc(22px + env(safe-area-inset-bottom));
-  background: #040607;
+  background: #040405;
 }
 
 .title-art-bg {
   position: absolute;
   inset: 0;
   background: url('./assets/title_vertical_1898hz.jpg') center top / cover no-repeat;
+  image-rendering: pixelated;
   z-index: 0;
-  animation: vhsBreathe 5.2s ease-in-out infinite;
+  animation: vhsBreathe 5.4s ease-in-out infinite;
 }
 
 @keyframes vhsBreathe {
-  0%, 100% { transform: scale(1.01); filter: contrast(1.06) brightness(0.95); }
-  50% { transform: scale(1.032); filter: contrast(1.14) brightness(1.02); }
+  0%, 100% { transform: scale(1.01); filter: contrast(1.08) brightness(0.92); }
+  50% { transform: scale(1.03); filter: contrast(1.16) brightness(0.98); }
 }
 
-/* Eco visual da ressonância pulsando no topo da tela inicial */
 .resonance-echo {
   position: absolute;
   left: 50%;
   top: 22%;
   width: 240px;
-  height: 76px;
+  height: 72px;
   transform: translate(-50%, -50%);
-  border-radius: 50%;
-  border: 1px solid rgba(212, 63, 54, 0.35);
-  box-shadow: 0 0 26px rgba(91, 132, 173, 0.25), inset 0 0 18px rgba(212, 63, 54, 0.22);
+  border: 1px solid rgba(181, 69, 52, 0.32);
   pointer-events: none;
   z-index: 1;
-  animation: echoWave 2.8s cubic-bezier(0.2, 0.7, 0.2, 1) infinite;
+  animation: echoWave 3s cubic-bezier(0.2, 0.7, 0.2, 1) infinite;
 }
 
 @keyframes echoWave {
-  0% { transform: translate(-50%, -50%) scale(0.85); opacity: 0.65; }
-  75% { transform: translate(-50%, -50%) scale(1.85); opacity: 0.08; }
-  100% { transform: translate(-50%, -50%) scale(2.05); opacity: 0; }
+  0% { transform: translate(-50%, -50%) scale(0.86); opacity: 0.55; }
+  80% { transform: translate(-50%, -50%) scale(1.8); opacity: 0.06; }
+  100% { transform: translate(-50%, -50%) scale(2.0); opacity: 0; }
 }
 
 .vhs-topbar {
@@ -240,11 +372,11 @@ html, body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-family: var(--font-display);
-  font-size: 20px;
+  font-family: var(--font-osd);
+  font-size: 11px;
   letter-spacing: 0.1em;
-  color: rgba(228, 223, 208, 0.85);
-  text-shadow: 2px 0 rgba(212, 63, 54, 0.55), -1px 0 rgba(91, 132, 173, 0.55), 0 2px 4px #000;
+  color: rgba(220, 212, 192, 0.86);
+  text-shadow: 2px 2px 0 #000, 1px 0 0 rgba(181, 69, 52, 0.5);
   padding: 2px 4px;
 }
 
@@ -256,113 +388,50 @@ html, body {
   position: relative;
   z-index: 3;
   display: grid;
-  gap: 10px;
-  padding: 16px 14px 12px;
-  background: linear-gradient(to top, rgba(4, 6, 7, 0.96) 55%, rgba(4, 6, 7, 0.58) 88%, transparent 100%);
-  border-top: 1px solid rgba(228, 223, 208, 0.14);
+  gap: 8px;
+  padding: 18px 12px 10px;
+  background: linear-gradient(to top, rgba(4, 4, 5, 0.96) 62%, rgba(4, 4, 5, 0.62) 86%, transparent 100%);
 }
 
 .resonance-status {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  color: var(--muted);
-}
-
-.dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--danger);
-}
-
-.dot.blink {
-  animation: blink 1s steps(1) infinite;
-}
-
-@keyframes blink {
-  50% { opacity: 0; }
-}
-
-/* Botões estilo fita VHS / CRT (sem cara de botão web comum!) */
-.crt-menu-btn {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 14px 16px;
-  font-family: var(--font-display);
-  font-size: 27px;
-  letter-spacing: 0.12em;
-  cursor: pointer;
-  pointer-events: auto;
-  text-transform: uppercase;
-  transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
-}
-
-.crt-menu-btn.primary {
-  color: var(--fg);
-  background: linear-gradient(180deg, rgba(22, 26, 28, 0.92), rgba(10, 13, 14, 0.96));
-  border: 2px solid var(--accent);
-  box-shadow: 0 0 0 2px #050708, 0 0 18px rgba(224, 184, 76, 0.22), inset 0 0 14px rgba(224, 184, 76, 0.10);
-  text-shadow: 2px 0 rgba(212, 63, 54, 0.45), -1px 0 rgba(91, 132, 173, 0.45);
-}
-
-.crt-menu-btn.primary .arrow {
-  color: var(--accent);
-  animation: blink 1.1s steps(1) infinite;
-}
-
-.crt-menu-btn.primary:hover {
-  background: rgba(224, 184, 76, 0.18);
-}
-
-.crt-menu-btn.primary:active {
-  transform: scale(0.98);
-}
-
-.crt-menu-btn.secondary {
-  font-family: var(--font);
+  gap: 8px;
+  font-family: var(--font-title);
   font-size: 12px;
-  letter-spacing: 0.10em;
-  padding: 10px 12px;
-  color: var(--muted);
-  background: rgba(8, 11, 13, 0.78);
-  border: 1px solid rgba(228, 223, 208, 0.24);
-}
-
-.crt-menu-btn.secondary.active-audio {
-  color: var(--ok);
-  border-color: rgba(92, 214, 115, 0.55);
-}
-
-.crt-menu-btn.danger {
-  color: #fff;
-  background: rgba(150, 32, 26, 0.9);
-  border: 2px solid #ff7d75;
+  letter-spacing: 0.2em;
+  color: var(--bone-dim);
+  text-shadow: 1px 1px 0 #000;
 }
 
 .one-hand-note {
   text-align: center;
-  font-size: 11px;
-  color: var(--muted);
+  font-family: var(--font-body);
+  font-style: italic;
+  font-size: 13px;
+  color: var(--bone-dim);
   letter-spacing: 0.04em;
-  line-height: 1.4;
+  line-height: 1.45;
+  text-shadow: 1px 1px 0 #000;
+}
+
+.one-hand-note span {
+  font-style: normal;
+  font-family: var(--font-title);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: #7d7668;
 }
 
 /* =========================================================
-   2. PRÓLOGO NO QUARTO (ACORDANDO NA CAMA + CELULAR RETRÔ)
+   2. PRÓLOGO NO QUARTO & DIÁLOGOS SILENT HILL 1
    ========================================================= */
 #home-hud {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 14px 16px calc(22px + env(safe-area-inset-bottom));
+  padding: 14px 14px calc(18px + env(safe-area-inset-bottom));
 }
 
 .eyelids-overlay {
@@ -378,36 +447,17 @@ html, body {
   left: -8%;
   right: -8%;
   height: 56%;
-  background: #020304;
-  box-shadow: 0 0 42px 24px #020304;
+  background: #020203;
+  box-shadow: 0 0 42px 24px #020203;
   transition: transform 0.72s cubic-bezier(0.22, 0.72, 0.25, 1);
 }
 
-.eyelid-top {
-  top: 0;
-  transform: translateY(0%);
-}
-
-.eyelid-bottom {
-  bottom: 0;
-  transform: translateY(0%);
-}
-
-.eyelids-overlay.half-open .eyelid-top {
-  transform: translateY(-64%);
-}
-
-.eyelids-overlay.half-open .eyelid-bottom {
-  transform: translateY(64%);
-}
-
-.eyelids-overlay.open .eyelid-top {
-  transform: translateY(-118%);
-}
-
-.eyelids-overlay.open .eyelid-bottom {
-  transform: translateY(118%);
-}
+.eyelid-top { top: 0; transform: translateY(0%); }
+.eyelid-bottom { bottom: 0; transform: translateY(0%); }
+.eyelids-overlay.half-open .eyelid-top { transform: translateY(-64%); }
+.eyelids-overlay.half-open .eyelid-bottom { transform: translateY(64%); }
+.eyelids-overlay.open .eyelid-top { transform: translateY(-118%); }
+.eyelids-overlay.open .eyelid-bottom { transform: translateY(118%); }
 
 .wakeup-caption {
   position: absolute;
@@ -415,34 +465,23 @@ html, body {
   top: 50%;
   transform: translate(-50%, -50%);
   text-align: center;
-  font-family: var(--font-display);
-  font-size: 26px;
-  letter-spacing: 0.14em;
-  color: rgba(228, 223, 208, 0.9);
-  text-shadow: 0 0 12px rgba(0, 0, 0, 0.95);
+  font-family: var(--font-title);
+  font-size: 20px;
+  letter-spacing: 0.18em;
+  color: var(--bone);
+  text-shadow: 2px 2px 0 #000;
   transition: opacity 0.65s ease;
   z-index: 8;
 }
 
 .wakeup-caption span {
-  font-family: var(--font);
   font-size: 12px;
-  letter-spacing: 0.22em;
-  color: var(--accent);
+  letter-spacing: 0.26em;
+  color: var(--amber);
 }
 
 .eyelids-overlay.open .wakeup-caption {
   opacity: 0;
-}
-
-.drive-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 1;
-  image-rendering: pixelated;
-  pointer-events: none;
 }
 
 #home-hud .vhs-topbar,
@@ -457,68 +496,51 @@ html, body {
   display: grid;
   gap: 10px;
   text-align: center;
-  padding: 14px;
-  background: linear-gradient(to top, rgba(4, 6, 7, 0.94), rgba(4, 6, 7, 0.55));
-  border-top: 1px solid rgba(224, 184, 76, 0.35);
+  padding: 14px 8px 6px;
+  background: linear-gradient(to top, rgba(4, 4, 5, 0.96) 65%, transparent 100%);
 }
 
 .ringing-label {
-  font-family: var(--font-display);
-  font-size: 24px;
-  letter-spacing: 0.12em;
-  color: var(--accent);
-  animation: blink 0.7s steps(1) infinite;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: var(--font-title);
+  font-size: 15px;
+  letter-spacing: 0.16em;
+  color: var(--amber);
+  text-shadow: 2px 2px 0 #000;
+  animation: blink 0.75s steps(2, start) infinite;
 }
 
-/* Diálogo estilo Puppet Combo (caixa limpa na base com retrato PS1 + texto palavra a palavra) */
+/* Diálogo estilo Silent Hill 1: sem caixa retangular — faixa escura + divisórias metálicas finas */
 .puppet-dialogue {
   pointer-events: auto;
   cursor: pointer;
-  padding: 12px 14px 10px;
-  background: rgba(5, 7, 8, 0.94);
-  border: 2px solid rgba(228, 223, 208, 0.42);
-  border-left: 4px solid var(--accent);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.92);
-  min-height: 128px;
-}
-
-.puppet-dialogue.player-turn {
-  border-left-color: var(--ag-cyan);
+  padding: 8px 6px 6px;
+  background: linear-gradient(to top, rgba(3, 3, 4, 0.96) 0%, rgba(5, 5, 6, 0.9) 82%, rgba(5, 5, 6, 0) 100%);
+  display: grid;
+  gap: 8px;
 }
 
 .puppet-layout {
   display: flex;
   gap: 11px;
-  align-items: stretch;
+  align-items: center;
+  padding: 2px 4px;
 }
 
 .puppet-portrait-wrap {
   position: relative;
-  flex: 0 0 74px;
-  width: 74px;
-  height: 86px;
-  border: 2px solid rgba(224, 184, 76, 0.65);
-  background: #06090c;
+  flex: 0 0 68px;
+  width: 68px;
+  height: 78px;
+  padding: 4px;
+  background: #060607;
+  border: 6px solid transparent;
+  border-image: url('./assets/ui_ps1/ui_sh1_frame_9slice.png') 6 fill stretch;
+  image-rendering: pixelated;
   overflow: hidden;
-  align-self: center;
-  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.85);
-}
-
-.puppet-dialogue.player-turn .puppet-portrait-wrap {
-  border-color: rgba(123, 227, 255, 0.72);
-}
-
-.puppet-portrait-wrap::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: repeating-linear-gradient(
-    to bottom,
-    rgba(0, 0, 0, 0) 0px,
-    rgba(0, 0, 0, 0) 2px,
-    rgba(0, 0, 0, 0.28) 3px
-  );
 }
 
 .puppet-portrait-wrap img {
@@ -527,16 +549,17 @@ html, body {
   object-fit: cover;
   image-rendering: pixelated;
   display: block;
+  filter: contrast(1.08) sepia(0.16) brightness(0.92);
 }
 
 .puppet-portrait-wrap.talking img {
-  animation: talkJitter 0.22s steps(2) infinite;
+  animation: talkJitter 0.24s steps(2) infinite;
 }
 
 @keyframes talkJitter {
-  0% { transform: translateY(0) scale(1.02); }
-  50% { transform: translateY(-1px) scale(1.04); }
-  100% { transform: translateY(0) scale(1.02); }
+  0% { transform: translateY(0); }
+  50% { transform: translateY(-1px); }
+  100% { transform: translateY(0); }
 }
 
 .puppet-main {
@@ -550,264 +573,270 @@ html, body {
 .puppet-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  margin-bottom: 8px;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 5px;
 }
 
 #puppet-speaker {
-  font-family: var(--font-display);
-  font-size: 23px;
-  letter-spacing: 0.12em;
-  color: var(--accent);
+  font-family: var(--font-title);
+  font-size: 16px;
+  letter-spacing: 0.14em;
+  color: var(--amber);
+  text-shadow: 2px 2px 0 #000;
 }
 
 .puppet-dialogue.player-turn #puppet-speaker {
-  color: #8ebce6;
+  color: var(--bone);
 }
 
 .puppet-line-tag {
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  color: var(--muted);
+  font-family: var(--font-osd);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  color: var(--bone-dim);
+  text-shadow: 1px 1px 0 #000;
 }
 
 .puppet-text {
-  font-size: 14px;
-  line-height: 1.55;
-  color: var(--fg);
-  min-height: 52px;
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.42;
+  color: #efe8d8;
+  text-shadow: 2px 2px 0 #000;
+  min-height: 54px;
 }
 
 .puppet-next-hint {
-  margin-top: 8px;
-  text-align: right;
-  font-family: var(--font-display);
-  font-size: 19px;
-  letter-spacing: 0.1em;
-  color: var(--accent);
-  animation: blink 0.9s steps(1) infinite;
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  font-family: var(--font-title);
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  color: var(--rust-bright);
+  text-shadow: 1px 1px 0 #000;
+  animation: blink 0.9s steps(2, start) infinite;
 }
 
 /* =========================================================
-   3. MENSAGEM EXPLICATIVA (ESTILO NOTIFICAÇÃO ANTIGRAVITY)
+   3. TELAS CHEIAS SILENT HILL 1 (SEM CARDS DE SITE!)
+      (EM BUSCA DE DANIEL • ANOTAÇÕES • ESCOLHA FINAL • FINAIS)
    ========================================================= */
-.briefing-overlay {
+.sh1-fullscreen {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 18px;
-  background: rgba(4, 6, 8, 0.86);
-  backdrop-filter: blur(3px);
+  padding: 20px 18px calc(22px + env(safe-area-inset-bottom));
+  background: url('./assets/ui_ps1/ui_sh1_backdrop.png') center / 100% 100% no-repeat;
+  image-rendering: pixelated;
 }
 
-.briefing-toast-card {
+.sh1-sheet {
   width: 100%;
-  padding: 20px 18px;
-  background: linear-gradient(180deg, rgba(13, 18, 22, 0.96), rgba(8, 10, 12, 0.98));
-  border: 1px solid rgba(123, 227, 255, 0.35);
-  box-shadow: 0 0 36px rgba(0, 0, 0, 0.92), 0 0 18px rgba(123, 227, 255, 0.12);
   display: grid;
-  gap: 12px;
-  animation: slideUpPop 0.28s ease-out;
+  gap: 11px;
+  animation: sh1FadeIn 0.35s steps(6) forwards;
 }
 
-@keyframes slideUpPop {
-  from { transform: translateY(18px); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
+@keyframes sh1FadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
-.briefing-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  color: var(--ag-cyan);
+.sh1-kicker {
+  text-align: center;
+  font-family: var(--font-title);
+  font-size: 12px;
+  letter-spacing: 0.24em;
+  color: var(--bone-dim);
+  text-shadow: 2px 2px 0 #000;
 }
 
-.briefing-badge.danger {
-  color: #ff7c73;
+.sh1-kicker.danger {
+  color: var(--rust-bright);
 }
 
-.ag-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--ag-cyan);
-  box-shadow: 0 0 10px var(--ag-cyan);
-}
-
-.briefing-title {
+.sh1-title {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: 36px;
-  line-height: 0.95;
-  letter-spacing: 0.06em;
-  color: var(--accent);
+  text-align: center;
+  font-family: var(--font-title);
+  font-size: 29px;
+  line-height: 1.04;
+  letter-spacing: 0.14em;
+  color: #ebe3cf;
+  text-shadow: 3px 3px 0 #000, -1px 0 0 rgba(181, 69, 52, 0.38);
 }
 
-.briefing-body {
+.sh1-body {
   margin: 0;
-  font-size: 13px;
-  line-height: 1.55;
-  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--bone);
+  text-shadow: 2px 2px 0 #000;
+  text-align: left;
 }
 
-/* Dossiê PS1 com render 3D do corpo do Lucas + retratos do elenco */
+.sh1-body em {
+  color: #f4ebd4;
+  font-style: italic;
+}
+
+.sh1-sublabel {
+  font-family: var(--font-title);
+  font-size: 12px;
+  letter-spacing: 0.22em;
+  color: var(--amber);
+  text-shadow: 1px 1px 0 #000;
+  margin-bottom: 2px;
+}
+
+/* Elenco estilo dossiê de foto antiga (ZERO sub-caixas cinza!) */
 .cast-dossier {
   display: grid;
-  grid-template-columns: 102px 1fr;
-  gap: 10px;
-  align-items: stretch;
+  grid-template-columns: 98px 1fr;
+  gap: 14px;
+  align-items: center;
+  padding: 4px 0;
 }
 
-.cast-hero-card {
+.cast-hero-frame {
   position: relative;
-  border: 2px solid rgba(123, 227, 255, 0.55);
-  background: #06090c;
-  overflow: hidden;
-  height: 142px;
+  height: 138px;
+  padding: 4px;
+  background: #060607;
+  border: 6px solid transparent;
+  border-image: url('./assets/ui_ps1/ui_sh1_frame_9slice.png') 6 fill stretch;
+  image-rendering: pixelated;
 }
 
-.cast-hero-card img {
+.cast-hero-frame img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: center top;
   image-rendering: pixelated;
   display: block;
+  filter: contrast(1.06) sepia(0.18) brightness(0.9);
 }
 
-.cast-tag {
+.cast-caption {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 3px 4px;
+  left: 4px;
+  right: 4px;
+  bottom: 4px;
+  padding: 2px 3px;
   text-align: center;
+  font-family: var(--font-title);
   font-size: 9px;
-  letter-spacing: 0.08em;
-  background: rgba(4, 7, 10, 0.88);
-  border-top: 1px solid rgba(123, 227, 255, 0.45);
-  color: var(--ag-cyan);
+  letter-spacing: 0.1em;
+  background: rgba(5, 5, 6, 0.88);
+  color: var(--bone);
+  text-shadow: 1px 1px 0 #000;
 }
 
 .cast-side-stack {
   display: grid;
+  gap: 12px;
+}
+
+.cast-person {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.cast-meta b {
+  display: block;
+  font-family: var(--font-title);
+  font-size: 18px;
+  font-weight: normal;
+  letter-spacing: 0.12em;
+  color: #eee6d4;
+  text-shadow: 2px 2px 0 #000;
+}
+
+.cast-meta b.accent {
+  color: var(--amber);
+}
+
+.cast-meta span {
+  display: block;
+  font-family: var(--font-body);
+  font-style: italic;
+  font-size: 14px;
+  color: var(--bone-dim);
+  text-shadow: 1px 1px 0 #000;
+}
+
+/* Comandos limpos sem caixas HTML nem emojis */
+.sh1-controls-list {
+  display: grid;
+  gap: 5px;
+  padding: 2px 2px;
+}
+
+.sh1-ctrl-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14.5px;
+  color: var(--bone-dim);
+  text-shadow: 1px 1px 0 #000;
+}
+
+.ctrl-left {
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
 }
 
-.cast-mini-card {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 6px 8px;
-  background: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(228, 223, 208, 0.22);
+.sh1-ctrl-row b {
+  font-weight: normal;
+  color: var(--bone);
 }
 
-.cast-mini-card img {
-  width: 50px;
-  height: 50px;
-  object-fit: cover;
-  image-rendering: pixelated;
-  border: 1px solid rgba(224, 184, 76, 0.5);
-  flex-shrink: 0;
+.sh1-ctrl-pc {
+  margin-top: 4px;
+  font-family: var(--font-body);
+  font-style: italic;
+  font-size: 12.5px;
+  color: #847c6d;
+  text-shadow: 1px 1px 0 #000;
 }
 
-.cast-mini-card b {
-  display: block;
-  font-family: var(--font-display);
-  font-size: 20px;
-  line-height: 0.95;
-  letter-spacing: 0.08em;
-  color: var(--fg);
-}
-
-.cast-mini-card b.accent {
-  color: var(--accent);
-}
-
-.cast-mini-card span {
-  display: block;
-  font-size: 10.5px;
-  color: var(--muted);
-  margin-top: 2px;
-}
-
-/* Face-off na Escolha Final */
+/* Face-off Escolha Final (sem caixa) */
 .choice-faceoff {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 10px;
-  background: rgba(6, 9, 12, 0.72);
-  border: 1px solid rgba(228, 223, 208, 0.16);
+  justify-content: space-around;
+  padding: 6px 0;
 }
 
 .faceoff-item {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 7px;
-  font-family: var(--font-display);
-  font-size: 18px;
-  letter-spacing: 0.08em;
-  color: var(--ag-cyan);
+  gap: 6px;
+  font-family: var(--font-title);
+  font-size: 14px;
+  letter-spacing: 0.14em;
+  color: var(--bone);
+  text-shadow: 2px 2px 0 #000;
 }
 
 .faceoff-item.danger {
-  flex-direction: row-reverse;
-  color: #ff7c73;
-}
-
-.faceoff-item img {
-  width: 48px;
-  height: 48px;
-  object-fit: cover;
-  image-rendering: pixelated;
-  border: 1px solid currentColor;
+  color: var(--rust-bright);
 }
 
 .faceoff-vs {
-  font-family: var(--font-display);
-  font-size: 18px;
-  color: var(--muted);
-  letter-spacing: 0.1em;
-}
-
-.onehand-guide {
-  background: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(228, 223, 208, 0.16);
-  padding: 10px 12px;
-  display: grid;
-  gap: 6px;
-}
-
-.guide-title {
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  color: var(--accent);
-  margin-bottom: 2px;
-}
-
-.guide-row {
-  display: flex;
-  justify-content: space-between;
+  font-family: var(--font-osd);
   font-size: 12px;
-  color: var(--muted);
-}
-
-.guide-row b {
-  color: var(--fg);
-  font-weight: normal;
-}
-
-.guide-row.pc-note {
-  padding-top: 5px;
-  margin-top: 2px;
-  border-top: 1px dashed rgba(228, 223, 208, 0.15);
-  font-size: 11px;
+  color: var(--bone-dim);
+  text-shadow: 2px 2px 0 #000;
 }
 
 .choice-buttons {
@@ -816,7 +845,7 @@ html, body {
 }
 
 /* =========================================================
-   4. HUD VERTICAL DO JOGO (ANEXO 4 — 1 MÃO SÓ)
+   4. HUD IN-GAME (MINIMALISTA SILENT HILL 1 + SLOTS PS1)
    ========================================================= */
 .hud-top {
   position: absolute;
@@ -826,20 +855,24 @@ html, body {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  font-size: 11px;
+  font-family: var(--font-osd);
+  font-size: 10px;
   letter-spacing: 0.08em;
-  text-shadow: 1px 1px 0 #000;
+  text-shadow: 2px 2px 0 #000;
 }
 
 .hz-readout {
-  margin-top: 3px;
-  color: var(--accent);
+  margin-top: 4px;
+  font-family: var(--font-title);
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  color: var(--amber);
 }
 
 .hud-right {
   text-align: right;
   display: grid;
-  gap: 4px;
+  gap: 5px;
 }
 
 .diegetic-row {
@@ -849,65 +882,66 @@ html, body {
   gap: 6px;
 }
 
+.mini-hud-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  font-family: var(--font-title);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--bone);
+  background: #0a0909;
+  border: 4px solid transparent;
+  border-image: url('./assets/ui_ps1/ui_sh1_frame_9slice.png') 6 fill stretch;
+  image-rendering: pixelated;
+  cursor: pointer;
+  text-shadow: 1px 1px 0 #000;
+}
+
+.mini-hud-btn:active {
+  filter: brightness(1.3);
+}
+
 .battery-icon {
   display: inline-flex;
-  gap: 3px;
+  gap: 2px;
   padding: 3px 4px;
-  border: 2px solid rgba(228, 223, 208, 0.65);
-  background: rgba(10, 13, 14, 0.72);
+  border: 2px solid #8a8172;
+  background: rgba(8, 8, 9, 0.85);
   position: relative;
 }
 
 .battery-icon::after {
   content: "";
   position: absolute;
-  right: -5px;
-  top: 5px;
-  width: 3px;
+  right: -4px;
+  top: 4px;
+  width: 2px;
   height: 6px;
-  background: rgba(228, 223, 208, 0.65);
+  background: #8a8172;
 }
 
 .battery-icon .bar {
-  width: 8px;
-  height: 9px;
-  background: rgba(228, 223, 208, 0.14);
+  width: 7px;
+  height: 8px;
+  background: rgba(220, 212, 192, 0.14);
 }
 
 .battery-icon .bar.on {
-  background: var(--accent);
+  background: var(--amber);
 }
 
 .battery-icon.low .bar.on {
-  background: var(--danger);
-}
-
-.fuse-row {
-  display: inline-flex;
-  gap: 5px;
-}
-
-.fuse-slot {
-  width: 20px;
-  height: 8px;
-  border: 1px solid rgba(228, 223, 208, 0.6);
-  background: rgba(10, 13, 14, 0.72);
-}
-
-.fuse-slot.collected {
-  background: var(--accent);
-}
-
-.fuse-slot.installed {
-  background: var(--ok);
-  border-color: var(--ok);
+  background: var(--rust-bright);
 }
 
 #hz-scope {
-  width: 88px;
-  height: 24px;
-  border: 1px solid rgba(228, 223, 208, 0.35);
-  background: rgba(6, 9, 8, 0.82);
+  width: 84px;
+  height: 22px;
+  border: 2px solid #595248;
+  background: #050706;
   image-rendering: pixelated;
 }
 
@@ -917,22 +951,26 @@ html, body {
   left: 12px;
   right: 12px;
   display: grid;
-  gap: 4px;
+  gap: 5px;
 }
 
 #objective-bar {
-  padding: 6px 9px;
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  background: rgba(6, 8, 9, 0.84);
-  border-left: 3px solid var(--accent);
-  color: var(--fg);
-  line-height: 1.35;
+  padding: 5px 8px;
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  letter-spacing: 0.04em;
+  background: linear-gradient(90deg, rgba(6, 6, 7, 0.86) 0%, rgba(6, 6, 7, 0.52) 78%, transparent 100%);
+  border-left: 2px solid var(--rust-bright);
+  color: var(--bone);
+  text-shadow: 2px 2px 0 #000;
+  line-height: 1.3;
 }
 
 #objective-step {
-  color: var(--accent);
-  font-weight: bold;
+  font-family: var(--font-title);
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  color: var(--amber);
 }
 
 .hud-subrow {
@@ -943,348 +981,385 @@ html, body {
   flex-wrap: wrap;
 }
 
+#direction-guide {
+  padding: 2px 6px;
+  font-family: var(--font-title);
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  color: var(--bone-dim);
+  background: rgba(5, 5, 6, 0.72);
+  text-shadow: 1px 1px 0 #000;
+}
+
+/* Slots de inventário estilo PS1 (moldura oxidada 9-slice + sprite pixel-art real!) */
 .inventory-bar {
   display: flex;
-  gap: 5px;
+  gap: 6px;
   flex-wrap: wrap;
   justify-content: flex-end;
 }
 
-.inv-chip {
+.inv-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   padding: 2px 6px;
+  background: #080707;
+  border: 5px solid transparent;
+  border-image: url('./assets/ui_ps1/ui_sh1_frame_9slice.png') 6 fill stretch;
+  image-rendering: pixelated;
+  font-family: var(--font-title);
   font-size: 10px;
-  letter-spacing: 0.06em;
-  background: rgba(224, 184, 76, 0.18);
-  border: 1px solid var(--accent);
-  color: var(--accent);
+  letter-spacing: 0.1em;
+  color: var(--amber);
+  text-shadow: 1px 1px 0 #000;
 }
 
 /* =========================================================
-   PUZZLES INTERATIVOS PS1 (TECLADO NUMÉRICO + SINTONIZADOR RÁDIO)
+   5. PUZZLES FÍSICOS PS1 (CHAPA METÁLICA TECLADO + RÁDIO PORTÁTIL)
    ========================================================= */
-.puzzle-card {
+.sh1-modal-dim {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(3, 3, 4, 0.84);
+}
+
+.keypad-plate,
+.radio-plate {
   width: 100%;
-  max-width: 340px;
-  padding: 18px 16px;
-  background: linear-gradient(180deg, rgba(12, 16, 20, 0.97), rgba(6, 8, 10, 0.99));
-  border: 2px solid rgba(224, 184, 76, 0.55);
-  box-shadow: 0 12px 42px rgba(0, 0, 0, 0.95);
+  max-width: 332px;
+  padding: 22px 20px 18px;
   display: grid;
-  gap: 11px;
+  gap: 10px;
+  image-rendering: pixelated;
+  box-shadow: 0 18px 46px #000;
 }
 
-.puzzle-title {
+.keypad-plate {
+  background: url('./assets/ui_ps1/ui_sh1_keypad_plate.png') center / 100% 100% no-repeat;
+}
+
+.radio-plate {
+  background: url('./assets/ui_ps1/ui_sh1_radio_plate.png') center / 100% 100% no-repeat;
+  padding-bottom: 34px;
+}
+
+.plate-label {
+  text-align: center;
+  font-family: var(--font-osd);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: var(--bone-dim);
+  text-shadow: 1px 1px 0 #000;
+}
+
+.plate-label.danger {
+  color: var(--rust-bright);
+}
+
+.plate-title {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: 30px;
-  letter-spacing: 0.08em;
-  color: var(--accent);
-  line-height: 1;
+  text-align: center;
+  font-family: var(--font-title);
+  font-size: 22px;
+  letter-spacing: 0.14em;
+  color: #eee6d4;
+  text-shadow: 2px 2px 0 #000;
 }
 
-.puzzle-hint {
-  font-size: 11.5px;
-  line-height: 1.45;
-  color: var(--muted);
+.plate-hint {
+  text-align: center;
+  font-family: var(--font-body);
+  font-style: italic;
+  font-size: 13.5px;
+  line-height: 1.38;
+  color: var(--bone-dim);
+  text-shadow: 1px 1px 0 #000;
 }
 
 .keypad-display {
-  padding: 10px 12px;
+  padding: 10px 8px;
   text-align: center;
-  font-family: var(--font-display);
-  font-size: 36px;
-  letter-spacing: 0.24em;
-  color: var(--ok);
-  background: #040906;
-  border: 2px solid rgba(92, 214, 115, 0.45);
-  text-shadow: 0 0 10px rgba(92, 214, 115, 0.5);
+  font-family: var(--font-osd);
+  font-size: 24px;
+  letter-spacing: 0.22em;
+  color: var(--crt-green);
+  background: #070d08;
+  border-top: 3px solid #050506;
+  border-left: 3px solid #050506;
+  border-right: 2px solid #59534b;
+  border-bottom: 2px solid #59534b;
+  text-shadow: 0 0 6px rgba(126, 184, 122, 0.5);
 }
 
 .keypad-display.error {
-  color: var(--danger);
-  border-color: var(--danger);
+  color: var(--rust-bright);
 }
 
 .keypad-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  gap: 7px;
 }
 
+/* Teclas metálicas físicas chanfradas 3D de PS1 (afundam ao tocar!) */
 .kp-key {
-  padding: 12px 0;
-  font-family: var(--font-display);
-  font-size: 28px;
-  color: var(--fg);
-  background: #14191f;
-  border: 2px solid rgba(228, 223, 208, 0.34);
+  padding: 11px 0;
+  font-family: var(--font-osd);
+  font-size: 18px;
+  color: #e6dfd0;
+  background: #2b2927;
+  border-top: 3px solid #6b645c;
+  border-left: 3px solid #5b554e;
+  border-right: 3px solid #121110;
+  border-bottom: 3px solid #0b0a0a;
+  text-shadow: 1px 1px 0 #000;
   cursor: pointer;
 }
 
 .kp-key:active {
-  transform: scale(0.95);
-  background: rgba(224, 184, 76, 0.28);
+  border-top: 3px solid #0e0d0c;
+  border-left: 3px solid #0e0d0c;
+  border-right: 3px solid #5c564e;
+  border-bottom: 3px solid #5c564e;
+  background: #1e1c1a;
+  transform: translateY(1px);
 }
 
 .kp-key.ok {
-  color: #071108;
-  background: var(--ok);
-  border-color: #b7ffbf;
+  background: #2c402d;
+  border-top-color: #6b8e6b;
+  border-left-color: #5a7a5a;
+  color: #e5f5e2;
 }
 
 .kp-key.alt {
-  color: #ff9c94;
-  border-color: rgba(212, 63, 54, 0.55);
+  background: #42221e;
+  border-top-color: #824940;
+  border-left-color: #703b34;
+  color: #f4ccc4;
 }
 
 .radio-face {
-  padding: 14px 12px;
-  background: #070b0a;
-  border: 2px solid rgba(224, 184, 76, 0.42);
+  padding: 12px 12px;
+  background: #090b09;
+  border-top: 3px solid #040405;
+  border-left: 3px solid #040405;
+  border-right: 2px solid #565048;
+  border-bottom: 2px solid #565048;
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
 
 .radio-readout {
   text-align: center;
-  font-family: var(--font-display);
-  font-size: 44px;
-  letter-spacing: 0.1em;
-  color: var(--accent);
-  text-shadow: 0 0 12px rgba(224, 184, 76, 0.45);
-  line-height: 0.95;
+  font-family: var(--font-osd);
+  font-size: 28px;
+  letter-spacing: 0.08em;
+  color: var(--amber);
+  text-shadow: 2px 2px 0 #000;
 }
 
 .radio-readout small {
-  font-size: 20px;
-  color: var(--muted);
+  font-size: 13px;
+  color: var(--bone-dim);
 }
 
 .radio-signal-wrap {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 11px;
-  color: var(--muted);
+  font-family: var(--font-osd);
+  font-size: 9px;
+  color: var(--bone-dim);
 }
 
 .radio-bar-bg {
   flex: 1;
   height: 10px;
-  background: #121818;
-  border: 1px solid rgba(228, 223, 208, 0.25);
+  background: #121211;
+  border: 2px solid #443f38;
 }
 
 .radio-bar-fill {
   height: 100%;
   width: 8%;
-  background: var(--danger);
-  transition: width 0.08s linear, background 0.12s ease;
+  background: var(--rust);
 }
 
 .radio-status {
   text-align: center;
-  font-size: 11.5px;
-  letter-spacing: 0.08em;
-  color: #ff8e84;
-  min-height: 18px;
+  font-family: var(--font-title);
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  color: var(--rust-bright);
+  min-height: 16px;
 }
 
 .radio-slider {
   width: 100%;
-  accent-color: var(--accent);
-  height: 28px;
+  accent-color: var(--amber);
+  height: 26px;
   cursor: pointer;
 }
 
 .radio-scale {
   display: flex;
   justify-content: space-between;
-  font-size: 10px;
-  color: var(--muted);
+  font-family: var(--font-osd);
+  font-size: 9px;
+  color: var(--bone-dim);
 }
 
-#direction-guide {
-  align-self: start;
-  justify-self: start;
-  padding: 3px 8px;
-  font-family: var(--font-display);
-  font-size: 18px;
-  letter-spacing: 0.1em;
-  color: var(--ag-cyan);
-  background: rgba(6, 12, 16, 0.82);
-  border: 1px solid rgba(123, 227, 255, 0.42);
-}
-
-.mini-hud-btn {
-  pointer-events: auto;
-  padding: 3px 7px;
-  font-family: var(--font);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  color: var(--fg);
-  background: rgba(8, 12, 14, 0.85);
-  border: 1px solid rgba(228, 223, 208, 0.45);
-  cursor: pointer;
-}
-
-.mini-hud-btn:active {
-  background: rgba(224, 184, 76, 0.28);
-}
-
-/* Folha física levantada na mão sobre o fundo 3D desfocado (estilo Resident Evil / Puppet Combo) */
+/* =========================================================
+   6. DOCUMENTO LEVANTADO NA MÃO (PAPEL MANCHADO PS1)
+   ========================================================= */
 .paper-hold-overlay {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 18px;
-  padding: 28px 20px calc(24px + env(safe-area-inset-bottom));
-  background: rgba(3, 5, 7, 0.58);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  gap: 16px;
+  padding: 24px 18px calc(22px + env(safe-area-inset-bottom));
+  background: rgba(3, 3, 4, 0.78);
 }
 
 .paper-sheet-wrap {
   position: relative;
-  width: min(350px, 92%);
+  width: min(350px, 94%);
   min-height: 410px;
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: liftPaper 0.36s cubic-bezier(0.16, 0.85, 0.3, 1);
+  animation: liftPaper 0.34s steps(8) forwards;
 }
 
 @keyframes liftPaper {
-  from { transform: translateY(72px) rotate(-2.5deg) scale(0.92); opacity: 0; }
-  to { transform: translateY(0) rotate(-0.8deg) scale(1); opacity: 1; }
+  from { transform: translateY(48px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
 }
 
-/* A folha real fica desfocada suavemente atrás das letras limpas */
 .paper-sheet-bg {
   position: absolute;
   inset: 0;
-  background: url('./assets/textures_ps1/note_daniel.png') center / cover no-repeat;
-  filter: blur(3.5px) brightness(0.46) contrast(1.1) sepia(0.28);
-  transform: rotate(-1.2deg);
-  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.92);
-  border-radius: 2px;
+  background: url('./assets/ui_ps1/ui_sh1_paper.png') center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  filter: brightness(0.38) contrast(1.15);
+  box-shadow: 0 20px 54px #000;
 }
 
 .paper-text-layer {
   position: relative;
   z-index: 2;
-  padding: 26px 22px;
+  padding: 24px 22px;
   text-align: left;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.98), 0 0 4px rgba(0, 0, 0, 0.95);
+  width: 100%;
 }
 
-/* Foto 3x4 do crachá de Daniel presa no canto da folha */
 .paper-id-photo {
   float: right;
-  margin: -4px -2px 8px 12px;
-  padding: 4px 4px 5px;
-  background: rgba(235, 226, 204, 0.92);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.78);
-  transform: rotate(3.2deg);
+  margin: -2px -2px 8px 12px;
+  padding: 4px;
+  background: #141210;
+  border: 5px solid transparent;
+  border-image: url('./assets/ui_ps1/ui_sh1_frame_9slice.png') 6 fill stretch;
+  image-rendering: pixelated;
   text-align: center;
 }
 
 .paper-id-photo img {
-  width: 62px;
-  height: 62px;
+  width: 58px;
+  height: 58px;
   object-fit: cover;
   image-rendering: pixelated;
   display: block;
-  border: 1px solid #1b1a18;
+  filter: sepia(0.25) contrast(1.1);
 }
 
 .paper-id-photo span {
   display: block;
   margin-top: 3px;
+  font-family: var(--font-title);
   font-size: 8px;
-  letter-spacing: 0.06em;
-  color: #1c1915;
-  text-shadow: none;
-  font-weight: bold;
+  letter-spacing: 0.08em;
+  color: var(--bone-dim);
 }
 
 .paper-meta {
+  font-family: var(--font-title);
   font-size: 11px;
-  letter-spacing: 0.18em;
-  color: var(--accent);
-  margin-bottom: 6px;
+  letter-spacing: 0.2em;
+  color: var(--amber);
+  text-shadow: 1px 1px 0 #000;
+  margin-bottom: 4px;
 }
 
 .paper-title {
-  margin: 0 0 14px;
-  font-family: var(--font-display);
-  font-size: 34px;
-  line-height: 0.95;
-  letter-spacing: 0.06em;
-  color: #fff6dc;
+  margin: 0 0 10px;
+  font-family: var(--font-title);
+  font-size: 25px;
+  line-height: 1.05;
+  letter-spacing: 0.1em;
+  color: #f4ecda;
+  text-shadow: 2px 2px 0 #000;
 }
 
 .paper-body {
-  font-size: 14.5px;
-  line-height: 1.72;
-  color: #f4eedb;
+  margin-top: 10px;
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.58;
+  color: #f2ead8;
+  text-shadow: 2px 2px 0 #000;
   white-space: pre-line;
 }
 
-.paper-dismiss-btn {
-  position: relative;
-  z-index: 3;
-  padding: 10px 24px;
-  font-family: var(--font-display);
-  font-size: 24px;
-  letter-spacing: 0.14em;
-  color: var(--accent);
-  background: rgba(6, 9, 11, 0.72);
-  border: 1px solid rgba(224, 184, 76, 0.55);
-  cursor: pointer;
-}
-
-.paper-dismiss-btn:active {
-  transform: scale(0.96);
-  background: rgba(224, 184, 76, 0.22);
-}
-
+/* Diário e Ciência Real (sem cards coloridos!) */
 .notes-list {
   display: grid;
-  gap: 8px;
-  max-height: 46dvh;
+  gap: 10px;
+  max-height: 52dvh;
   overflow-y: auto;
+  padding-right: 4px;
 }
 
 .note-entry {
-  padding: 8px 10px;
-  background: rgba(255, 255, 255, 0.04);
-  border-left: 2px solid var(--accent);
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--fg);
+  padding: 4px 0 10px;
+  border-bottom: 1px solid rgba(170, 158, 136, 0.22);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.48;
+  color: var(--bone);
+  text-shadow: 1px 1px 0 #000;
 }
 
 .note-entry b {
-  color: var(--accent);
+  font-family: var(--font-title);
+  font-weight: normal;
+  font-size: 14px;
+  letter-spacing: 0.12em;
+  color: var(--amber);
   display: block;
-  margin-bottom: 2px;
+  margin-bottom: 3px;
 }
 
-.science-box {
-  background: rgba(123, 227, 255, 0.06);
-  border: 1px solid rgba(123, 227, 255, 0.3);
-  padding: 10px 12px;
+.science-notes {
   display: grid;
-  gap: 6px;
-  font-size: 11.5px;
-  line-height: 1.48;
-  color: var(--fg);
+  gap: 7px;
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--bone-dim);
+  text-shadow: 1px 1px 0 #000;
 }
 
-.science-box b {
-  color: var(--ag-cyan);
+.science-notes b {
+  font-family: var(--font-title);
+  font-weight: normal;
+  letter-spacing: 0.08em;
+  color: var(--bone);
 }
 
 .ending-scroll {
@@ -1292,18 +1367,22 @@ html, body {
   overflow-y: auto;
 }
 
+/* =========================================================
+   7. MIRA, PROMPT, LEGENDA E TOAST IN-GAME (SILENT HILL 1)
+   ========================================================= */
 #crosshair {
   position: absolute;
   left: 50%;
   top: 44%;
   transform: translate(-50%, -50%);
-  font-size: 18px;
-  color: rgba(255, 255, 255, 0.45);
-  text-shadow: 0 0 4px #000;
+  font-family: var(--font-osd);
+  font-size: 14px;
+  color: rgba(220, 212, 192, 0.45);
+  text-shadow: 1px 1px 0 #000;
 }
 
 #crosshair.active {
-  color: var(--accent);
+  color: var(--rust-bright);
   transform: translate(-50%, -50%) scale(1.25);
 }
 
@@ -1312,12 +1391,14 @@ html, body {
   left: 50%;
   top: calc(44% + 24px);
   transform: translateX(-50%);
-  padding: 5px 10px;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  background: rgba(8, 10, 12, 0.88);
-  border: 1px solid var(--accent);
-  color: var(--accent);
+  padding: 5px 14px;
+  font-family: var(--font-title);
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  background: url('./assets/ui_ps1/ui_sh1_select_glow.png') center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  color: #f5eedb;
+  text-shadow: 2px 2px 0 #000;
   white-space: nowrap;
 }
 
@@ -1325,24 +1406,26 @@ html, body {
   position: absolute;
   left: 12px;
   right: 12px;
-  bottom: 164px;
-  padding: 9px 11px;
-  background: rgba(6, 8, 9, 0.92);
-  border: 1px solid rgba(228, 223, 208, 0.25);
-  border-left: 3px solid var(--accent);
-  text-shadow: 1px 1px 0 #000;
+  bottom: 162px;
+  padding: 8px 10px;
+  background: linear-gradient(to bottom, rgba(5, 5, 6, 0.92), rgba(3, 3, 4, 0.96));
+  border-top: 2px solid rgba(164, 152, 130, 0.42);
+  border-bottom: 2px solid rgba(164, 152, 130, 0.28);
+  text-shadow: 2px 2px 0 #000;
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
 .subtitle-portrait-wrap {
-  flex: 0 0 52px;
-  width: 52px;
-  height: 52px;
-  border: 1px solid rgba(224, 184, 76, 0.65);
-  background: #06090c;
-  overflow: hidden;
+  flex: 0 0 54px;
+  width: 54px;
+  height: 54px;
+  padding: 4px;
+  background: #060607;
+  border: 5px solid transparent;
+  border-image: url('./assets/ui_ps1/ui_sh1_frame_9slice.png') 6 fill stretch;
+  image-rendering: pixelated;
 }
 
 .subtitle-portrait-wrap img {
@@ -1359,17 +1442,18 @@ html, body {
 }
 
 #subtitle-speaker {
-  font-family: var(--font-display);
-  font-size: 20px;
-  letter-spacing: 0.1em;
-  color: var(--accent);
+  font-family: var(--font-title);
+  font-size: 14px;
+  letter-spacing: 0.14em;
+  color: var(--amber);
   margin-bottom: 2px;
 }
 
 #subtitle-text {
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--bone);
 }
 
 #toast {
@@ -1377,18 +1461,21 @@ html, body {
   left: 50%;
   top: 132px;
   transform: translateX(-50%);
-  padding: 5px 11px;
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  color: #091109;
-  background: var(--ok);
-  border: 1px solid #fff;
-  font-weight: bold;
+  padding: 6px 16px;
+  font-family: var(--font-title);
+  font-size: 13px;
+  letter-spacing: 0.16em;
+  color: #f4ebd4;
+  background: #090808;
+  border: 6px solid transparent;
+  border-image: url('./assets/ui_ps1/ui_sh1_frame_9slice.png') 6 fill stretch;
+  image-rendering: pixelated;
+  text-shadow: 2px 2px 0 #000;
   white-space: nowrap;
 }
 
 /* =========================================================
-   CONTROLES ERGONÔMICOS DE 1 MÃO (ZONA INFERIOR VERTICAL)
+   8. CONTROLES 1 MÃO (HARDWARE PS1 FOSCO/OXIDADO)
    ========================================================= */
 #touch-controls {
   position: absolute;
@@ -1403,8 +1490,8 @@ html, body {
 }
 
 #joystick-zone {
-  width: 116px;
-  height: 116px;
+  width: 112px;
+  height: 112px;
   pointer-events: auto;
   touch-action: none;
 }
@@ -1412,20 +1499,23 @@ html, body {
 #joystick-base {
   width: 100%;
   height: 100%;
-  border-radius: 50%;
-  border: 2px solid rgba(228, 223, 208, 0.34);
-  background: rgba(8, 11, 13, 0.45);
+  border: 6px solid transparent;
+  border-image: url('./assets/ui_ps1/ui_sh1_frame_9slice.png') 6 fill stretch;
+  image-rendering: pixelated;
+  background: rgba(8, 8, 9, 0.56);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 #joystick-knob {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: rgba(224, 184, 76, 0.72);
-  border: 2px solid rgba(255, 255, 255, 0.65);
+  width: 38px;
+  height: 38px;
+  background: #2b2724;
+  border-top: 2px solid #8a8072;
+  border-left: 2px solid #756c60;
+  border-right: 2px solid #0c0b0a;
+  border-bottom: 2px solid #0a0909;
   transform: translate(0, 0);
 }
 
@@ -1438,30 +1528,36 @@ html, body {
 }
 
 .touch-btn {
-  width: 64px;
-  height: 52px;
-  border-radius: 8px;
-  border: 2px solid rgba(228, 223, 208, 0.42);
-  background: rgba(8, 11, 13, 0.72);
-  color: var(--fg);
-  font-family: var(--font-display);
-  font-size: 22px;
-  letter-spacing: 0.08em;
+  width: 72px;
+  height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 6px solid transparent;
+  border-image: url('./assets/ui_ps1/ui_sh1_frame_9slice.png') 6 fill stretch;
+  image-rendering: pixelated;
+  background: rgba(10, 9, 9, 0.84);
+  color: var(--bone);
+  font-family: var(--font-title);
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  text-shadow: 1px 1px 0 #000;
   touch-action: none;
   cursor: pointer;
 }
 
 .touch-btn.primary {
-  width: 78px;
-  height: 62px;
-  border-color: var(--accent);
-  color: var(--accent);
-  background: rgba(24, 20, 10, 0.85);
+  width: 82px;
+  height: 54px;
+  font-size: 16px;
+  color: #f4e8cd;
+  background: rgba(42, 16, 13, 0.88);
 }
 
 .touch-btn:active {
-  transform: scale(0.94);
-  background: rgba(224, 184, 76, 0.28);
+  filter: brightness(1.3);
+  transform: translateY(1px);
 }
 
 .sr-only {
