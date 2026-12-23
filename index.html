@@ -4,6 +4,10 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#050606" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="./assets/ui_ps1/icon_192.png" />
   <title>18.98 Hz — PS1 Psychological Horror</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -28,6 +32,7 @@
     <div id="vhs-scanlines" aria-hidden="true"></div>
     <div id="vhs-tracking" aria-hidden="true"></div>
     <div id="vhs-vignette" aria-hidden="true"></div>
+    <div id="panic-vignette" aria-hidden="true"></div>
     <div id="flash-overlay" aria-hidden="true"></div>
     <div id="scare-frame" aria-hidden="true"></div>
     <div id="scene-fade" class="scene-fade hidden" aria-hidden="true">
@@ -56,9 +61,14 @@
 
         <div class="sh1-divider" aria-hidden="true"></div>
 
+        <button id="continue-btn" class="sh1-menu-btn primary hidden">
+          <img class="px-ico cursor-blink" src="./assets/ui_ps1/ico_cursor.png" alt="" />
+          <span id="continue-btn-label">CONTINUAR (ATO 1/4)</span>
+        </button>
+
         <button id="start-btn" class="sh1-menu-btn primary">
           <img class="px-ico cursor-blink" src="./assets/ui_ps1/ico_cursor.png" alt="" />
-          <span>INICIAR JOGO</span>
+          <span id="start-btn-label">INICIAR JOGO</span>
         </button>
 
         <button id="audio-toggle-btn" class="sh1-menu-btn secondary">
@@ -208,6 +218,10 @@
         </div>
         <div class="hud-right">
           <div class="diegetic-row">
+            <button id="hud-mute-btn" class="mini-hud-btn" title="Silenciar ou ativar áudio">
+              <img class="px-ico" src="./assets/ui_ps1/ico_sound.png" alt="" />
+              <span id="hud-mute-label">SOM</span>
+            </button>
             <button id="notes-btn" class="mini-hud-btn" title="Diário do Plantão">
               <img class="px-ico" src="./assets/ui_ps1/ico_notes.png" alt="" />
               <span>NOTAS</span>
@@ -300,6 +314,7 @@
         <div class="sh1-kicker">DIÁRIO DO PLANTÃO — LUCAS</div>
         <div class="sh1-divider" aria-hidden="true"></div>
         <h2 class="sh1-title">ANOTAÇÕES</h2>
+        <div id="notes-progress" class="notes-progress"></div>
         <div id="notes-list" class="notes-list"></div>
         <div class="sh1-divider" aria-hidden="true"></div>
         <button id="notes-close-btn" class="sh1-menu-btn primary">
@@ -399,6 +414,10 @@
           <button id="choice-b-btn" class="sh1-menu-btn danger">
             <img class="px-ico" src="./assets/ui_ps1/ico_phone.png" alt="" />
             <span>ATENDER EM SILÊNCIO (0.00 Hz)</span>
+          </button>
+          <button id="choice-c-btn" class="sh1-menu-btn secret hidden">
+            <img class="px-ico cursor-blink" src="./assets/ui_ps1/ico_notes.png" alt="" />
+            <span>REVELAR GRAVAÇÃO OCULTA (FINAL C)</span>
           </button>
         </div>
       </div>
