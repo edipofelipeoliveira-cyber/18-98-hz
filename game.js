@@ -2243,7 +2243,7 @@ const consolePhoneAnchor = new THREE.Group();
 consolePhoneAnchor.position.set(0.45, 1.06, -34.1);
 scene.add(consolePhoneAnchor);
 
-gltfLoader.load('./assets/models/complexo_anexo4_completo.glb?v=30', (gltf) => {
+gltfLoader.load('./assets/models/complexo_anexo4_completo.glb?v=31', (gltf) => {
   complexModel = gltf.scene;
   makePS1MaterialsInModel(complexModel);
   let fanHubMesh = null;
