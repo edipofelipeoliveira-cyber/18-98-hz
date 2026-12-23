@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // ======================================================
-// 1. UI & ESTADO GERAL (VERTICAL 9:16 • HISTÓRIA 6 PASSOS)
+// 1. UI & ESTADO DA HISTÓRIA (4 SALAS CONECTADAS + CASA)
 // ======================================================
 const $ = (id) => document.getElementById(id);
 
@@ -16,6 +16,7 @@ const ui = {
   answerHomePhoneBtn: $('answer-home-phone-btn'),
   puppetDialogue: $('puppet-dialogue'),
   puppetSpeaker: $('puppet-speaker'),
+  puppetLineTag: $('puppet-line-tag'),
   puppetText: $('puppet-text'),
   puppetNextHint: $('puppet-next-hint'),
   briefingScreen: $('briefing-screen'),
@@ -39,12 +40,11 @@ const ui = {
   choiceABtn: $('choice-a-btn'),
   choiceBBtn: $('choice-b-btn'),
   clock: $('hud-clock'),
+  roomName: $('room-name'),
   hz: $('hud-hz'),
   battery: $('hud-battery'),
   batteryBars: $('battery-bars'),
-  fuseIcons: $('fuse-icons'),
   hzScope: $('hz-scope'),
-  fuses: $('hud-fuses'),
   crosshair: $('crosshair'),
   promptPill: $('prompt-pill'),
   subtitleBox: $('subtitle-box'),
@@ -62,28 +62,26 @@ const ui = {
   btnFlashlight: $('btn-flashlight'),
 };
 
+// Fluxo linear da história em 4 atos dentro do prédio conectado:
+// chapter 1: Anexo 4 (Ler Caderno de Daniel -> porta pro Corredor B destrava!)
+// chapter 2: Corredor B & Sala de Daniel (Encontro no Corredor -> Ler Página Arrancada na Sala de Daniel!)
+// chapter 3: Arquivo Analógico (Tocar Fita de 1998 no Monitor CRT Verde -> Sala das Máquinas abre!)
+// chapter 4: Sala das Máquinas (Diante do Exaustor Gigante + Console Final -> Final A ou B!)
 const state = {
-  // title | home_approach | home_call | briefing | playing | reading | notes | choice | ending
-  mode: 'title',
-  step: 1, // 1=caderno, 2=telefone, 3=medidor, 4=exaustor, 5=fusivel1/painel/fusivel2, 6=painel2/climax
+  mode: 'title', // title | home_approach | home_call | briefing | playing | reading | crt_tape | notes | choice | ending
+  chapter: 1,
   elapsed: 0,
   homeTimer: 0,
   phoneRinging: false,
-  phoneStep: 0, // 0=aguardando caderno, 1=tocando Henrique, 2=atendido, 3=tocando estática (pós fusível 1), 4=encerrado
-  fanOn: true,
-  lampOn: true,
-  doorLocked: true,
-  flashlightOn: false,
+  corridorScareDone: false,
+  hasDanielNote: false,
+  hasArchiveTape: false,
+  flashlightOn: true,
   battery: 100,
-  fusesCollected: 0,
-  fusesInstalled: 0,
   targetHz: 18.98,
   displayHz: 18.98,
-  tension: 0.2,
-  figureStage: 0,
-  figurePendingStage: 0,
+  tension: 0.22,
   lastStepTime: 0,
-  act4Timer: 0,
   subtitleTimer: 0,
   toastTimer: 0,
   flashTimer: 0,
@@ -94,9 +92,9 @@ const state = {
   onDocClose: null,
 };
 
-function setStepObjective(stepNum, text) {
-  state.step = stepNum;
-  ui.objectiveStep.textContent = `PASSO ${stepNum}/6`;
+function setChapterGoal(ch, text) {
+  state.chapter = ch;
+  ui.objectiveStep.textContent = `CENA ${ch}/4`;
   ui.objective.textContent = text;
 }
 
@@ -105,7 +103,7 @@ function addCaseNote(title, body) {
   state.unlockedNotes.push({ title, body });
 }
 
-function showSubtitle(speaker, text, duration = 6.4) {
+function showSubtitle(speaker, text, duration = 6.2) {
   ui.subtitleSpeaker.textContent = speaker;
   ui.subtitleText.textContent = text;
   ui.subtitleBox.classList.remove('hidden');
@@ -113,7 +111,7 @@ function showSubtitle(speaker, text, duration = 6.4) {
   if (audio.initialized) audio.playWordBlip(speaker.includes('LUCAS') ? 'player' : 'supervisor');
 }
 
-function showToast(text, duration = 2.6) {
+function showToast(text, duration = 2.8) {
   ui.toast.textContent = text;
   ui.toast.classList.remove('hidden');
   state.toastTimer = duration;
@@ -132,6 +130,7 @@ function triggerScareFrame(dataUrl, durationMs = 170) {
   }, durationMs);
 }
 
+// Levanta a folha física sobre o fundo 3D desfocado (sem caixa quadrada!)
 function openDocument(meta, title, content, onClose = null) {
   state.mode = 'reading';
   state.onDocClose = onClose;
@@ -144,7 +143,7 @@ function openDocument(meta, title, content, onClose = null) {
 
 ui.docCloseBtn.addEventListener('click', () => {
   ui.docModal.classList.add('hidden');
-  audio.playClick(680);
+  audio.playClick(640);
   state.mode = 'playing';
   const cb = state.onDocClose;
   state.onDocClose = null;
@@ -191,10 +190,9 @@ function drawVhsNoise(intensity = 0.25) {
     d[i] = v;
     d[i + 1] = v;
     d[i + 2] = v;
-    d[i + 3] = Math.random() < 0.28 ? 48 + intensity * 85 : 10;
+    d[i + 3] = Math.random() < 0.28 ? 46 + intensity * 85 : 10;
   }
   vhsCtx.putImageData(img, 0, 0);
-
   if (Math.random() < 0.22 + intensity * 0.35) {
     const y = Math.floor(Math.random() * h);
     vhsCtx.fillStyle = `rgba(255,255,255,${0.22 + Math.random() * 0.38})`;
@@ -242,7 +240,7 @@ class HorrorAudio {
     this.master.connect(this.ctx.destination);
     this.crusherCurve = this.make10BitCurve();
 
-    // Chuva contínua
+    // Chuva
     const bufLen = this.ctx.sampleRate * 3;
     const noiseBuf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
     const ch = noiseBuf.getChannelData(0);
@@ -255,12 +253,10 @@ class HorrorAudio {
     const rainSrc = this.ctx.createBufferSource();
     rainSrc.buffer = noiseBuf;
     rainSrc.loop = true;
-
     const rainBp = this.ctx.createBiquadFilter();
     rainBp.type = 'bandpass';
     rainBp.frequency.value = 1150;
     rainBp.Q.value = 0.55;
-
     this.rainGain = this.ctx.createGain();
     this.rainGain.gain.value = 0.18;
     rainSrc.connect(rainBp);
@@ -268,17 +264,15 @@ class HorrorAudio {
     this.rainGain.connect(this.master);
     rainSrc.start();
 
-    // Ressonância 18.98 Hz (harmônicos audíveis + eco)
+    // Ressonância 18.98 Hz (harmônicos + eco longo)
     this.dreadGain = this.ctx.createGain();
     this.dreadGain.gain.value = 0.0001;
-
     const echoDelay = this.ctx.createDelay(1.2);
     echoDelay.delayTime.value = 0.42;
     const echoFeedback = this.ctx.createGain();
     echoFeedback.gain.value = 0.42;
     echoDelay.connect(echoFeedback);
     echoFeedback.connect(echoDelay);
-
     this.dreadGain.connect(this.master);
     this.dreadGain.connect(echoDelay);
     echoDelay.connect(this.master);
@@ -300,31 +294,26 @@ class HorrorAudio {
     lfoDepth.gain.value = 1.6;
     oscLfo.connect(lfoDepth);
     lfoDepth.connect(oscHarm.frequency);
-
     oscSub.connect(lpDread);
     oscHarm.connect(lpDread);
     oscSub.start();
     oscHarm.start();
     oscLfo.start();
 
-    // Música 10-bit sombria afinada nos múltiplos de 18.98 Hz
+    // Música 10-bit sombria (18.98 Hz multiples)
     this.musicGain = this.ctx.createGain();
     this.musicGain.gain.value = 0.0001;
-
     const bitCrusher = this.ctx.createWaveShaper();
     bitCrusher.curve = this.crusherCurve;
-
     const musicLp = this.ctx.createBiquadFilter();
     musicLp.type = 'lowpass';
     musicLp.frequency.value = 1450;
-
     const musicDelay = this.ctx.createDelay(1.0);
     musicDelay.delayTime.value = 0.37;
     const musicFb = this.ctx.createGain();
     musicFb.gain.value = 0.46;
     const musicWet = this.ctx.createGain();
     musicWet.gain.value = 0.38;
-
     this.musicGain.connect(bitCrusher);
     bitCrusher.connect(musicLp);
     musicLp.connect(this.master);
@@ -344,15 +333,8 @@ class HorrorAudio {
     if (!this.initialized) return;
     this.musicGain.gain.setTargetAtTime(volume, this.ctx.currentTime, 0.6);
     if (this.musicTimer) return;
-
-    const melody = [
-      151.84, 0, 180.57, 0, 160.86, 0, 0, 151.84,
-      214.73, 0, 202.68, 0, 151.84, 0, 143.31, 0,
-    ];
-    const bass = [
-      75.92, 0, 0, 0, 75.92, 0, 56.94, 0,
-      71.66, 0, 0, 0, 56.94, 0, 0, 0,
-    ];
+    const melody = [151.84, 0, 180.57, 0, 160.86, 0, 0, 151.84, 214.73, 0, 202.68, 0, 151.84, 0, 143.31, 0];
+    const bass = [75.92, 0, 0, 0, 75.92, 0, 56.94, 0, 71.66, 0, 0, 0, 56.94, 0, 0, 0];
 
     this.musicTimer = setInterval(() => {
       if (!this.initialized || this.ctx.state !== 'running') return;
@@ -361,7 +343,6 @@ class HorrorAudio {
       const note = melody[idx];
       const bNote = bass[idx];
       this.musicStep++;
-
       if (note > 0) {
         const osc = this.ctx.createOscillator();
         const g = this.ctx.createGain();
@@ -376,7 +357,6 @@ class HorrorAudio {
         osc.start(t);
         osc.stop(t + 0.9);
       }
-
       if (bNote > 0) {
         const oscB = this.ctx.createOscillator();
         const gB = this.ctx.createGain();
@@ -488,20 +468,20 @@ class HorrorAudio {
     osc.stop(now + 0.08);
   }
 
-  playLockClank() {
+  playDoorCreak() {
     if (!this.initialized) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(140, now);
-    osc.frequency.exponentialRampToValueAtTime(52, now + 0.18);
-    g.gain.setValueAtTime(0.28, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    osc.frequency.setValueAtTime(135, now);
+    osc.frequency.linearRampToValueAtTime(84, now + 0.45);
+    g.gain.setValueAtTime(0.14, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
     osc.connect(g);
     g.connect(this.master);
     osc.start(now);
-    osc.stop(now + 0.24);
+    osc.stop(now + 0.5);
   }
 
   playPhoneRing() {
@@ -599,7 +579,7 @@ const audio = new HorrorAudio();
 const renderer = new THREE.WebGLRenderer({ canvas: ui.canvas, antialias: false, powerPreference: 'low-power' });
 renderer.setPixelRatio(1);
 
-const camera = new THREE.PerspectiveCamera(72, 9 / 16, 0.08, 28);
+const camera = new THREE.PerspectiveCamera(72, 9 / 16, 0.08, 45);
 camera.rotation.order = 'YXZ';
 
 const RENDER_SCALE = 0.42;
@@ -615,6 +595,8 @@ handleResize();
 window.addEventListener('resize', handleResize);
 
 const texLoader = new THREE.TextureLoader();
+const gltfLoader = new GLTFLoader();
+
 function loadPS1Tex(url, repeatX = 1, repeatY = 1) {
   const t = texLoader.load(url);
   t.magFilter = THREE.NearestFilter;
@@ -629,67 +611,52 @@ function loadPS1Tex(url, repeatX = 1, repeatY = 1) {
   return t;
 }
 
-const texWallAnexo = loadPS1Tex('./assets/textures_ps1/wall_anexo4.png', 2, 1);
+function makePS1MaterialsInModel(root) {
+  root.traverse((n) => {
+    if (n.isMesh && n.material) {
+      const mats = Array.isArray(n.material) ? n.material : [n.material];
+      mats.forEach((m) => {
+        if (m.map) {
+          m.map.magFilter = THREE.NearestFilter;
+          m.map.minFilter = THREE.NearestFilter;
+          m.map.generateMipmaps = false;
+        }
+        m.roughness = 1.0;
+        m.metalness = 0.0;
+      });
+    }
+  });
+}
+
 const texWallBlue = loadPS1Tex('./assets/textures_ps1/wall_corridor_blue.png', 2, 1);
-const texFloor = loadPS1Tex('./assets/textures_ps1/floor_tiles.png', 3, 3);
-const texCeil = loadPS1Tex('./assets/textures_ps1/ceiling_tiles.png', 3, 3);
+const texCeil = loadPS1Tex('./assets/textures_ps1/ceiling_tiles.png', 2, 2);
 const texWood = loadPS1Tex('./assets/textures_ps1/wood_desk.png');
 const texDark = loadPS1Tex('./assets/textures_ps1/dark_pillar.png');
-const texPhone = loadPS1Tex('./assets/textures_ps1/phone_panel.png');
 const texWindow = loadPS1Tex('./assets/textures_ps1/window_rain.png');
-const texDoor = loadPS1Tex('./assets/textures_ps1/door_old.png');
 const texLamp = loadPS1Tex('./assets/textures_ps1/lamp_shade.png');
-const texVent = loadPS1Tex('./assets/textures_ps1/vent_grille.png');
-const texRed = loadPS1Tex('./assets/textures_ps1/red_panel.png');
 const texNote = loadPS1Tex('./assets/textures_ps1/note_daniel.png');
 
-const meterCanvas = document.createElement('canvas');
-meterCanvas.width = 128;
-meterCanvas.height = 64;
-const meterCtx = meterCanvas.getContext('2d');
-const meterTex = new THREE.CanvasTexture(meterCanvas);
-meterTex.magFilter = THREE.NearestFilter;
-meterTex.minFilter = THREE.NearestFilter;
-
-function updateMeterTexture(hzValue, alert = false) {
-  meterCtx.fillStyle = '#070c08';
-  meterCtx.fillRect(0, 0, 128, 64);
-  meterCtx.strokeStyle = alert ? '#d43f36' : '#4f8f53';
-  meterCtx.lineWidth = 3;
-  meterCtx.strokeRect(2, 2, 124, 60);
-  meterCtx.fillStyle = alert ? '#ff6759' : '#7ef284';
-  meterCtx.font = 'bold 26px monospace';
-  meterCtx.textAlign = 'center';
-  meterCtx.fillText(`${hzValue.toFixed(2)}`, 64, 34);
-  meterCtx.font = '12px monospace';
-  meterCtx.fillText(alert ? 'ALERTA Hz' : 'SENSOR Hz', 64, 52);
-  meterTex.needsUpdate = true;
-}
-updateMeterTexture(18.98, false);
-
 // ======================================================
-// 5. CENA A: CASA DE LUCAS (PRÓLOGO 3D — 01:48)
+// 5. CENA A: CASA DE LUCAS (COM TELEFONE RETRÔ REAL GLB!)
 // ======================================================
 const homeScene = new THREE.Scene();
 homeScene.background = new THREE.Color(0x04060a);
 homeScene.fog = new THREE.Fog(0x04060a, 1.8, 7.2);
 
-homeScene.add(new THREE.AmbientLight(0x28354a, 0.55));
-const homeLampLight = new THREE.PointLight(0xffc966, 3.2, 6.8, 1.5);
+homeScene.add(new THREE.AmbientLight(0x28354a, 0.58));
+const homeLampLight = new THREE.PointLight(0xffc966, 3.4, 6.8, 1.5);
 homeLampLight.position.set(0.65, 1.25, -1.55);
 homeScene.add(homeLampLight);
 const homeWindowLight = new THREE.PointLight(0x4b74a8, 1.4, 6.0, 1.6);
 homeWindowLight.position.set(-1.6, 1.7, -1.8);
 homeScene.add(homeWindowLight);
 
-const mHomeWall = new THREE.MeshStandardMaterial({ map: texWallBlue, roughness: 1, metalness: 0 });
-const mHomeFloor = new THREE.MeshStandardMaterial({ map: texWood, roughness: 1, metalness: 0 });
-const mHomeCeil = new THREE.MeshStandardMaterial({ map: texCeil, roughness: 1, metalness: 0 });
-const mHomeWood = new THREE.MeshStandardMaterial({ map: texWood, roughness: 1, metalness: 0 });
-const mHomeDark = new THREE.MeshStandardMaterial({ map: texDark, roughness: 1, metalness: 0 });
-const mHomePhone = new THREE.MeshStandardMaterial({ map: texPhone, roughness: 1, metalness: 0 });
+const mHomeWall = new THREE.MeshStandardMaterial({ map: texWallBlue, roughness: 1 });
+const mHomeWood = new THREE.MeshStandardMaterial({ map: texWood, roughness: 1 });
+const mHomeCeil = new THREE.MeshStandardMaterial({ map: texCeil, roughness: 1 });
+const mHomeDark = new THREE.MeshStandardMaterial({ map: texDark, roughness: 1 });
 
-const hFloor = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6), mHomeFloor);
+const hFloor = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6), mHomeWood);
 hFloor.rotation.x = -Math.PI / 2;
 homeScene.add(hFloor);
 const hCeil = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6), mHomeCeil);
@@ -722,7 +689,7 @@ const hWin = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 1.25), new THREE.MeshB
 hWin.position.set(-1.2, 1.65, -2.27);
 homeScene.add(hWin);
 
-const nightStand = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.72, 0.56), mHomeWood);
+const nightStand = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.72, 0.58), mHomeWood);
 nightStand.position.set(0.45, 0.36, -1.68);
 homeScene.add(nightStand);
 
@@ -735,53 +702,64 @@ const hLampShade = new THREE.Mesh(
 hLampShade.position.set(0.75, 1.02, -1.72);
 homeScene.add(hLampBase, hLampShade);
 
+// Telefone Retrô REAL (prop_rotary_phone.glb) na casa de Lucas!
 const homePhoneGroup = new THREE.Group();
-const hPhoneBody = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.24), mHomePhone);
-hPhoneBody.position.y = 0.06;
-const hHandset = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.065, 0.085), mHomeDark);
-hHandset.position.set(0, 0.145, -0.03);
-homePhoneGroup.add(hPhoneBody, hHandset);
 homePhoneGroup.position.set(0.28, 0.72, -1.62);
 homeScene.add(homePhoneGroup);
 
 // ======================================================
-// 6. CENA B: ANEXO 4 (COM CADERNO DE DANIEL + FAROL GUIA)
+// 6. CENA B: COMPLEXO COMPLETO DE 4 SALAS (BLENDER GLB!)
 // ======================================================
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x050606);
-scene.fog = new THREE.Fog(0x060706, 2.0, 8.6);
+scene.background = new THREE.Color(0x040608);
+scene.fog = new THREE.Fog(0x050709, 2.2, 13.5);
 
 const player = {
-  pos: new THREE.Vector3(0, 1.52, 2.05),
-  yaw: 0,
+  pos: new THREE.Vector3(-0.6, 1.52, 1.9),
+  yaw: -0.45, // já olhando para a mesa do Anexo 4!
   pitch: -0.08,
 };
 
-const matWall = new THREE.MeshStandardMaterial({ map: texWallAnexo, roughness: 1, metalness: 0 });
-const matFloor = new THREE.MeshStandardMaterial({ map: texFloor, roughness: 1, metalness: 0 });
-const matCeiling = new THREE.MeshStandardMaterial({ map: texCeil, roughness: 1, metalness: 0 });
-const matWood = new THREE.MeshStandardMaterial({ map: texWood, roughness: 1, metalness: 0 });
-const matMetal = new THREE.MeshStandardMaterial({ color: 0x676e68, roughness: 0.9, metalness: 0.2 });
-const matDark = new THREE.MeshStandardMaterial({ map: texDark, roughness: 1, metalness: 0 });
-const matPhone = new THREE.MeshStandardMaterial({ map: texPhone, roughness: 1, metalness: 0 });
-const matLampShade = new THREE.MeshBasicMaterial({ map: texLamp, side: THREE.DoubleSide });
-
-const ambient = new THREE.AmbientLight(0x2d332f, 0.48);
+const ambient = new THREE.AmbientLight(0x28323d, 0.45);
 scene.add(ambient);
 
-const lampLight = new THREE.PointLight(0xffcb66, 3.6, 8.5, 1.6);
-lampLight.position.set(-0.95, 1.32, -2.0);
-scene.add(lampLight);
+// Luzes das 4 salas (coordenadas Three.js: Z_t = -Y_blender!)
+// Sala 1: Anexo 4 (Amarelo quente do abajur)
+const lAnexo = new THREE.PointLight(0xffcb66, 3.8, 8.5, 1.6);
+lAnexo.position.set(1.15, 1.4, 0.0);
+scene.add(lAnexo);
 
-const emergencyLight = new THREE.PointLight(0x70c778, 0.0, 7.5, 1.8);
-emergencyLight.position.set(2.35, 1.65, -0.35);
-scene.add(emergencyLight);
+// Sala 2: Corredor B (Luzes fluorescentes azuladas — a do meio pisca!)
+const lCorr1 = new THREE.PointLight(0x7ca6dc, 3.0, 9.0, 1.6);
+lCorr1.position.set(0, 2.55, -6.2);
+const lCorr2 = new THREE.PointLight(0x7ca6dc, 3.0, 9.0, 1.6);
+lCorr2.position.set(0, 2.55, -11.5);
+const lCorr3 = new THREE.PointLight(0x7ca6dc, 2.8, 9.0, 1.6);
+lCorr3.position.set(0, 2.55, -17.2);
+const lDaniel = new THREE.PointLight(0xcab77b, 2.4, 7.5, 1.6);
+lDaniel.position.set(-5.2, 2.3, -13.3);
+scene.add(lCorr1, lCorr2, lCorr3, lDaniel);
 
-// Luz guia sutil que ilumina o objeto do PASSO ATUAL (impede o jogador de se perder no escuro!)
-const beaconLight = new THREE.PointLight(0x7be3ff, 1.8, 2.8, 1.6);
+// Sala 3: Arquivo Analógico (Verde do CRT)
+const lArchive = new THREE.PointLight(0x4be69c, 3.6, 9.5, 1.5);
+lArchive.position.set(1.15, 1.35, -26.0);
+const lArchiveTop = new THREE.PointLight(0x527468, 1.6, 9.0, 1.7);
+lArchiveTop.position.set(0, 2.6, -24.5);
+scene.add(lArchive, lArchiveTop);
+
+// Sala 4: Sala das Máquinas (Vermelho de emergência!)
+const lMachRed = new THREE.PointLight(0xff2c24, 5.5, 12.0, 1.4);
+lMachRed.position.set(0, 3.45, -37.2);
+const lMachConsole = new THREE.PointLight(0x648fc4, 2.2, 7.5, 1.6);
+lMachConsole.position.set(0, 1.85, -34.1);
+scene.add(lMachRed, lMachConsole);
+
+// Farol guia suave sobre o próximo ponto da história
+const beaconLight = new THREE.PointLight(0x7be3ff, 1.8, 3.0, 1.6);
 scene.add(beaconLight);
 
-const flashlight = new THREE.SpotLight(0xfff1cc, 0, 10, Math.PI / 5.0, 0.55, 1.4);
+// Lanterna + braço do Técnico Lucas
+const flashlight = new THREE.SpotLight(0xfff1cc, 3.8, 12.0, Math.PI / 4.8, 0.55, 1.35);
 flashlight.position.set(0.14, -0.08, 0);
 flashlight.target.position.set(0, -0.05, -3);
 camera.add(flashlight);
@@ -790,12 +768,12 @@ camera.add(flashlight.target);
 const playerHandGroup = new THREE.Group();
 const sleeveMesh = new THREE.Mesh(
   new THREE.BoxGeometry(0.12, 0.12, 0.36),
-  new THREE.MeshStandardMaterial({ color: 0x1e2836, roughness: 1, metalness: 0 })
+  new THREE.MeshStandardMaterial({ color: 0x1e2836, roughness: 1 })
 );
 sleeveMesh.position.set(0.28, -0.28, -0.34);
 const torchBody = new THREE.Mesh(
   new THREE.CylinderGeometry(0.032, 0.038, 0.2, 6),
-  new THREE.MeshStandardMaterial({ color: 0x222424, roughness: 0.9, metalness: 0.2 })
+  new THREE.MeshStandardMaterial({ color: 0x222424, roughness: 0.9 })
 );
 torchBody.rotation.x = Math.PI / 2;
 torchBody.position.set(0.28, -0.24, -0.5);
@@ -803,225 +781,115 @@ playerHandGroup.add(sleeveMesh, torchBody);
 camera.add(playerHandGroup);
 scene.add(camera);
 
-const ROOM = { w: 6.2, h: 3.0, d: 6.2 };
+// Carrega o complexo INTEIRO texturizado do Blender!
+let complexModel = null;
+let giantFanBlades = [];
+let foilBladeMesh = null;
+const anexoPhoneAnchor = new THREE.Group();
+anexoPhoneAnchor.position.set(1.75, 0.865, 0.05);
+scene.add(anexoPhoneAnchor);
+
+const consolePhoneAnchor = new THREE.Group();
+consolePhoneAnchor.position.set(0.45, 1.05, -34.1);
+scene.add(consolePhoneAnchor);
+
+gltfLoader.load('./assets/models/complexo_anexo4_completo.glb', (gltf) => {
+  complexModel = gltf.scene;
+  makePS1MaterialsInModel(complexModel);
+  complexModel.traverse((o) => {
+    // Esconde os telefones "caixote" antigos do .blend para usar nosso prop_rotary_phone.glb real!
+    if (o.name === 'A4_Phone' || o.name === 'SM_Phone') {
+      o.visible = false;
+    }
+    if (o.name && o.name.startsWith('SM_FanBlade')) {
+      giantFanBlades.push(o);
+    }
+    if (o.name === 'A4_FoilBlade') {
+      foilBladeMesh = o;
+    }
+  });
+  scene.add(complexModel);
+});
+
+// Carrega o TELEFONE RETRÔ DE DISCO (CC0 GitHub!) nos 3 locais (Casa, Anexo 4 e Sala das Máquinas!)
+gltfLoader.load('./assets/models/prop_rotary_phone.glb', (gltf) => {
+  makePS1MaterialsInModel(gltf.scene);
+  const pHome = gltf.scene.clone(true);
+  pHome.rotation.y = -0.35;
+  homePhoneGroup.add(pHome);
+
+  const pAnexo = gltf.scene.clone(true);
+  pAnexo.rotation.y = -Math.PI / 2;
+  anexoPhoneAnchor.add(pAnexo);
+
+  const pConsole = gltf.scene.clone(true);
+  pConsole.rotation.y = 0.25;
+  consolePhoneAnchor.add(pConsole);
+});
+
+// ======================================================
+// 7. PONTOS INTERATIVOS DA HISTÓRIA (EM TODO O PRÉDIO!)
+// ======================================================
 const interactables = [];
 const worldTargets = {};
 
-function registerInteractable(obj, label, id, distance = 3.2) {
+function addStoryTrigger(id, label, pos, size, maxDist = 3.2, visibleMesh = null) {
+  const obj =
+    visibleMesh ||
+    new THREE.Mesh(
+      new THREE.BoxGeometry(size[0], size[1], size[2]),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0 })
+    );
+  obj.position.set(pos[0], pos[1], pos[2]);
   obj.userData.interactId = id;
   obj.userData.label = label;
-  obj.userData.maxDist = distance;
+  obj.userData.maxDist = maxDist;
+  scene.add(obj);
   interactables.push(obj);
   worldTargets[id] = obj;
+  return obj;
 }
 
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.w, ROOM.d), matFloor);
-floor.rotation.x = -Math.PI / 2;
-scene.add(floor);
-
-const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.w, ROOM.d), matCeiling);
-ceiling.rotation.x = Math.PI / 2;
-ceiling.position.y = ROOM.h;
-scene.add(ceiling);
-
-const wallGeo = new THREE.PlaneGeometry(ROOM.w, ROOM.h);
-const backWall = new THREE.Mesh(wallGeo, matWall);
-backWall.position.set(0, ROOM.h / 2, -ROOM.d / 2);
-scene.add(backWall);
-
-const frontWall = new THREE.Mesh(wallGeo, matWall);
-frontWall.rotation.y = Math.PI;
-frontWall.position.set(0, ROOM.h / 2, ROOM.d / 2);
-scene.add(frontWall);
-
-const leftWall = new THREE.Mesh(wallGeo, matWall);
-leftWall.rotation.y = Math.PI / 2;
-leftWall.position.set(-ROOM.w / 2, ROOM.h / 2, 0);
-scene.add(leftWall);
-
-const rightWall = new THREE.Mesh(wallGeo, matWall);
-rightWall.rotation.y = -Math.PI / 2;
-rightWall.position.set(ROOM.w / 2, ROOM.h / 2, 0);
-scene.add(rightWall);
-
-// Mesa principal
-const deskGroup = new THREE.Group();
-const deskTop = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.1, 0.9), matWood);
-deskTop.position.set(0, 0.82, 0);
-deskGroup.add(deskTop);
-[[-1.08, -0.35], [1.08, -0.35], [-1.08, 0.35], [1.08, 0.35]].forEach(([x, z]) => {
-  const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.82, 0.1), matWood);
-  leg.position.set(x, 0.41, z);
-  deskGroup.add(leg);
-});
-deskGroup.position.set(-0.2, 0, -2.25);
-scene.add(deskGroup);
-
-// Caderno de Ocorrências de Daniel (PASSO 1!)
-const notebookMesh = new THREE.Mesh(
-  new THREE.BoxGeometry(0.32, 0.03, 0.4),
+// 1) Caderno de Daniel na mesa do Anexo 4 (visível com textura de folha!)
+const anexoNotebook = new THREE.Mesh(
+  new THREE.BoxGeometry(0.32, 0.025, 0.42),
   new THREE.MeshBasicMaterial({ map: texNote })
 );
-notebookMesh.position.set(0.16, 0.89, -2.02);
-notebookMesh.rotation.y = -0.18;
-scene.add(notebookMesh);
-registerInteractable(notebookMesh, 'LER CADERNO DE DANIEL', 'notebook', 3.4);
+anexoNotebook.rotation.y = 0.28;
+addStoryTrigger('anexo_notebook', 'PEGAR CADERNO DE DANIEL', [1.45, 0.88, -0.18], [0.4, 0.2, 0.4], 3.2, anexoNotebook);
 
-const lampGroup = new THREE.Group();
-const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.13, 0.28, 6), matDark);
-lampBase.position.y = 0.14;
-const lampShade = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 0.22, 8, 1, true), matLampShade);
-lampShade.position.y = 0.36;
-lampGroup.add(lampBase, lampShade);
-lampGroup.position.set(-0.95, 0.87, -2.18);
-scene.add(lampGroup);
+// 2) Telefone Retrô no Anexo 4 (interativo)
+addStoryTrigger('anexo_phone', 'TELEFONE DO ANEXO 4', [1.75, 0.98, 0.05], [0.42, 0.32, 0.42], 3.2);
 
-const phoneGroup = new THREE.Group();
-const phoneBody = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.26), matPhone);
-phoneBody.position.y = 0.07;
-const handset = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.07, 0.09), matDark);
-handset.position.set(0, 0.16, -0.04);
-phoneGroup.add(phoneBody, handset);
-phoneGroup.position.set(-0.42, 0.87, -2.18);
-scene.add(phoneGroup);
-registerInteractable(phoneBody, 'ATENDER TELEFONE', 'phone', 3.5);
+// 3) Página Arrancada de Daniel na Sala de Descanso (X=-5.8, Z=-13.3)
+const danielPage = new THREE.Mesh(
+  new THREE.BoxGeometry(0.32, 0.025, 0.42),
+  new THREE.MeshBasicMaterial({ map: texNote })
+);
+danielPage.rotation.y = -0.3;
+addStoryTrigger('daniel_note', 'PEGAR ANOTAÇÃO DE DANIEL', [-5.8, 0.78, -13.3], [0.45, 0.25, 0.45], 3.4, danielPage);
 
-// Haste metálica (Vic Tandy 1998)
-const vice = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 0.16), matMetal);
-vice.position.set(0.65, 0.92, -2.2);
-scene.add(vice);
-const foilBlade = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.82, 0.015), new THREE.MeshBasicMaterial({ color: 0xc8d0ca }));
-foilBlade.geometry.translate(0, 0.41, 0);
-foilBlade.position.set(0.65, 0.97, -2.2);
-scene.add(foilBlade);
+// 4) Monitor CRT Verde no Arquivo Analógico (X=1.15, Z=-26.6)
+addStoryTrigger('archive_crt', 'ASSISTIR FITA DE 1998 (CRT)', [1.15, 1.05, -26.6], [0.75, 0.65, 0.65], 3.6);
 
-// Medidor Hz (PASSO 3)
-const meterBox = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.32, 0.08), matDark);
-meterBox.position.set(0.65, 1.56, -3.05);
-scene.add(meterBox);
-const meterScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.27), new THREE.MeshBasicMaterial({ map: meterTex }));
-meterScreen.position.set(0.65, 1.56, -3.005);
-scene.add(meterScreen);
-registerInteractable(meterScreen, 'LER MEDIDOR Hz', 'meter', 3.5);
-
-// Exaustor (PASSO 4)
-const fanFrame = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.92, 0.92), new THREE.MeshStandardMaterial({ map: texVent, roughness: 1 }));
-fanFrame.position.set(-3.04, 1.95, -0.8);
-scene.add(fanFrame);
-const fanBlades = new THREE.Group();
-for (let i = 0; i < 4; i++) {
-  const b = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.36, 0.12), matMetal);
-  b.rotation.x = (i * Math.PI) / 2;
-  b.position.y = Math.cos((i * Math.PI) / 2) * 0.19;
-  b.position.z = Math.sin((i * Math.PI) / 2) * 0.19;
-  fanBlades.add(b);
-}
-fanBlades.position.set(-2.96, 1.95, -0.8);
-scene.add(fanBlades);
-
-const fanSwitch = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.26, 0.18), new THREE.MeshStandardMaterial({ map: texRed, roughness: 1 }));
-fanSwitch.position.set(-3.04, 1.24, -0.8);
-scene.add(fanSwitch);
-registerInteractable(fanSwitch, 'DESLIGAR EXAUSTOR', 'fan', 3.3);
-
-// Caixa de força (PASSOS 5 e 6)
-const panelBox = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.85, 0.65), matDark);
-panelBox.position.set(3.02, 1.48, -0.35);
-scene.add(panelBox);
-const led1 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 0.08), new THREE.MeshBasicMaterial({ color: 0xd94a3d }));
-led1.position.set(2.93, 1.72, -0.48);
-const led2 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 0.08), new THREE.MeshBasicMaterial({ color: 0xd94a3d }));
-led2.position.set(2.93, 1.72, -0.22);
-scene.add(led1, led2);
-registerInteractable(panelBox, 'CAIXA DE FORÇA', 'panel', 3.4);
-
-// Estante + Fusível 1
-const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.35, 0.45), matWood);
-shelf.position.set(2.45, 0.675, 2.25);
-scene.add(shelf);
-const fuseMat = new THREE.MeshBasicMaterial({ color: 0xffe066 });
-const fuse1 = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.24, 6), fuseMat);
-fuse1.rotation.z = Math.PI / 2;
-fuse1.position.set(2.38, 1.42, 2.2);
-fuse1.visible = false;
-scene.add(fuse1);
-registerInteractable(fuse1, 'PEGAR FUSÍVEL 1/2', 'fuse1', 3.4);
-
-// Caixote + Fusível 2 (e página arrancada de Daniel!)
-const crate = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.48, 0.55), matWood);
-crate.position.set(-2.35, 0.24, 1.75);
-scene.add(crate);
-const fuse2 = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.24, 6), fuseMat);
-fuse2.rotation.z = Math.PI / 2;
-fuse2.position.set(-2.35, 0.55, 1.75);
-fuse2.visible = false;
-scene.add(fuse2);
-registerInteractable(fuse2, 'PEGAR FUSÍVEL 2/2 + NOTA', 'fuse2', 3.4);
-
-const winMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 1.25), new THREE.MeshBasicMaterial({ map: texWindow }));
-winMesh.position.set(-1.95, 1.72, -3.07);
-scene.add(winMesh);
-
-const doorMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 2.15), new THREE.MeshStandardMaterial({ map: texDoor, roughness: 1, metalness: 0 }));
-doorMesh.rotation.y = Math.PI;
-doorMesh.position.set(0.0, 1.075, 3.07);
-scene.add(doorMesh);
-registerInteractable(doorMesh, 'PORTA ELÉTRICA', 'door', 3.0);
+// 5) Console Final / Telefone na Sala das Máquinas (X=0, Z=-34.1)
+addStoryTrigger('final_console', 'USAR CONSOLE / ATENDER LINHA', [0.0, 1.15, -34.1], [1.9, 0.65, 0.95], 3.8);
 
 // ======================================================
-// 7. A PRESENÇA (MODELO 3D CC0 DO GITHUB)
+// 8. A PRESENÇA (MODELO 3D REAL DO GITHUB!)
 // ======================================================
 const figure = new THREE.Group();
 figure.visible = false;
 scene.add(figure);
 
-const gltfLoader = new GLTFLoader();
-gltfLoader.load(
-  './assets/models/figura_periferica_official.glb',
-  (gltf) => {
-    const model = gltf.scene;
-    model.traverse((node) => {
-      if (node.isMesh && node.material) {
-        if (node.material.map) {
-          node.material.map.magFilter = THREE.NearestFilter;
-          node.material.map.minFilter = THREE.NearestFilter;
-        }
-        node.material.roughness = 1;
-        node.material.metalness = 0;
-        node.material.flatShading = true;
-      }
-    });
-    model.rotation.y = Math.PI;
-    figure.add(model);
-  },
-  undefined,
-  () => {
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.95, 0.2), matDark);
-    body.position.y = 0.98;
-    figure.add(body);
-  }
-);
-
-function applyFigureStage(stage) {
-  state.figureStage = stage;
-  state.figurePendingStage = 0;
-  if (stage === 0) {
-    figure.visible = false;
-    return;
-  }
-  figure.visible = true;
-  if (stage === 1) figure.position.set(-2.35, 0, -2.35);
-  else if (stage === 2) figure.position.set(0.25, 0, 2.38);
-  else if (stage === 3) figure.position.set(-1.38, 0, -1.62);
-}
-
-function placeFigureStage(stage, forceNow = false) {
-  if (forceNow || !figure.visible || stage === 0) {
-    applyFigureStage(stage);
-    return;
-  }
-  state.figurePendingStage = stage;
-}
+gltfLoader.load('./assets/models/figura_periferica_official.glb', (gltf) => {
+  makePS1MaterialsInModel(gltf.scene);
+  gltf.scene.traverse((n) => {
+    if (n.isMesh && n.material) n.material.flatShading = true;
+  });
+  gltf.scene.rotation.y = Math.PI;
+  figure.add(gltf.scene);
+});
 
 const figDir = new THREE.Vector3();
 const camDir = new THREE.Vector3();
@@ -1029,25 +897,76 @@ function isFigureInCenterView() {
   if (!figure.visible) return false;
   camera.getWorldDirection(camDir);
   figDir.copy(figure.position).add(new THREE.Vector3(0, 1.5, 0)).sub(camera.position).normalize();
-  return camDir.dot(figDir) > 0.6;
+  return camDir.dot(figDir) > 0.62;
 }
 
 // ======================================================
-// 8. BÚSSOLA DIRECIONAL + FAROL GUIA (ZERO CONFUSÃO!)
+// 9. COLISÃO LIMPA DAS 5 ZONAS CONECTADAS (ZERO TRAVAMENTO!)
+// ======================================================
+function isWalkable(x, z) {
+  // 1) Anexo 4
+  if (x >= -2.65 && x <= 2.65 && z >= -2.75 && z <= 2.65) {
+    // Evita atravessar a mesa principal (X: 0.65..2.85, Z: -0.55..0.55)
+    if (x > 0.58 && z > -0.62 && z < 0.62) return false;
+    return true;
+  }
+  // Porta Anexo 4 -> Corredor B (só abre depois de ler o Caderno no Anexo 4!)
+  if (state.chapter >= 2 && Math.abs(x) <= 0.48 && z >= -3.4 && z <= -2.7) return true;
+
+  // 2) Corredor B (Z: -20.8 .. -3.2)
+  if (state.chapter >= 2 && x >= -1.18 && x <= 1.18 && z >= -20.8 && z <= -3.2) return true;
+
+  // Porta Corredor B -> Sala de Descanso de Daniel (X=-1.6, Z=-13.3)
+  if (state.chapter >= 2 && x >= -2.0 && x <= -1.15 && z >= -13.85 && z <= -12.75) return true;
+
+  // 2b) Sala de Descanso de Daniel (X: -7.2 .. -1.9, Z: -15.0 .. -11.5)
+  if (state.chapter >= 2 && x >= -7.1 && x <= -1.95 && z >= -14.95 && z <= -11.6) {
+    // Evita atravessar a mesa de Daniel (X: -6.5..-5.1, Z: -13.8..-12.8)
+    if (x < -5.0 && z > -13.85 && z < -12.75) return false;
+    return true;
+  }
+
+  // Porta Corredor B -> Arquivo Analógico (abre após ler a Nota de Daniel!)
+  if (state.chapter >= 3 && Math.abs(x) <= 0.48 && z >= -21.5 && z <= -20.75) return true;
+
+  // 3) Arquivo Analógico (Z: -29.8 .. -21.4)
+  if (state.chapter >= 3 && x >= -3.5 && x <= 3.5 && z >= -29.8 && z <= -21.4) {
+    // Evita prateleiras laterais (|X| > 2.0) e mesa CRT
+    if (Math.abs(x) > 1.95 && z < -22.2 && z > -29.2) return false;
+    if (x > 0.35 && x < 2.25 && z > -27.4 && z < -26.2) return false;
+    return true;
+  }
+
+  // Porta Arquivo -> Sala das Máquinas (abre após assistir a Fita no CRT!)
+  if (state.chapter >= 4 && Math.abs(x) <= 0.48 && z >= -30.5 && z <= -29.75) return true;
+
+  // 4) Sala das Máquinas (Z: -37.8 .. -30.4)
+  if (state.chapter >= 4 && x >= -4.0 && x <= 4.0 && z >= -37.8 && z <= -30.4) {
+    // Evita console central
+    if (Math.abs(x) < 1.15 && z > -34.7 && z < -33.5) return false;
+    return true;
+  }
+
+  return false;
+}
+
+function getRoomLabel(z, x) {
+  if (z > -3.1) return 'ANEXO 4';
+  if (x < -1.8) return 'SALA DE DANIEL';
+  if (z > -21.1) return 'CORREDOR B';
+  if (z > -30.1) return 'ARQUIVO 1998';
+  return 'SALA DAS MÁQUINAS';
+}
+
+// ======================================================
+// 10. BÚSSOLA DIRECIONAL + FAROL GUIA
 // ======================================================
 const targetWorldPos = new THREE.Vector3();
 function getCurrentGoalObject() {
-  if (state.step === 1) return worldTargets.notebook;
-  if (state.step === 2) return worldTargets.phone;
-  if (state.step === 3) return worldTargets.meter;
-  if (state.step === 4) return worldTargets.fan;
-  if (state.step === 5) {
-    if (state.fusesCollected > state.fusesInstalled) return worldTargets.panel;
-    if (fuse1.visible) return worldTargets.fuse1;
-    if (fuse2.visible) return worldTargets.fuse2;
-    return worldTargets.panel;
-  }
-  return worldTargets.panel;
+  if (state.chapter === 1) return worldTargets.anexo_notebook;
+  if (state.chapter === 2) return worldTargets.daniel_note;
+  if (state.chapter === 3) return worldTargets.archive_crt;
+  return worldTargets.final_console;
 }
 
 function updateCompassAndBeacon(now) {
@@ -1057,50 +976,106 @@ function updateCompassAndBeacon(now) {
     return;
   }
   goal.getWorldPosition(targetWorldPos);
+  beaconLight.position.set(targetWorldPos.x, targetWorldPos.y + 0.45, targetWorldPos.z + 0.35);
+  beaconLight.intensity = 1.6 + Math.sin(now * 0.005) * 0.55;
 
-  // Farol guia suave sobre o objeto do passo atual
-  beaconLight.position.set(targetWorldPos.x, targetWorldPos.y + 0.35, targetWorldPos.z + (targetWorldPos.z < 0 ? 0.35 : -0.35));
-  beaconLight.intensity = 1.4 + Math.sin(now * 0.005) * 0.55;
-
-  // Calcula ângulo horizontal relativo à direção que o jogador está olhando
   const dx = targetWorldPos.x - player.pos.x;
   const dz = targetWorldPos.z - player.pos.z;
   const dist = Math.hypot(dx, dz);
-  const targetAngle = Math.atan2(-dx, -dz); // compatível com player.yaw
+  const targetAngle = Math.atan2(-dx, -dz);
   let diff = targetAngle - player.yaw;
   while (diff > Math.PI) diff -= Math.PI * 2;
   while (diff < -Math.PI) diff += Math.PI * 2;
 
   let label = '';
-  if (Math.abs(diff) < 0.38) {
-    label = `▲ À FRENTE (${dist.toFixed(1)}m)`;
-  } else if (Math.abs(diff) > 2.35) {
-    label = `↻ ATRÁS DE VOCÊ (${dist.toFixed(1)}m)`;
-  } else if (diff > 0) {
-    label = `◀ VIRE À ESQUERDA (${dist.toFixed(1)}m)`;
-  } else {
-    label = `▶ VIRE À DIREITA (${dist.toFixed(1)}m)`;
-  }
+  if (Math.abs(diff) < 0.38) label = `▲ À FRENTE (${dist.toFixed(1)}m)`;
+  else if (Math.abs(diff) > 2.35) label = `↻ ATRÁS DE VOCÊ (${dist.toFixed(1)}m)`;
+  else if (diff > 0) label = `◀ VIRE À ESQUERDA (${dist.toFixed(1)}m)`;
+  else label = `▶ VIRE À DIREITA (${dist.toFixed(1)}m)`;
   ui.directionGuide.textContent = label;
 }
 
 // ======================================================
-// 9. PRÓLOGO EM CASA: CONVERSA LUCAS × SR. HENRIQUE
+// 11. DIÁLOGOS TYPEWRITER ESTILO PUPPET COMBO (CASA + FITA CRT!)
 // ======================================================
 const homeCallLines = [
-  { who: 'supervisor', speaker: 'SR. HENRIQUE — DIRETOR', text: 'Lucas, desculpa ligar quase duas da manhã. Tivemos uma emergência no Bloco C.' },
-  { who: 'player', speaker: 'VOCÊ (LUCAS)', text: 'O que aconteceu lá?' },
-  { who: 'supervisor', speaker: 'SR. HENRIQUE — DIRETOR', text: 'O vigia Daniel se trancou no Anexo 4 e sumiu do rádio. Antes de cair, disse que o exaustor novo fazia tudo vibrar e que havia "alguém atrás dele na estática".' },
-  { who: 'player', speaker: 'VOCÊ (LUCAS)', text: 'Vibração e vultos no canto do olho... parece o caso de ressonância de Coventry.' },
-  { who: 'supervisor', speaker: 'SR. HENRIQUE — DIRETOR', text: 'Por isso te liguei. Você é o único técnico de acústica disponível. Vai ao Anexo 4, lê o caderno que o Daniel deixou na mesa, mede a frequência e desliga o exaustor.' },
-  { who: 'supervisor', speaker: 'SR. HENRIQUE — DIRETOR', text: 'Quando ler o caderno lá dentro, eu ligo no telefone da sala pra confirmar o relatório.' },
+  { who: 'supervisor', speaker: 'SR. HENRIQUE — DIRETOR', tag: 'LINHA ANALÓGICA', text: 'Lucas, desculpa ligar às duas da manhã. Tivemos uma emergência no Bloco C.' },
+  { who: 'player', speaker: 'VOCÊ (LUCAS)', tag: 'LINHA ANALÓGICA', text: 'O que aconteceu lá?' },
+  { who: 'supervisor', speaker: 'SR. HENRIQUE — DIRETOR', tag: 'LINHA ANALÓGICA', text: 'O vigia Daniel desapareceu dentro do prédio depois de relatar vibração forte e passos vindo do Corredor B.' },
+  { who: 'player', speaker: 'VOCÊ (LUCAS)', tag: 'LINHA ANALÓGICA', text: 'Vibração e vultos... parece a ressonância de 18.98 Hz de Coventry.' },
+  { who: 'supervisor', speaker: 'SR. HENRIQUE — DIRETOR', tag: 'LINHA ANALÓGICA', text: 'Você é o único técnico de acústica disponível. Entra pelo Anexo 4, lê o caderno que o Daniel deixou na mesa e segue o rastro dele.' },
 ];
 
-let callIndex = 0;
-let typingWords = [];
-let typedCount = 0;
+const archiveTapeLines = [
+  { who: 'supervisor', speaker: 'FITA VHS #04 — NOV 1998', tag: 'MONITOR CRT', text: '[CHIADO] Registro confidencial do Bloco C. Experiência acústica em 18.98 Hz.' },
+  { who: 'supervisor', speaker: 'FITA VHS #04 — NOV 1998', tag: 'MONITOR CRT', text: 'A turbina principal da Sala das Máquinas não é ventilação. Ela mantém uma onda constante que mascara o silêncio.' },
+  { who: 'supervisor', speaker: 'FITA VHS #04 — NOV 1998', tag: 'MONITOR CRT', text: 'Quando a turbina desliga e cai para 0.00 Hz, o atraso acústico da sala faz o cérebro humano separar o próprio reflexo.' },
+  { who: 'player', speaker: 'VOCÊ (LUCAS)', tag: 'PENSAMENTO', text: 'Então o Daniel foi até a Sala das Máquinas... A última porta acabou de destravar!' },
+];
+
+let activeScript = [];
+let scriptIndex = 0;
+let scriptOnFinish = null;
 let typeInterval = null;
 let waitingForAdvance = false;
+
+function startTypewriterScript(lines, onFinish) {
+  activeScript = lines;
+  scriptIndex = 0;
+  scriptOnFinish = onFinish;
+  ui.homeHud.classList.remove('hidden');
+  ui.homeAnswerDock.classList.add('hidden');
+  ui.puppetDialogue.classList.remove('hidden');
+  playScriptLine(0);
+}
+
+function playScriptLine(idx) {
+  if (typeInterval) clearInterval(typeInterval);
+  const line = activeScript[idx];
+  ui.puppetSpeaker.textContent = line.speaker;
+  ui.puppetLineTag.textContent = line.tag || 'LINHA ANALÓGICA';
+  ui.puppetDialogue.classList.toggle('player-turn', line.who === 'player');
+  ui.puppetText.textContent = '';
+  ui.puppetNextHint.classList.add('hidden');
+  waitingForAdvance = false;
+
+  const words = line.text.split(' ');
+  let count = 0;
+  typeInterval = setInterval(() => {
+    if (count < words.length) {
+      ui.puppetText.textContent += (count > 0 ? ' ' : '') + words[count];
+      audio.playWordBlip(line.who);
+      count++;
+    } else {
+      clearInterval(typeInterval);
+      typeInterval = null;
+      waitingForAdvance = true;
+      ui.puppetNextHint.classList.remove('hidden');
+    }
+  }, 145);
+}
+
+function advanceScript() {
+  if (state.mode !== 'home_call' && state.mode !== 'crt_tape') return;
+  if (!waitingForAdvance) {
+    if (typeInterval) clearInterval(typeInterval);
+    typeInterval = null;
+    ui.puppetText.textContent = activeScript[scriptIndex].text;
+    waitingForAdvance = true;
+    ui.puppetNextHint.classList.remove('hidden');
+    return;
+  }
+  scriptIndex++;
+  if (scriptIndex < activeScript.length) {
+    playScriptLine(scriptIndex);
+  } else {
+    ui.puppetDialogue.classList.add('hidden');
+    ui.homeHud.classList.add('hidden');
+    const cb = scriptOnFinish;
+    scriptOnFinish = null;
+    if (cb) cb();
+  }
+}
 
 function startHomePrologue() {
   state.mode = 'home_approach';
@@ -1114,85 +1089,30 @@ function startHomePrologue() {
   ui.homeAnswerDock.classList.add('hidden');
   ui.puppetDialogue.classList.add('hidden');
 
-  hHandset.position.set(0, 0.145, -0.03);
-  hHandset.rotation.set(0, 0, 0);
-
   audio.setRainVolume(0.24);
   audio.start10BitHorrorMusic(0.16);
   audio.setDreadFrequency(0.0);
   audio.startRingLoop();
 }
 
-function answerHomePhone() {
+ui.answerHomePhoneBtn.addEventListener('click', () => {
   if (state.mode !== 'home_approach') return;
   state.mode = 'home_call';
   state.phoneRinging = false;
   audio.stopRingLoop();
   audio.playClick(760);
-
-  hHandset.position.set(-0.08, 0.08, 0.14);
-  hHandset.rotation.y = 0.55;
-
-  ui.homeAnswerDock.classList.add('hidden');
-  ui.puppetDialogue.classList.remove('hidden');
-  callIndex = 0;
-  playCallLine(callIndex);
-}
-
-function playCallLine(idx) {
-  if (typeInterval) clearInterval(typeInterval);
-  const line = homeCallLines[idx];
-  ui.puppetSpeaker.textContent = line.speaker;
-  ui.puppetDialogue.classList.toggle('player-turn', line.who === 'player');
-  ui.puppetText.textContent = '';
-  ui.puppetNextHint.classList.add('hidden');
-  waitingForAdvance = false;
-
-  typingWords = line.text.split(' ');
-  typedCount = 0;
-
-  typeInterval = setInterval(() => {
-    if (typedCount < typingWords.length) {
-      ui.puppetText.textContent += (typedCount > 0 ? ' ' : '') + typingWords[typedCount];
-      audio.playWordBlip(line.who);
-      typedCount++;
-    } else {
-      clearInterval(typeInterval);
-      typeInterval = null;
-      waitingForAdvance = true;
-      ui.puppetNextHint.classList.remove('hidden');
-    }
-  }, 150);
-}
-
-function advanceHomeCall() {
-  if (state.mode !== 'home_call') return;
-  if (!waitingForAdvance) {
-    if (typeInterval) clearInterval(typeInterval);
-    typeInterval = null;
-    ui.puppetText.textContent = homeCallLines[callIndex].text;
-    waitingForAdvance = true;
-    ui.puppetNextHint.classList.remove('hidden');
-    return;
-  }
-
-  callIndex++;
-  if (callIndex < homeCallLines.length) {
-    playCallLine(callIndex);
-  } else {
+  startTypewriterScript(homeCallLines, () => {
     state.mode = 'briefing';
-    ui.homeHud.classList.add('hidden');
     ui.briefingScreen.classList.remove('hidden');
     audio.playAntigravityNotify();
     audio.setMusicVolume(0.08);
-  }
-}
+  });
+});
 
-ui.answerHomePhoneBtn.addEventListener('click', answerHomePhone);
-ui.puppetDialogue.addEventListener('click', advanceHomeCall);
+ui.puppetDialogue.addEventListener('click', advanceScript);
 
 // ======================================================
-// 10. CONTROLES (1 MÃO + PC)
+// 12. CONTROLES (1 MÃO + PC)
 // ======================================================
 const keys = {};
 let lookDragging = false;
@@ -1203,8 +1123,8 @@ const moveStick = { x: 0, y: 0, activeId: null, originX: 0, originY: 0 };
 
 window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
-  if (state.mode === 'home_call' && (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE')) {
-    advanceHomeCall();
+  if ((state.mode === 'home_call' || state.mode === 'crt_tape') && (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE')) {
+    advanceScript();
     return;
   }
   if (state.mode !== 'playing') return;
@@ -1310,7 +1230,7 @@ ui.btnFlashlight.addEventListener('click', () => {
 });
 
 // ======================================================
-// 11. INTERAÇÕES DOS 6 PASSOS GUIADOS (HISTÓRIA FECHADA!)
+// 13. INTERAÇÕES DA HISTÓRIA (4 CENAS PELO PRÉDIO!)
 // ======================================================
 const raycaster = new THREE.Raycaster();
 const centerNDC = new THREE.Vector2(0, 0);
@@ -1321,27 +1241,14 @@ function updateTarget() {
   let best = null;
   for (const h of hits) {
     if (!h.object.visible) continue;
-    if (h.distance <= (h.object.userData.maxDist || 3.2)) {
+    if (h.distance <= (h.object.userData.maxDist || 3.3)) {
       best = h.object;
       break;
     }
   }
   state.activeTarget = best;
   if (best && state.mode === 'playing') {
-    let label = best.userData.label;
-    if (best.userData.interactId === 'fan') {
-      label = state.fanOn ? 'DESLIGAR EXAUSTOR' : 'EXAUSTOR (DESLIGADO)';
-    } else if (best.userData.interactId === 'phone') {
-      label = state.phoneRinging ? 'ATENDER TELEFONE' : 'TELEFONE (MUDO)';
-    } else if (best.userData.interactId === 'panel') {
-      label =
-        state.fusesCollected > state.fusesInstalled
-          ? `INSTALAR FUSÍVEL (${state.fusesInstalled + 1}/2)`
-          : `CAIXA DE FORÇA (${state.fusesInstalled}/2)`;
-    } else if (best.userData.interactId === 'door') {
-      label = state.doorLocked ? 'PORTA (TRAVA ELÉTRICA)' : 'PORTA (DESTRAVADA)';
-    }
-    ui.promptPill.textContent = label;
+    ui.promptPill.textContent = best.userData.label;
     ui.promptPill.classList.remove('hidden');
     ui.crosshair.classList.add('active');
   } else {
@@ -1357,7 +1264,7 @@ function toggleFlashlight() {
     return;
   }
   state.flashlightOn = !state.flashlightOn;
-  flashlight.intensity = state.flashlightOn ? 4.5 : 0;
+  flashlight.intensity = state.flashlightOn ? 3.8 : 0;
   audio.playClick(state.flashlightOn ? 780 : 480);
 }
 
@@ -1366,222 +1273,90 @@ function interact() {
   if (!t) return;
   const id = t.userData.interactId;
 
-  // PASSO 1: CADERNO DE OCORRÊNCIAS DE DANIEL
-  if (id === 'notebook') {
-    const content =
-      '00:40 — O ar está pesado no Anexo 4.\n\n' +
-      'A haste de metal na bancada começou a vibrar sozinha. Toda vez que a estática do rádio sobe, parece que alguém dá um passo atrás de mim.\n\n' +
-      'Travei a porta elétrica por dentro. Se o exaustor estiver causando isso, quem vier depois precisa medir a frequência antes de desligar.';
-    addCaseNote('Caderno de Daniel (00:40)', 'Haste vibrando sozinha + passos na estática. Daniel travou a porta elétrica por dentro.');
-    openDocument('ANEXO 4 • 00:40', 'CADERNO DE DANIEL', content, () => {
-      if (state.step === 1) {
-        state.phoneStep = 1;
-        state.phoneRinging = true;
-        audio.startRingLoop();
-        setStepObjective(2, 'ATENDA O TELEFONE NA MESA (SR. HENRIQUE)');
-        showSubtitle('LUCAS', 'A haste está vibrando mesmo... O telefone tocou, deve ser o Sr. Henrique.', 5.5);
+  // CENA 1: CADERNO DE DANIEL NO ANEXO 4 (folha levantada sobre fundo blur!)
+  if (id === 'anexo_notebook') {
+    const text =
+      '00:40 — O ar no Anexo 4 está pesado demais.\n\n' +
+      'A haste de metal na mesa vibra em 18.98 Hz, mas o zumbido NÃO vem daqui. Ele ecoa do fundo do Corredor B.\n\n' +
+      'Fui até a minha Sala de Descanso (à esquerda no corredor) pegar o cartão do Arquivo para descobrir o que ligaram lá atrás.';
+    addCaseNote('Caderno de Daniel (Anexo 4)', 'O som de 18.98 Hz não vem do Anexo 4 — ecoa do Corredor B. Daniel foi para a Sala de Descanso à esquerda.');
+    openDocument('ANEXO 4 • 00:40', 'CADERNO DE DANIEL', text, () => {
+      if (state.chapter === 1) {
+        audio.playDoorCreak();
+        setChapterGoal(2, 'SIGA PELO CORREDOR B ATÉ A SALA DE DANIEL');
+        // Coloca a Criatura parada no fundo do Corredor B esperando você sair!
+        figure.visible = true;
+        figure.position.set(0.0, 0.0, -14.8);
+        showToast('CORREDOR B LIBERADO');
+        showSubtitle('LUCAS', 'A porta para o Corredor B está entreaberta. Vou até a sala de descanso do Daniel.', 5.8);
       }
     });
     return;
   }
 
-  // PASSO 2 (e ligação sinistra no Passo 5): TELEFONE DO ANEXO 4
-  if (id === 'phone') {
-    if (state.phoneStep === 1 && state.phoneRinging) {
-      state.phoneRinging = false;
-      state.phoneStep = 2;
-      audio.stopRingLoop();
-      audio.playClick(700);
-      handset.position.set(0, 0.08, 0.14);
-      handset.rotation.y = 0.4;
-      addCaseNote('Ligação no Anexo 4', 'Sr. Henrique pediu para ler o número exato no medidor da parede antes de desligar o exaustor.');
-      showSubtitle(
-        'SR. HENRIQUE',
-        '"Lucas, chegou? Confere o medidor na parede atrás da mesa antes de desligar o exaustor. Preciso do número exato."',
-        6.8
-      );
-      setStepObjective(3, 'LEIA O MEDIDOR DE Hz NA PAREDE');
-    } else if (state.phoneStep === 3 && state.phoneRinging) {
-      state.phoneRinging = false;
-      state.phoneStep = 4;
-      audio.stopRingLoop();
-      audio.playStinger();
-      triggerFlash(0.42);
-      state.cameraShake = 0.22;
-      addCaseNote('Ligação Sem Origem', 'Uma voz no meio da estática disse: "Você não deveria ter desligado o ventilador."');
-      showSubtitle('ESTÁTICA NA LINHA', '"...você não deveria ter desligado o ventilador. A sala agora está copiando você."', 6.2);
-    } else {
-      audio.playClick(320);
-      showSubtitle('TELEFONE', 'Só estática baixa e um chiado contínuo do outro lado.', 3.4);
-    }
+  if (id === 'anexo_phone') {
+    audio.playClick(360);
+    showSubtitle('TELEFONE DO ANEXO 4', 'Apenas estática e um eco distante de 18.98 Hz vindo dos fundos do prédio.', 4.0);
     return;
   }
 
-  // PASSO 3: MEDIDOR DE FREQUÊNCIA (18.98 Hz)
-  if (id === 'meter') {
+  // CENA 2: PÁGINA ARRANCADA NA SALA DE DESCANSO DE DANIEL
+  if (id === 'daniel_note') {
+    const text =
+      '01:12 — Não existe invasor nenhum.\n\n' +
+      'A estática deste prédio devolve meus próprios passos com 1 segundo de atraso. Quanto mais eu olho para trás, mais perto "ele" fica.\n\n' +
+      'Deixei a fita original de 1998 rodando no Monitor Verde do Arquivo Analógico, no fim do Corredor B. Assista antes de entrar na Sala das Máquinas.';
+    addCaseNote('Página de Daniel (01:12)', 'A estática copia os passos com atraso de 1 segundo. A fita explicando tudo está no Monitor CRT do Arquivo.');
+    openDocument('SALA DE DANIEL • 01:12', 'PÁGINA ARRANCADA', text, () => {
+      if (state.chapter === 2) {
+        state.hasDanielNote = true;
+        audio.playDoorCreak();
+        setChapterGoal(3, 'VÁ AO ARQUIVO ANALÓGICO (FIM DO CORREDOR)');
+        showToast('ARQUIVO ANALÓGICO DESTRAVADO');
+        showSubtitle('LUCAS', 'O Arquivo fica bem no fim do Corredor B. Preciso ver essa fita no monitor verde.', 5.8);
+      }
+    });
+    return;
+  }
+
+  // CENA 3: MONITOR CRT VERDE NO ARQUIVO ANALÓGICO (FITA DE 1998!)
+  if (id === 'archive_crt') {
+    if (state.chapter < 3) return;
     audio.playClick(820);
-    if (state.step <= 3) {
-      addCaseNote('Leitura Acústica: 18.98 Hz', 'Mesma frequência de ressonância do globo ocular humano (caso Coventry 1998).');
-      showSubtitle(
-        'LUCAS',
-        '18.98 Hz exatos — ressonância ocular! Isso explica os vultos. Vou desligar o exaustor na parede esquerda.',
-        6.5
-      );
-      setStepObjective(4, 'DESLIGUE O EXAUSTOR NA PAREDE ESQUERDA');
-    } else if (state.step >= 6) {
-      showSubtitle('LUCAS', '0.00 Hz — silêncio absoluto. Mas a haste continua tremendo...', 4.5);
-    } else {
-      showSubtitle('LUCAS', `O medidor ainda oscila em ${state.targetHz.toFixed(2)} Hz mesmo sem ventilação.`, 4.5);
-    }
-    return;
-  }
-
-  // PASSO 4: EXAUSTOR (A VIRADA — TRAVA A PORTA ELÉTRICA!)
-  if (id === 'fan') {
-    if (state.step < 3) {
-      audio.playClick(280);
-      showSubtitle('LUCAS', 'Preciso primeiro ler o caderno de Daniel e conferir o medidor antes de mexer no exaustor.', 4.5);
-      return;
-    }
-    if (state.fanOn) {
-      state.fanOn = false;
-      state.lampOn = false;
-      state.doorLocked = true;
-      state.tension = 0.56;
-      state.targetHz = 0.0;
-      audio.playClick(220);
-      audio.playLockClank();
-      triggerFlash(0.38);
-
-      // Lanterna liga sozinha para não deixar no breu
-      state.flashlightOn = true;
-      flashlight.intensity = 4.5;
-      fuse1.visible = true;
-      fuse2.visible = true;
-
-      // Iluminação muda de amarelo quente para azul frio!
-      ambient.color.setHex(0x1f2d42);
-      ambient.intensity = 0.38;
-      scene.fog.color.setHex(0x05080f);
-      placeFigureStage(1, true);
-
-      addCaseNote('Queda de Energia', 'Desligar o exaustor derrubou o disjuntor e travou a porta elétrica. Preciso de 2 fusíveis para sair.');
-      showToast('DISJUNTOR CAIU — PORTA TRAVADA');
-      showSubtitle(
-        'LUCAS',
-        'Merda! A queda de energia travou a porta elétrica! Preciso achar 2 fusíveis aqui na sala e religar a caixa de força.',
-        6.8
-      );
-      setStepObjective(5, 'PEGUE O FUSÍVEL 1/2 (SIGA A SETA)');
-    } else {
-      audio.playClick(260);
-      showSubtitle('LUCAS', 'O exaustor já está desligado e o disjuntor desarmou. Preciso dos 2 fusíveis.', 4.2);
-    }
-    return;
-  }
-
-  // PASSO 5a: FUSÍVEL 1 (ESTANTE)
-  if (id === 'fuse1') {
-    t.visible = false;
-    state.fusesCollected += 1;
-    audio.playClick(920);
-    addCaseNote('Crachá de Daniel', 'Encontrei o crachá do vigia Daniel caído ao lado do 1º fusível na estante.');
-    showToast('FUSÍVEL 1/2 COLETADO');
-    showSubtitle('LUCAS', 'Achei o primeiro fusível... e o crachá do Daniel estava caído aqui. Vou encaixar na caixa de força.', 5.6);
-    setStepObjective(5, 'INSTALE O FUSÍVEL NA CAIXA DE FORÇA');
-    return;
-  }
-
-  // PASSO 5b: FUSÍVEL 2 + PÁGINA ARRANCADA DE DANIEL (CAIXOTE)
-  if (id === 'fuse2') {
-    t.visible = false;
-    state.fusesCollected += 1;
-    audio.playClick(940);
-    const tornPage =
-      '01:12 — Desliguei o exaustor.\n\n' +
-      'A vibração não parou. No silêncio, a estática desta sala devolve cada movimento meu com 1 segundo de atraso.\n\n' +
-      'Não existe nenhum invasor lá fora. A figura já está aqui dentro comigo.';
-    addCaseNote('Página Arrancada (01:12)', 'Daniel descobriu que a sala devolve os movimentos com 1s de atraso — não há invasor lá fora.');
-    openDocument('PÁGINA ARRANCADA • 01:12', 'ÚLTIMA ANOTAÇÃO DE DANIEL', tornPage, () => {
-      showToast('FUSÍVEL 2/2 COLETADO');
-      setStepObjective(6, 'INSTALE O 2º FUSÍVEL PARA DESTRAVAR A PORTA');
-      showSubtitle('LUCAS', 'Último fusível na mão. Só encaixar na caixa de força para destravar a porta!', 5.2);
+    state.mode = 'crt_tape';
+    ui.hud.classList.add('hidden');
+    startTypewriterScript(archiveTapeLines, () => {
+      state.mode = 'playing';
+      ui.hud.classList.remove('hidden');
+      if (state.chapter === 3) {
+        state.hasArchiveTape = true;
+        state.targetHz = 0.0;
+        state.tension = 0.88;
+        audio.playDoorCreak();
+        audio.playStinger();
+        // Coloca a Presença parada na Sala das Máquinas ao lado do Exaustor Gigante!
+        figure.visible = true;
+        figure.position.set(-1.7, 0.0, -35.8);
+        // Telefone do console começa a tocar!
+        state.phoneRinging = true;
+        audio.startRingLoop();
+        addCaseNote('Fita Confidencial (1998)', 'A turbina gigante da Sala das Máquinas mascara o silêncio com 18.98 Hz. Em 0.00 Hz o cérebro descola o próprio reflexo.');
+        setChapterGoal(4, 'ENTRE NA SALA DAS MÁQUINAS (LUZ VERMELHA)');
+        showToast('SALA DAS MÁQUINAS ABERTA');
+      }
     });
     return;
   }
 
-  // PASSOS 5 & 6: CAIXA DE FORÇA
-  if (id === 'panel') {
-    if (state.fusesCollected > state.fusesInstalled) {
-      state.fusesInstalled += 1;
-      audio.playClick(1040);
-      triggerFlash(0.3);
-
-      if (state.fusesInstalled === 1) {
-        led1.material.color.setHex(0x5dd36a);
-        emergencyLight.intensity = 1.5;
-        state.targetHz = 19.04;
-        state.tension = 0.74;
-        updateMeterTexture(state.targetHz, true);
-        placeFigureStage(2);
-        audio.playFootstep(-0.8);
-
-        // Telefone toca com a ligação sinistra da estática!
-        state.phoneStep = 3;
-        state.phoneRinging = true;
-        audio.startRingLoop();
-
-        showToast('FUSÍVEL 1/2 INSTALADO');
-        showSubtitle('LUCAS', 'Metade da energia voltou... ouvi passos na estática! Preciso do 2º fusível no caixote.', 6.0);
-        setStepObjective(5, 'PEGUE O FUSÍVEL 2/2 NO CAIXOTE (SIGA A SETA)');
-      } else {
-        // PASSO 6 CONCLUÍDO -> CLÍMAX!
-        led2.material.color.setHex(0x5dd36a);
-        emergencyLight.intensity = 2.8;
-        state.doorLocked = false;
-        state.step = 6;
-        state.act4Timer = 0;
-        state.targetHz = 0.0;
-        state.tension = 0.94;
-        state.lampOn = true;
-        lampLight.color.setHex(0x88aadd);
-        updateMeterTexture(0.0, true);
-        placeFigureStage(3, true);
-        audio.playLockClank();
-        audio.playStinger();
-        triggerScareFrame('./assets/textures_ps1/face_horror_ps1.png', 150);
-
-        showToast('PORTA DESTRAVADA — 0.00 Hz');
-        showSubtitle(
-          'ÚLTIMA LIGAÇÃO (SUA PRÓPRIA VOZ)',
-          '"Não atende. Não importa o que você escute. Não atende."',
-          5.0
-        );
-        setStepObjective(6, 'PORTA DESTRAVADA — TOME SUA DECISÃO');
-      }
-    } else {
-      audio.playClick(300);
-      showSubtitle('LUCAS', `A caixa de força precisa dos fusíveis (${state.fusesInstalled}/2). Siga a seta guia no topo.`, 4.0);
-    }
-    return;
+  // CENA 4: CONSOLE FINAL NA SALA DAS MÁQUINAS
+  if (id === 'final_console') {
+    state.mode = 'choice';
+    state.phoneRinging = false;
+    audio.stopRingLoop();
+    audio.playClick(760);
+    ui.hud.classList.add('hidden');
+    ui.choiceScreen.classList.remove('hidden');
   }
-
-  // PORTA ELÉTRICA
-  if (id === 'door') {
-    if (state.doorLocked) {
-      audio.playLockClank();
-      showSubtitle('LUCAS', 'A trava elétrica está fechada. Preciso restaurar os 2 fusíveis na caixa de força.', 4.0);
-    } else {
-      openChoice();
-    }
-  }
-}
-
-function openChoice() {
-  state.mode = 'choice';
-  audio.stopRingLoop();
-  ui.hud.classList.add('hidden');
-  ui.choiceScreen.classList.remove('hidden');
 }
 
 function finishGame(ending) {
@@ -1597,65 +1372,48 @@ function finishGame(ending) {
     ui.endingTag.textContent = 'FINAL A — RELATÓRIO ARQUIVADO (1998)';
     ui.endingTitle.textContent = 'RESSONÂNCIA MECÂNICA';
     ui.endingText.textContent =
-      'Você religou o exaustor para afogar o silêncio com 18.98 Hz e escapou pela porta destravada. O caso foi arquivado como "falha de ventilação e privação sensorial". Daniel nunca apareceu — mas ao entregar seu crachá na portaria, o relógio da fita ainda marcava 01:48: o exato minuto em que você ainda estava em casa.';
-    ui.endingMeta.textContent = 'Jogue novamente e escolha "Atender em 0.00 Hz" para descobrir o Final B.';
+      'Você religou a turbina gigante de 18.98 Hz. O zumbido preencheu o prédio inteiro e a figura desapareceu na sombra. O relatório foi arquivado como "falha de ventilação". Daniel nunca foi encontrado — e na saída, seu relógio ainda marcava 01:48: o minuto exato em que o telefone tocou na sua casa.';
+    ui.endingMeta.textContent = 'Jogue novamente e escolha "Atender em Silêncio (0.00 Hz)" para ver o Final B.';
   } else {
     audio.setDreadFrequency(0.0);
     audio.playStinger();
     triggerScareFrame('./assets/textures_ps1/face_horror_ps1.png', 220);
-    ui.endingTag.textContent = 'FINAL B — A VERDADE DO ANEXO 4';
+    ui.endingTag.textContent = 'FINAL B — A VERDADE DO BLOCO C';
     ui.endingTitle.textContent = 'SENSAÇÃO DE PRESENÇA';
     ui.endingText.textContent =
-      'Você atendeu no silêncio absoluto. A estática cortou e a figura parou de tremer bem na sua frente. Do outro lado da linha havia apenas a sua própria voz repetida com 1 segundo de atraso. A porta abriu sozinha e a sala ficou vazia — mas na capa do Caderno de Ocorrências sobre a mesa, o nome escrito nunca foi Daniel. Sempre foi Lucas.';
-    ui.endingMeta.textContent = 'Jogue novamente e escolha "Religar Exaustor" para ver o Final A.';
+      'No silêncio absoluto de 0.00 Hz, você atendeu o telefone do console. A figura ao lado da turbina parou de tremer. Do outro lado da linha havia apenas a sua própria voz repetida com 1 segundo de atraso. A sala ficou vazia — e na capa do caderno que você carregou desde o Anexo 4, o nome nunca foi Daniel. Sempre foi Lucas.';
+    ui.endingMeta.textContent = 'Jogue novamente e escolha "Religar a Turbina" para ver o Final A.';
   }
 }
 
 // ======================================================
-// 12. RESET & TRANSIÇÕES DE MENU
+// 14. RESET & TRANSIÇÕES
 // ======================================================
-function startAnexoGameplay() {
+function enterBuildingGameplay() {
   state.mode = 'playing';
-  state.step = 1;
+  state.chapter = 1;
   state.elapsed = 0;
   state.phoneRinging = false;
-  state.phoneStep = 0;
-  state.fanOn = true;
-  state.lampOn = true;
-  state.doorLocked = true;
-  state.flashlightOn = false;
+  state.corridorScareDone = false;
+  state.hasDanielNote = false;
+  state.hasArchiveTape = false;
+  state.flashlightOn = true;
   state.battery = 100;
-  state.fusesCollected = 0;
-  state.fusesInstalled = 0;
   state.targetHz = 18.98;
   state.displayHz = 18.98;
-  state.tension = 0.2;
-  state.act4Timer = 0;
+  state.tension = 0.22;
   state.cameraShake = 0;
   state.unlockedNotes = [];
-  addCaseNote('Ligação de Sr. Henrique (01:48)', 'Daniel sumiu no Anexo 4 relatando vibração forte e vulto na estática. Ler caderno na mesa, medir Hz e desligar exaustor.');
+  addCaseNote('Ligação em Casa (01:48)', 'Sr. Henrique pediu para você (Lucas) ir ao Bloco C investigar o sumiço do vigia Daniel.');
 
-  player.pos.set(0, 1.52, 2.05);
-  player.yaw = 0;
-  player.pitch = -0.08;
+  player.pos.set(-0.6, 1.52, 1.85);
+  player.yaw = -0.45;
+  player.pitch = -0.06;
   playerHandGroup.visible = true;
-  flashlight.intensity = 0;
-  emergencyLight.intensity = 0;
-  ambient.color.setHex(0x2d332f);
-  ambient.intensity = 0.48;
-  scene.fog.color.setHex(0x060706);
-  lampLight.color.setHex(0xffcb66);
-  lampLight.intensity = 3.6;
-  led1.material.color.setHex(0xd94a3d);
-  led2.material.color.setHex(0xd94a3d);
-  fuse1.visible = false;
-  fuse2.visible = false;
-  handset.position.set(0, 0.16, -0.04);
-  handset.rotation.y = 0;
-  placeFigureStage(0, true);
-  updateMeterTexture(18.98, false);
+  flashlight.intensity = 3.8;
+  figure.visible = false;
 
-  setStepObjective(1, 'LEIA O CADERNO DE DANIEL NA MESA');
+  setChapterGoal(1, 'LEIA O CADERNO DE DANIEL NA MESA');
   ui.subtitleBox.classList.add('hidden');
   ui.toast.classList.add('hidden');
   ui.briefingScreen.classList.add('hidden');
@@ -1665,7 +1423,7 @@ function startAnexoGameplay() {
   audio.setMusicVolume(0.0001);
   audio.setRainVolume(0.11);
   audio.setDreadFrequency(0.0);
-  showSubtitle('LUCAS', 'Cheguei no Anexo 4. O caderno que o Daniel deixou está bem ali na mesa.', 5.5);
+  showSubtitle('LUCAS', 'Entrei no Anexo 4. O caderno do Daniel está aberto ali na mesa à direita.', 5.8);
 }
 
 ui.audioToggleBtn.addEventListener('click', () => {
@@ -1685,26 +1443,26 @@ ui.startBtn.addEventListener('click', () => {
 ui.enterAnexoBtn.addEventListener('click', () => {
   audio.playClick(780);
   triggerFlash(0.45);
-  startAnexoGameplay();
+  enterBuildingGameplay();
 });
 
 ui.choiceABtn.addEventListener('click', () => finishGame('A'));
 ui.choiceBBtn.addEventListener('click', () => finishGame('B'));
 ui.restartBtn.addEventListener('click', () => {
   triggerFlash(0.35);
-  startAnexoGameplay();
+  enterBuildingGameplay();
 });
 
 // ======================================================
-// 13. LOOP PRINCIPAL
+// 15. LOOP PRINCIPAL
 // ======================================================
 let lastTime = performance.now();
 const forward = new THREE.Vector3();
 const right = new THREE.Vector3();
 const homeCamStart = new THREE.Vector3(-0.75, 1.38, 0.55);
-const homeCamPhone = new THREE.Vector3(0.08, 1.24, -0.78);
+const homeCamPhone = new THREE.Vector3(0.06, 1.18, -0.82);
 const homeLookStart = new THREE.Vector3(-0.85, 1.15, -1.6);
-const homeLookPhone = new THREE.Vector3(0.32, 0.84, -1.62);
+const homeLookPhone = new THREE.Vector3(0.28, 0.84, -1.62);
 const tempLook = new THREE.Vector3();
 
 function animate(now) {
@@ -1721,6 +1479,7 @@ function animate(now) {
 
   if (state.mode === 'title') return;
 
+  // Cena em casa (prólogo)
   if (state.mode === 'home_approach' || state.mode === 'home_call' || state.mode === 'briefing') {
     state.homeTimer += dt;
     const progress = Math.min(1, state.homeTimer / 3.2);
@@ -1734,7 +1493,7 @@ function animate(now) {
     if (state.mode === 'home_approach' && progress >= 0.82 && ui.homeAnswerDock.classList.contains('hidden')) {
       ui.homeAnswerDock.classList.remove('hidden');
     }
-    homeLampLight.intensity = 3.0 + Math.sin(now * 0.009) * 0.18;
+    homeLampLight.intensity = 3.2 + Math.sin(now * 0.009) * 0.18;
     renderer.render(homeScene, camera);
     return;
   }
@@ -1758,71 +1517,73 @@ function animate(now) {
   if (keys.KeyA || keys.ArrowLeft) moveX -= 1;
   if (keys.KeyD || keys.ArrowRight) moveX += 1;
 
-  const speed = 2.5;
+  const speed = 2.85;
   forward.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
   right.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
 
   if (Math.hypot(moveX, moveY) > 0.05) {
     const len = Math.hypot(moveX, moveY);
-    player.pos.addScaledVector(forward, (-moveY / Math.max(1, len)) * speed * dt);
-    player.pos.addScaledVector(right, (moveX / Math.max(1, len)) * speed * dt);
-    if (now - state.lastStepTime > 490) {
+    const stepX = (forward.x * (-moveY) + right.x * moveX) / Math.max(1, len) * speed * dt;
+    const stepZ = (forward.z * (-moveY) + right.z * moveX) / Math.max(1, len) * speed * dt;
+
+    // Deslize suave nas paredes (testa X e Z separadamente!)
+    if (isWalkable(player.pos.x + stepX, player.pos.z)) player.pos.x += stepX;
+    if (isWalkable(player.pos.x, player.pos.z + stepZ)) player.pos.z += stepZ;
+
+    if (now - state.lastStepTime > 460) {
       state.lastStepTime = now;
       audio.playFootstep((Math.random() - 0.5) * 0.25);
     }
   }
 
-  player.pos.x = Math.max(-2.55, Math.min(2.55, player.pos.x));
-  player.pos.z = Math.max(-1.62, Math.min(2.55, player.pos.z));
+  // Evento cinematográfico no Corredor B: ao chegar perto de Z = -9.5, a luz pisca e a Criatura SOME!
+  if (state.chapter === 2 && !state.corridorScareDone && player.pos.z < -9.2) {
+    state.corridorScareDone = true;
+    state.tension = 0.72;
+    lCorr2.intensity = 0.0;
+    audio.playStinger();
+    triggerFlash(0.32);
+    state.cameraShake = 0.24;
+    figure.visible = false;
+    setTimeout(() => {
+      lCorr2.intensity = 3.0;
+    }, 650);
+    showSubtitle('LUCAS', 'Tinha alguém parado no meio do corredor... e sumiu quando a luz piscou!', 5.2);
+  }
 
+  // Piscada sutil na luz fluorescente do meio do Corredor B
+  if (state.corridorScareDone || state.chapter >= 2) {
+    lCorr2.intensity = Math.sin(now * 0.03) > 0.94 ? 0.5 : 3.0;
+  }
+
+  // Haste metálica vibrando no Anexo 4
+  if (foilBladeMesh) {
+    foilBladeMesh.rotation.z = Math.sin(now * 0.06) * 0.06;
+  }
+
+  // Telefone do console vibrando na Sala das Máquinas
+  if (state.phoneRinging && state.chapter === 4) {
+    consolePhoneAnchor.position.x = 0.45 + Math.sin(now * 0.09) * 0.015;
+  } else {
+    consolePhoneAnchor.position.x = 0.45;
+  }
+
+  // Tremor leve + câmera
   if (state.cameraShake > 0) state.cameraShake = Math.max(0, state.cameraShake - dt * 0.9);
   const sx = (Math.random() - 0.5) * state.cameraShake * 0.08;
   const sy = (Math.random() - 0.5) * state.cameraShake * 0.08;
   camera.position.set(player.pos.x + sx, player.pos.y + sy, player.pos.z);
   camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
 
-  if (state.fanOn) {
-    fanBlades.rotation.x += dt * 8.2;
-    foilBlade.rotation.z = Math.sin(now * 0.058) * 0.06;
-  } else if (state.step === 6 && !state.doorLocked) {
-    foilBlade.rotation.z = Math.sin(now * 0.095) * 0.14;
-  } else {
-    foilBlade.rotation.z *= 0.92;
-  }
-
-  phoneGroup.position.x = state.phoneRinging ? -0.42 + Math.sin(now * 0.09) * 0.014 : -0.42;
-
-  if (state.lampOn) {
-    lampLight.intensity = !state.doorLocked ? 2.6 + Math.sin(now * 0.025) * 1.1 : 3.4 + Math.sin(now * 0.008) * 0.18;
-  } else {
-    lampLight.intensity = 0.0;
-  }
-
+  // Bateria lenta para nunca frustrar explorando as 4 salas
   if (state.flashlightOn) {
-    state.battery = Math.max(0, state.battery - dt * 1.5);
-    if (state.battery === 0) {
-      state.flashlightOn = false;
-      flashlight.intensity = 0;
-      audio.playClick(200);
-    } else if (state.battery < 18) {
-      flashlight.intensity = Math.random() > 0.25 ? 3.5 : 0.8;
-    }
+    state.battery = Math.max(12, state.battery - dt * 0.35);
   }
-
   const bars = ui.batteryBars.querySelectorAll('.bar');
-  const lit = state.battery > 66 ? 3 : state.battery > 33 ? 2 : state.battery > 0 ? 1 : 0;
+  const lit = state.battery > 66 ? 3 : state.battery > 33 ? 2 : 1;
   bars.forEach((b, i) => b.classList.toggle('on', i < lit));
   ui.batteryBars.classList.toggle('low', state.battery <= 25);
 
-  const slots = ui.fuseIcons.querySelectorAll('.fuse-slot');
-  slots.forEach((s, i) => {
-    s.classList.toggle('installed', i < state.fusesInstalled);
-    s.classList.toggle('collected', i >= state.fusesInstalled && i < state.fusesCollected);
-  });
-
-  if (state.figurePendingStage > 0 && !isFigureInCenterView()) {
-    applyFigureStage(state.figurePendingStage);
-  }
   if (figure.visible) {
     figure.lookAt(player.pos.x, 0, player.pos.z);
   }
@@ -1831,14 +1592,13 @@ function animate(now) {
   let dreadIntensity = 0.0;
   if (figure.visible && isFigureInCenterView()) {
     const dist = figure.position.distanceTo(player.pos);
-    dreadIntensity = Math.max(0.45, Math.min(1.0, (4.4 - dist) / 2.6));
-  } else if (state.step === 6 && !state.doorLocked) {
-    dreadIntensity = 0.95;
-  } else if (state.phoneRinging && state.phoneStep === 3) {
-    dreadIntensity = 0.38;
+    dreadIntensity = Math.max(0.45, Math.min(1.0, (9.0 - dist) / 6.5));
+  } else if (state.chapter === 4 && player.pos.z < -30.5) {
+    dreadIntensity = 0.85;
   }
   audio.setDreadFrequency(dreadIntensity);
 
+  // Mini osciloscópio
   if (ui.hzScope) {
     const sc = ui.hzScope.getContext('2d');
     sc.fillStyle = 'rgba(6, 9, 8, 0.92)';
@@ -1855,13 +1615,10 @@ function animate(now) {
     sc.stroke();
   }
 
-  state.displayHz += (state.targetHz - state.displayHz) * Math.min(1, dt * 4);
-  ui.hz.textContent = state.displayHz.toFixed(2);
-
-  if (state.step === 6 && !state.doorLocked) {
-    state.act4Timer += dt;
-    if (state.act4Timer >= 4.2) openChoice();
-  }
+  // Nome da sala atual + Hz
+  state.displayHz += (state.targetHz - state.displayHz) * Math.min(1, dt * 3);
+  const currentRoom = getRoomLabel(player.pos.z, player.pos.x);
+  ui.roomName.innerHTML = `${currentRoom} • <span id="hud-hz">${state.displayHz.toFixed(2)}</span> Hz`;
 
   if (state.subtitleTimer > 0) {
     state.subtitleTimer -= dt;
