@@ -1339,7 +1339,7 @@ html, body {
 
 /* Evita 100% qualquer sobreposição quando Escondido ou com Rádio Antifase aberto! */
 #hud.hiding-active #subtitle-box {
-  bottom: 84px;
+  bottom: 96px;
   width: min(500px, 88%);
 }
 
