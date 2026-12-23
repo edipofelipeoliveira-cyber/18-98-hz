@@ -1507,6 +1507,118 @@ html, body {
   transform: translateY(1px);
 }
 
+/* =========================================================
+   9. V2.5: DERIVA DE FASE, BOTÃO RÁDIO & ANTIFASE AO VIVO
+   ========================================================= */
+.phase-badge {
+  font-family: var(--font-osd);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: var(--crt-green);
+}
+
+.phase-badge.phase-2 { color: var(--amber); }
+.phase-badge.phase-3 { color: var(--rust-bright); }
+.phase-badge.phase-4 { color: #ff4a3a; animation: blink 0.65s steps(2, start) infinite; }
+
+.touch-btn.radio-btn {
+  width: 88px;
+  height: 36px;
+  font-size: 10.5px;
+  color: #7ee2c8;
+  background: rgba(10, 24, 22, 0.86);
+}
+
+.touch-btn.radio-btn.ready-alert {
+  color: #ff9c78;
+  background: rgba(58, 16, 12, 0.92);
+  animation: blink 0.55s steps(2, start) infinite;
+}
+
+.touch-btn.radio-btn.cooling {
+  opacity: 0.56;
+  color: var(--bone-dim);
+}
+
+.antiphase-hud {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  width: min(320px, calc(100% - 220px));
+  padding: 8px 11px 7px;
+  z-index: 26;
+  pointer-events: auto;
+  display: grid;
+  gap: 4px;
+  background: rgba(6, 9, 9, 0.88);
+  border: 5px solid transparent;
+  border-image: url('./assets/ui_ps1/ui_sh1_frame_9slice.png') 6 fill stretch;
+  image-rendering: pixelated;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.92);
+}
+
+.ap-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.ap-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-title);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: #7ee2c8;
+  text-shadow: 1px 1px 0 #000;
+}
+
+.ap-deg {
+  font-family: var(--font-osd);
+  font-size: 11px;
+  color: var(--amber);
+}
+
+#antiphase-canvas {
+  width: 100%;
+  height: 34px;
+  background: #040706;
+  border: 2px solid #484239;
+  image-rendering: pixelated;
+  display: block;
+}
+
+.ap-lock-bar {
+  width: 100%;
+  height: 6px;
+  background: #121514;
+  border: 1px solid #4c463d;
+}
+
+.ap-lock-fill {
+  height: 100%;
+  width: 0%;
+  background: #67d8b5;
+  transition: width 0.06s linear;
+}
+
+.ap-status {
+  text-align: center;
+  font-family: var(--font-title);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: var(--bone);
+  text-shadow: 1px 1px 0 #000;
+}
+
+.ap-slider {
+  height: 20px;
+  margin: 0;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
