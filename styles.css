@@ -616,20 +616,134 @@ html, body {
   image-rendering: pixelated;
 }
 
-#objective-bar {
+#objective-panel {
   position: absolute;
   top: 66px;
   left: 12px;
   right: 12px;
-  padding: 5px 9px;
+  display: grid;
+  gap: 4px;
+}
+
+#objective-bar {
+  padding: 6px 9px;
   font-size: 11px;
-  letter-spacing: 0.08em;
-  background: rgba(6, 8, 9, 0.72);
+  letter-spacing: 0.06em;
+  background: rgba(6, 8, 9, 0.84);
   border-left: 3px solid var(--accent);
   color: var(--fg);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.35;
+}
+
+#objective-step {
+  color: var(--accent);
+  font-weight: bold;
+}
+
+#direction-guide {
+  align-self: start;
+  justify-self: start;
+  padding: 3px 8px;
+  font-family: var(--font-display);
+  font-size: 18px;
+  letter-spacing: 0.1em;
+  color: var(--ag-cyan);
+  background: rgba(6, 12, 16, 0.82);
+  border: 1px solid rgba(123, 227, 255, 0.42);
+}
+
+.mini-hud-btn {
+  pointer-events: auto;
+  padding: 3px 7px;
+  font-family: var(--font);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--fg);
+  background: rgba(8, 12, 14, 0.85);
+  border: 1px solid rgba(228, 223, 208, 0.45);
+  cursor: pointer;
+}
+
+.mini-hud-btn:active {
+  background: rgba(224, 184, 76, 0.28);
+}
+
+/* Modal de Documento (Caderno / Página Arrancada de Daniel) */
+.paper-doc-card {
+  width: 100%;
+  padding: 20px 18px;
+  background: linear-gradient(180deg, #211f18, #14130f);
+  border: 2px solid #8c7d5a;
+  box-shadow: 0 0 36px rgba(0, 0, 0, 0.94);
+  display: grid;
+  gap: 12px;
+  animation: slideUpPop 0.25s ease-out;
+}
+
+.doc-meta {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: #b8a882;
+}
+
+.doc-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 32px;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+}
+
+.doc-content {
+  font-size: 13px;
+  line-height: 1.65;
+  color: #ece4ce;
+  background: rgba(0, 0, 0, 0.34);
+  border-left: 3px solid var(--accent);
+  padding: 12px;
+  white-space: pre-line;
+}
+
+.notes-list {
+  display: grid;
+  gap: 8px;
+  max-height: 46dvh;
+  overflow-y: auto;
+}
+
+.note-entry {
+  padding: 8px 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border-left: 2px solid var(--accent);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--fg);
+}
+
+.note-entry b {
+  color: var(--accent);
+  display: block;
+  margin-bottom: 2px;
+}
+
+.science-box {
+  background: rgba(123, 227, 255, 0.06);
+  border: 1px solid rgba(123, 227, 255, 0.3);
+  padding: 10px 12px;
+  display: grid;
+  gap: 6px;
+  font-size: 11.5px;
+  line-height: 1.48;
+  color: var(--fg);
+}
+
+.science-box b {
+  color: var(--ag-cyan);
+}
+
+.ending-scroll {
+  max-height: 92dvh;
+  overflow-y: auto;
 }
 
 #crosshair {
@@ -689,7 +803,7 @@ html, body {
 #toast {
   position: absolute;
   left: 50%;
-  top: 100px;
+  top: 132px;
   transform: translateX(-50%);
   padding: 5px 11px;
   font-size: 11px;
