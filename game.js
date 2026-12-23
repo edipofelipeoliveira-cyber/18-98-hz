@@ -2220,6 +2220,7 @@ let foilBladeMesh = null;
 let breakerLedMesh = null;
 let keypadLedMesh = null;
 let safeLedMesh = null;
+let exitDoorLedMesh = null;
 let smBreakerALever = null;
 let smBreakerBLever = null;
 let smBreakerARestRot = new THREE.Euler();
@@ -2242,7 +2243,7 @@ const consolePhoneAnchor = new THREE.Group();
 consolePhoneAnchor.position.set(0.45, 1.06, -34.1);
 scene.add(consolePhoneAnchor);
 
-gltfLoader.load('./assets/models/complexo_anexo4_completo.glb', (gltf) => {
+gltfLoader.load('./assets/models/complexo_anexo4_completo.glb?v=30', (gltf) => {
   complexModel = gltf.scene;
   makePS1MaterialsInModel(complexModel);
   let fanHubMesh = null;
@@ -2262,6 +2263,15 @@ gltfLoader.load('./assets/models/complexo_anexo4_completo.glb', (gltf) => {
     if (o.name === 'Puz_Dan_SafeLED') {
       if (o.material) o.material = o.material.clone();
       safeLedMesh = o;
+    }
+    if (o.name === 'Door_A4_Exit_LED') {
+      if (o.material) o.material = o.material.clone();
+      exitDoorLedMesh = o;
+      setMeshTint(
+        exitDoorLedMesh,
+        state.puzzles.patioGateUnlocked ? 0x42e868 : 0xf2281e,
+        state.puzzles.patioGateUnlocked ? 0x28b84c : 0xd42218
+      );
     }
     if (o.name === 'Puz_SM_BreakerA_Lever') {
       if (o.material) o.material = o.material.clone();
@@ -2368,7 +2378,7 @@ addStoryTrigger('anexo_wall_fan', 'INTERRUPTOR DO VENTILADOR (PAREDE)', [-2.88, 
 addStoryTrigger('anexo_toolbox', 'CAIXA DE FERRAMENTAS', [-2.68, 0.92, -1.18], [0.52, 0.36, 0.42], 3.3, null, [-1.75, -1.15]);
 addStoryTrigger('anexo_lamp', 'ABAJUR DA MESA', [1.15, 1.24, 0.0], [0.24, 0.32, 0.24], 3.1, null, [0.35, 0.0]);
 addStoryTrigger('anexo_chair', 'CADEIRA DO ANEXO 4', [0.62, 0.52, 0.09], [0.54, 0.72, 0.54], 3.0, null, [-0.15, 0.35]);
-addStoryTrigger('anexo_exit_door', 'PORTA DE ENTRADA (PÁTIO)', [0.0, 1.25, 2.78], [1.2, 2.0, 0.45], 3.2, null, [0.0, 1.85]);
+addStoryTrigger('anexo_exit_door', 'PORTA DE ENTRADA / SAÍDA (TRAVADA)', [0.0, 1.25, 2.95], [1.3, 2.18, 0.35], 3.3, null, [0.0, 1.85]);
 
 // --- SALA 2: CORREDOR B & SALA DE DESCANSO DE DANIEL (9 pontos interativos!) ---
 addStoryTrigger('corridor_sign', 'PLACA DO SETOR ACÚSTICO', [1.18, 1.48, -7.8], [0.32, 0.55, 0.85], 3.2, null, [0.2, -7.8]);
@@ -4374,7 +4384,9 @@ function interactWith(t) {
     }
     p.patioGateUnlocked = true;
     setMeshGreen(patioRelayLedMesh);
+    setMeshGreen(exitDoorLedMesh);
     worldTargets.serv_gate_relay.userData.label = 'RELÉ DO PORTÃO (LIBERADO)';
+    worldTargets.anexo_exit_door.userData.label = 'PORTA DE SAÍDA — PÁTIO (LIBERADA)';
     audio.playSfx('breaker_clank', 0.94);
     audio.triggerHaptics([90, 40, 150], 100);
     triggerFlash(0.32);
@@ -4926,7 +4938,9 @@ function enterBuildingGameplay(saved = null) {
   carKeyMesh.visible = !p.hasCarKey;
   worldTargets.serv_patio_key.visible = !p.hasCarKey;
   worldTargets.serv_gate_relay.userData.label = p.patioGateUnlocked ? 'RELÉ DO PORTÃO (LIBERADO)' : 'RELÉ DO PORTÃO DO PÁTIO (TRAVADO)';
+  worldTargets.anexo_exit_door.userData.label = p.patioGateUnlocked ? 'PORTA DE SAÍDA — PÁTIO (LIBERADA)' : 'PORTA DE ENTRADA / SAÍDA (TRAVADA)';
   setMeshTint(patioRelayLedMesh, p.patioGateUnlocked ? 0x42e868 : 0xf2281e, p.patioGateUnlocked ? 0x28b84c : 0xd42218);
+  setMeshTint(exitDoorLedMesh, p.patioGateUnlocked ? 0x42e868 : 0xf2281e, p.patioGateUnlocked ? 0x28b84c : 0xd42218);
   updateAntiPhaseBtnUI();
   if (ventGrateMesh) ventGrateMesh.visible = !p.ventOpen;
   if (arTapeBoxMesh) arTapeBoxMesh.visible = !p.hasVhsTape;
