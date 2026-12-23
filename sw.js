@@ -1,16 +1,20 @@
-const CACHE_NAME = 'hz1898-v12-cache';
+const CACHE_NAME = 'hz1898-v20-cache';
 const CORE_ASSETS = [
   './',
   './index.html',
   './styles.css',
   './game.js',
   './manifest.json',
-  './assets/title_vertical_1898hz.jpg',
+  './assets/title_horizontal_1898hz.jpg',
   './assets/ui_ps1/ui_sh1_backdrop.png',
   './assets/ui_ps1/ui_sh1_divider.png',
   './assets/ui_ps1/ui_sh1_frame_9slice.png',
   './assets/ui_ps1/ui_sh1_panel_bar.png',
   './assets/ui_ps1/ui_sh1_select_glow.png',
+  './assets/ui_ps1/ico_crouch.png',
+  './assets/ui_ps1/ico_hide.png',
+  './assets/ui_ps1/ico_rotate.png',
+  './assets/ui_ps1/ico_radio.png',
   './assets/ui_ps1/icon_192.png',
 ];
 
