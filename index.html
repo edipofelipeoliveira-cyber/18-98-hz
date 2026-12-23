@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=27" />
+  <link rel="stylesheet" href="styles.css?v=28" />
   <script type="importmap">
     {
       "imports": {
@@ -55,29 +55,27 @@
     </div>
 
     <!-- ===================================================
-         1. TELA INICIAL HORIZONTAL 16:9 (SILENT HILL 1 / PS1)
+         1. TELA INICIAL 3D AO VIVO (CORREDOR PS1 + SILENT HILL 1)
          =================================================== -->
     <section id="title-screen" class="screen title-landscape active">
-      <div class="title-art-bg"></div>
-      <div class="resonance-echo" aria-hidden="true"></div>
+      <div class="title-scrim" aria-hidden="true"></div>
 
       <div class="vhs-topbar title-vhs-topbar">
-        <span>PLAY &nbsp; SP</span>
-        <span>NOV 14 1998 — 16:9 PS1</span>
+        <span>BLOCO C • NOV 14 1998</span>
       </div>
 
       <div class="title-body-grid">
-        <div class="title-left-spacer"></div>
-        <div class="title-menu-dock">
-          <div class="resonance-status">
-            <span class="dot blink"></span>
-            <span>COVENTRY 1998 — 18.98 Hz</span>
-          </div>
-          <div class="sh1-divider" aria-hidden="true"></div>
+        <div class="title-brand-col">
+          <div class="title-kicker"><span class="dot blink"></span> COVENTRY 1998 • RELATO ACÚSTICO</div>
+          <h1 class="title-wordmark" data-text="18.98 Hz">18.98<span class="hz-unit">Hz</span></h1>
+          <div class="sh1-divider subtle title-div" aria-hidden="true"></div>
+          <p class="title-tagline">A frequência que não devia ser ouvida.</p>
+        </div>
 
+        <nav class="title-menu-dock" aria-label="Menu principal">
           <button id="continue-btn" class="sh1-menu-btn primary hidden">
             <img class="px-ico cursor-blink" src="./assets/ui_ps1/ico_cursor.png" alt="" />
-            <span id="continue-btn-label">CONTINUAR (ATO 1/4)</span>
+            <span id="continue-btn-label">CONTINUAR</span>
           </button>
 
           <button id="start-btn" class="sh1-menu-btn primary">
@@ -85,18 +83,19 @@
             <span id="start-btn-label">INICIAR JOGO</span>
           </button>
 
-          <button id="audio-toggle-btn" class="sh1-menu-btn secondary">
-            <img class="px-ico" src="./assets/ui_ps1/ico_sound.png" alt="" />
-            <span id="audio-toggle-label">ATIVAR SOM 10-BIT E CHUVA</span>
+          <button id="title-options-btn" class="sh1-menu-btn secondary">
+            <img class="px-ico" src="./assets/ui_ps1/ico_notes.png" alt="" />
+            <span>OPÇÕES</span>
           </button>
 
-          <div class="sh1-divider subtle" aria-hidden="true"></div>
-          <div class="one-hand-note">
-            Use fones de ouvido e jogue no escuro.<br />
-            <span>Horizontal 16:9 • 2 Polegares ou Teclado + Mouse</span>
-          </div>
-        </div>
+          <button id="audio-toggle-btn" class="sh1-menu-btn secondary">
+            <img class="px-ico" src="./assets/ui_ps1/ico_sound.png" alt="" />
+            <span id="audio-toggle-label">SOM: ATIVAR</span>
+          </button>
+        </nav>
       </div>
+
+      <div class="title-footer-note">Use fones de ouvido no escuro • Horizontal 16:9</div>
     </section>
 
     <!-- ===================================================
@@ -212,35 +211,41 @@
     </section>
 
     <!-- ===================================================
-         4. HUD HORIZONTAL 16:9 ESTILO GRANNY + SILENT HILL 1
+         4. HUD LIMPO HORIZONTAL 16:9 (CONFIGURÁVEL: IMERSIVO / LIMPO / COMPLETO)
          =================================================== -->
-    <div id="hud" class="overlay-layer hidden">
+    <div id="hud" class="overlay-layer hud-clean hidden">
       <div class="hud-top">
         <div class="hud-top-left">
           <div class="vhs-stamp">
-            <span class="dot blink"></span> REC <span id="hud-clock">02:14:00</span> &nbsp;|&nbsp; <span id="phase-badge" class="phase-badge">FASE I</span> &nbsp;|&nbsp; <span id="room-name" class="hz-readout">ANEXO 4 — <span id="hud-hz">---</span></span>
+            <span class="hud-only-full"><span class="dot blink"></span> REC <span id="hud-clock">02:14:00</span> &nbsp;·&nbsp; </span>
+            <span id="room-name" class="hz-readout">ANEXO 4 — <span id="hud-hz">---</span></span>
+            <span class="hud-sep"> · </span>
+            <span id="phase-badge" class="phase-badge">FASE I</span>
           </div>
           <div id="objective-bar">
-            <span id="objective-step">ATO 1/4</span> &nbsp; <span id="objective-text">LEIA O LIVRO DE OCORRÊNCIAS</span>
-            <span id="direction-guide" class="dir-inline">À FRENTE</span>
+            <span id="objective-step" class="hud-only-full">ATO 1/4</span>
+            <span id="objective-text">Livro de ocorrências na mesa</span>
+            <span id="direction-guide" class="dir-inline">2.9m</span>
           </div>
         </div>
 
         <div class="hud-right">
           <div class="diegetic-row">
-            <button id="hud-mute-btn" class="mini-hud-btn" title="Silenciar ou ativar áudio">
-              <img class="px-ico" src="./assets/ui_ps1/ico_sound.png" alt="" />
-              <span id="hud-mute-label">SOM</span>
-            </button>
+            <div id="battery-bars" class="battery-icon hud-hide-immersive" title="Lanterna">
+              <span class="bar on"></span><span class="bar on"></span><span class="bar on"></span>
+            </div>
+            <span id="hud-battery" class="sr-only">100%</span>
+            <canvas id="hz-scope" class="hud-only-full" width="60" height="16"></canvas>
             <button id="notes-btn" class="mini-hud-btn" title="Diário do Plantão">
               <img class="px-ico" src="./assets/ui_ps1/ico_notes.png" alt="" />
               <span>NOTAS</span>
             </button>
-            <div id="battery-bars" class="battery-icon" title="Lanterna">
-              <span class="bar on"></span><span class="bar on"></span><span class="bar on"></span>
-            </div>
-            <span id="hud-battery" class="sr-only">100%</span>
-            <canvas id="hz-scope" width="76" height="20"></canvas>
+            <button id="hud-options-btn" class="mini-hud-btn" title="Configurações e Pausa">
+              <span>OPÇÕES</span>
+            </button>
+            <button id="hud-mute-btn" class="mini-hud-btn hidden" title="Silenciar">
+              <span id="hud-mute-label">SOM</span>
+            </button>
           </div>
           <div id="inventory-bar" class="inventory-bar"></div>
         </div>
@@ -410,6 +415,117 @@
     </section>
 
     <!-- ===================================================
+         6D. CONFIGURAÇÕES (QUALIDADE PS1, HUD, CONTROLES & ÁUDIO)
+         =================================================== -->
+    <section id="settings-modal" class="screen sh1-fullscreen hidden">
+      <div class="sh1-sheet wide-sheet settings-sheet">
+        <div class="notes-header-row">
+          <div>
+            <div class="sh1-kicker left-align">SISTEMA • 18.98 Hz</div>
+            <h2 class="sh1-title left-align">OPÇÕES</h2>
+          </div>
+          <div class="settings-top-actions">
+            <button id="settings-to-title-btn" class="sh1-menu-btn secondary compact hidden">MENU INICIAL</button>
+            <button id="settings-close-btn" class="sh1-menu-btn primary compact">CONCLUIR</button>
+          </div>
+        </div>
+        <div class="sh1-divider" aria-hidden="true"></div>
+
+        <div class="settings-grid">
+          <div class="settings-col">
+            <div class="sh1-sublabel">GRÁFICOS &amp; QUALIDADE</div>
+
+            <div class="opt-row">
+              <span class="opt-label">Resolução 3D</span>
+              <div class="opt-pills" id="opt-quality">
+                <button class="opt-pill" data-val="ps1">PS1</button>
+                <button class="opt-pill" data-val="med">PADRÃO</button>
+                <button class="opt-pill" data-val="high">NÍTIDO</button>
+                <button class="opt-pill" data-val="ultra">ALTA</button>
+              </div>
+            </div>
+
+            <div class="opt-row">
+              <span class="opt-label">Filtro VHS / CRT</span>
+              <div class="opt-pills" id="opt-vhs">
+                <button class="opt-pill" data-val="high">FORTE</button>
+                <button class="opt-pill" data-val="low">SUAVE</button>
+                <button class="opt-pill" data-val="off">OFF</button>
+              </div>
+            </div>
+
+            <div class="opt-row">
+              <span class="opt-label">Shader PS1 (15-bit)</span>
+              <div class="opt-pills" id="opt-ps1shader">
+                <button class="opt-pill" data-val="on">LIGADO</button>
+                <button class="opt-pill" data-val="off">OFF</button>
+              </div>
+            </div>
+
+            <div class="opt-row">
+              <span class="opt-label">Partículas 3D</span>
+              <div class="opt-pills" id="opt-particles">
+                <button class="opt-pill" data-val="on">LIGADO</button>
+                <button class="opt-pill" data-val="off">OFF</button>
+              </div>
+            </div>
+
+            <div class="opt-row">
+              <span class="opt-label">Brilho <b id="opt-brightness-val">100%</b></span>
+              <input id="opt-brightness" type="range" min="80" max="150" step="5" value="100" class="opt-range" />
+            </div>
+          </div>
+
+          <div class="settings-col">
+            <div class="sh1-sublabel">HUD, CONTROLES &amp; ÁUDIO</div>
+
+            <div class="opt-row">
+              <span class="opt-label">Estilo do HUD</span>
+              <div class="opt-pills" id="opt-hud">
+                <button class="opt-pill" data-val="immersive">IMERSIVO</button>
+                <button class="opt-pill" data-val="clean">LIMPO</button>
+                <button class="opt-pill" data-val="full">COMPLETO</button>
+              </div>
+            </div>
+
+            <div class="opt-row">
+              <span class="opt-label">Tamanho Botões</span>
+              <div class="opt-pills" id="opt-hudscale">
+                <button class="opt-pill" data-val="sm">P</button>
+                <button class="opt-pill" data-val="md">M</button>
+                <button class="opt-pill" data-val="lg">G</button>
+              </div>
+            </div>
+
+            <div class="opt-row">
+              <span class="opt-label">Botões na Tela</span>
+              <div class="opt-pills" id="opt-touch">
+                <button class="opt-pill" data-val="auto">AUTO</button>
+                <button class="opt-pill" data-val="always">SEMPRE</button>
+                <button class="opt-pill" data-val="hidden">OCULTO</button>
+              </div>
+            </div>
+
+            <div class="opt-row">
+              <span class="opt-label">Opacidade HUD <b id="opt-hudop-val">80%</b></span>
+              <input id="opt-hudop" type="range" min="35" max="100" step="5" value="80" class="opt-range" />
+            </div>
+
+            <div class="opt-row">
+              <span class="opt-label">Sensibilidade <b id="opt-sens-val">100%</b></span>
+              <input id="opt-sens" type="range" min="50" max="180" step="10" value="100" class="opt-range" />
+            </div>
+
+            <div class="opt-row">
+              <span class="opt-label">Volume <b id="opt-vol-val">75%</b></span>
+              <input id="opt-vol" type="range" min="0" max="100" step="5" value="75" class="opt-range" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================
          7. ESCOLHA FINAL (WIDESCREEN 2 COLUNAS)
          =================================================== -->
     <section id="choice-screen" class="screen sh1-fullscreen hidden">
@@ -482,6 +598,6 @@
     </section>
   </div>
 
-  <script type="module" src="game.js?v=27"></script>
+  <script type="module" src="game.js?v=28"></script>
 </body>
 </html>
