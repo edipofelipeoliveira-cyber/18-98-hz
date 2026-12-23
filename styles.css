@@ -146,6 +146,33 @@ html, body {
   background-size: cover;
 }
 
+.scene-fade {
+  position: absolute;
+  inset: 0;
+  z-index: 38;
+  background: #020304;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.85s ease;
+}
+
+.scene-fade.active {
+  opacity: 1;
+}
+
+.scene-fade-text {
+  font-family: var(--font-display);
+  font-size: 26px;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+  text-align: center;
+  padding: 0 20px;
+  text-shadow: 0 0 12px rgba(224, 184, 76, 0.35);
+}
+
 .hidden {
   display: none !important;
 }
@@ -906,6 +933,175 @@ html, body {
 #objective-step {
   color: var(--accent);
   font-weight: bold;
+}
+
+.hud-subrow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.inventory-bar {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.inv-chip {
+  padding: 2px 6px;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  background: rgba(224, 184, 76, 0.18);
+  border: 1px solid var(--accent);
+  color: var(--accent);
+}
+
+/* =========================================================
+   PUZZLES INTERATIVOS PS1 (TECLADO NUMÉRICO + SINTONIZADOR RÁDIO)
+   ========================================================= */
+.puzzle-card {
+  width: 100%;
+  max-width: 340px;
+  padding: 18px 16px;
+  background: linear-gradient(180deg, rgba(12, 16, 20, 0.97), rgba(6, 8, 10, 0.99));
+  border: 2px solid rgba(224, 184, 76, 0.55);
+  box-shadow: 0 12px 42px rgba(0, 0, 0, 0.95);
+  display: grid;
+  gap: 11px;
+}
+
+.puzzle-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 30px;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  line-height: 1;
+}
+
+.puzzle-hint {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.keypad-display {
+  padding: 10px 12px;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 36px;
+  letter-spacing: 0.24em;
+  color: var(--ok);
+  background: #040906;
+  border: 2px solid rgba(92, 214, 115, 0.45);
+  text-shadow: 0 0 10px rgba(92, 214, 115, 0.5);
+}
+
+.keypad-display.error {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.keypad-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.kp-key {
+  padding: 12px 0;
+  font-family: var(--font-display);
+  font-size: 28px;
+  color: var(--fg);
+  background: #14191f;
+  border: 2px solid rgba(228, 223, 208, 0.34);
+  cursor: pointer;
+}
+
+.kp-key:active {
+  transform: scale(0.95);
+  background: rgba(224, 184, 76, 0.28);
+}
+
+.kp-key.ok {
+  color: #071108;
+  background: var(--ok);
+  border-color: #b7ffbf;
+}
+
+.kp-key.alt {
+  color: #ff9c94;
+  border-color: rgba(212, 63, 54, 0.55);
+}
+
+.radio-face {
+  padding: 14px 12px;
+  background: #070b0a;
+  border: 2px solid rgba(224, 184, 76, 0.42);
+  display: grid;
+  gap: 10px;
+}
+
+.radio-readout {
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 44px;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+  text-shadow: 0 0 12px rgba(224, 184, 76, 0.45);
+  line-height: 0.95;
+}
+
+.radio-readout small {
+  font-size: 20px;
+  color: var(--muted);
+}
+
+.radio-signal-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.radio-bar-bg {
+  flex: 1;
+  height: 10px;
+  background: #121818;
+  border: 1px solid rgba(228, 223, 208, 0.25);
+}
+
+.radio-bar-fill {
+  height: 100%;
+  width: 8%;
+  background: var(--danger);
+  transition: width 0.08s linear, background 0.12s ease;
+}
+
+.radio-status {
+  text-align: center;
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  color: #ff8e84;
+  min-height: 18px;
+}
+
+.radio-slider {
+  width: 100%;
+  accent-color: var(--accent);
+  height: 28px;
+  cursor: pointer;
+}
+
+.radio-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--muted);
 }
 
 #direction-guide {
