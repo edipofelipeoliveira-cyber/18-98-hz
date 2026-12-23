@@ -62,6 +62,11 @@ const ui = {
   docTitle: $('doc-title'),
   docContent: $('doc-content'),
   docCloseBtn: $('doc-close-btn'),
+  mapBtn: $('map-btn'),
+  mapModal: $('map-modal'),
+  mapCloseBtn: $('map-close-btn'),
+  mapCanvas: $('map-2d-canvas'),
+  mapRoomReadout: $('map-room-readout'),
   notesBtn: $('notes-btn'),
   hudMuteBtn: $('hud-mute-btn'),
   hudMuteLabel: $('hud-mute-label'),
@@ -115,6 +120,7 @@ const ui = {
   optSens: $('opt-sens'),
   optSensVal: $('opt-sens-val'),
   optMonster: $('opt-monster'),
+  optGodMode: $('opt-godmode'),
   optVol: $('opt-vol'),
   optVolVal: $('opt-vol-val'),
   restartBtn: $('restart-btn'),
@@ -202,39 +208,78 @@ const state = {
     dossier: false,
   },
   puzzles: {
+    // Passo 1 & 2: Pátio -> Guarita -> Porta Principal
+    hasPortariaKey: false,
+    mainDoorOpen: false,
+    hasMap: false,
+    // Passo 3: Hall & Vestiário (2 Fusíveis 30A + Crachá 0148 + Corredor B)
     readAnexoBook: false,
     readBadge: false,
-    hasFuse: false,
+    hasFuse1: false,
+    hasFuse2: false,
     hasScrewdriver: false,
-    fuseInstalled: false,
+    fusesInstalled: 0,
     corridorUnlocked: false,
+    // Passo 4: Sala de Daniel (Rádio 89.4 MHz + Armário 372 + Cofre -> Cartão Bloqueado)
     readDanielPage: false,
     readDanielBoard: false,
     radioSolved: false,
     hasPortableRadio: false,
     checkedLockerAfterRadio: false,
-    hasArchiveKey: false,
+    hasBlockedCard: false,
+    // Passo 5: Enfermaria -> Cabine de Audiometria (Revalidar Cartão -> Arquivo!)
+    cardValidated: false,
     archiveUnlocked: false,
-    ventOpen: false,
-    servA4Open: false,
-    servCBOpen: false,
-    servSMOpen: false,
-    hasCarKey: false,
-    patioGateUnlocked: false,
-    exitDoorOpen: false,
-    patioWestOpen: false,
-    vestDanielOpen: false,
-    subCBOpen: false,
-    subServOpen: false,
-    danLabOpen: false,
-    labArchOpen: false,
-    westSMOpen: false,
-    corridorPowerOff: false,
+    // Passo 6: Arquivo (Fita VHS #04) -> Sala CFTV (Videocassete -> Subestação!)
     readArchiveDossier: false,
     hasVhsTape: false,
     vhsWatched: false,
+    // Passo 7: Oficina (Volante da Válvula) -> Subestação (Despressurizar -> Sala das Máquinas!)
+    hasValveWheel: false,
+    valveClosed: false,
+    // Passo 8: Sala das Máquinas (Disjuntores A & B -> Silêncio 0.00 Hz -> Celular Final)
     breakerA: false,
     breakerB: false,
+    // Sala Secreta: Cofre Acústico 1998 (Puzzle Difícil 3 Fragmentos: 18 + 98 + 48 = 189848!)
+    vaultClue1: false,
+    vaultClue2: false,
+    vaultClue3: false,
+    vaultUnlocked: false,
+    vaultMasterTaken: false,
+    // 2 Câmaras Secretas Camufladas na Parede (Sem Porta! Puzzle Oculto de 5 Passos + Revelação em Aberto!)
+    secStep1: false,
+    secStep2: false,
+    secStep3: false,
+    secStep4: false,
+    secWallAOpen: false,
+    hasResKey: false,
+    secWallBOpen: false,
+    secTruthFound: false,
+    // Rota de Fuga #2 (Carro de Daniel no Pátio — Final E)
+    hasCarKey: false,
+    patioGateUnlocked: false,
+    // Portas de interligação do Mega Complexo V5.0 & Luz do Corredor B
+    corridorPowerOff: false,
+    hallWestOpen: false,
+    hallEastOpen: false,
+    patioWestOpen: false,
+    vestInfirmOpen: false,
+    infirmDanielOpen: false,
+    infirmNorthOpen: false,
+    cbDanielOpen: false,
+    cbEastOpen: false,
+    labArchOpen: false,
+    labWestOpen: false,
+    archCftvOpen: false,
+    archMachCorOpen: false,
+    cftvOfficeOpen: false,
+    cftvSubOpen: false,
+    esOfficeOpen: false,
+    officeNorthOpen: false,
+    subNorthOpen: false,
+    machSouthOpen: false,
+    machWestOpen: false,
+    machEastOpen: false,
   },
 };
 
@@ -265,60 +310,66 @@ function resolvePortrait(speaker, explicitKey = null) {
 
 function updateObjectiveUI() {
   const p = state.puzzles;
-  let act = 1;
+  let step = 1;
   let txt = '';
-  if (!p.readAnexoBook) {
-    act = 1;
-    txt = 'Livro de ocorrências na mesa';
+  if (!p.hasPortariaKey) {
+    step = 1;
+    txt = 'Pegar Chave da Portaria (Guarita no Pátio)';
+  } else if (!p.mainDoorOpen) {
+    step = 2;
+    txt = 'Destrancar Porta Principal do Bloco C';
+  } else if (!p.hasFuse1) {
+    step = 3;
+    txt = 'Fusível #1 (Caixa Vermelha no Hall)';
+  } else if (!p.hasFuse2) {
+    step = 3;
+    txt = 'Fusível #2 (Armários do Vestiário Oeste)';
+  } else if ((p.fusesInstalled || 0) < 2) {
+    step = 3;
+    txt = `Instalar Fusíveis no Quadro do Hall (${p.fusesInstalled || 0}/2)`;
   } else if (!p.readBadge) {
-    act = 1;
-    txt = 'Crachá de Daniel na mesa';
-  } else if (!p.hasFuse) {
-    act = 1;
-    txt = 'Fusível 30A (bancada oeste)';
-  } else if (!p.fuseInstalled) {
-    act = 1;
-    txt = 'Instalar fusível no quadro';
+    step = 3;
+    txt = 'Ler Crachá de Daniel na mesa (PIN)';
   } else if (!p.corridorUnlocked) {
-    act = 1;
-    txt = 'PIN 0148 na porta do Corredor B';
-  } else if (!p.readDanielPage) {
-    act = 2;
-    txt = 'Página na Sala de Daniel';
-  } else if (!p.readDanielBoard) {
-    act = 2;
-    txt = 'Pôster acústico na parede';
+    step = 3;
+    txt = 'Digitar PIN 0148 no Corredor B';
   } else if (!p.radioSolved) {
-    act = 2;
-    txt = 'Sintonizar rádio (89.4 MHz)';
-  } else if (!p.checkedLockerAfterRadio && !p.hasArchiveKey) {
-    act = 2;
-    txt = 'Armário de Daniel (código)';
-  } else if (!p.hasArchiveKey) {
-    act = 2;
-    txt = 'Cofre na parede (372)';
-  } else if (!p.archiveUnlocked && !p.ventOpen) {
-    act = 2;
-    txt = 'Abrir Arquivo (chave ou duto)';
-  } else if (!p.hasVhsTape && !p.readArchiveDossier) {
-    act = 3;
-    txt = 'Vasculhar estantes do Arquivo';
+    step = 4;
+    txt = 'Sintonizar Rádio na Sala de Daniel (89.4 MHz)';
+  } else if (!p.checkedLockerAfterRadio && !p.hasBlockedCard) {
+    step = 4;
+    txt = 'Ver código do Cofre no Armário de Daniel';
+  } else if (!p.hasBlockedCard) {
+    step = 4;
+    txt = 'Abrir Cofre 372 (Cartão Magnético)';
+  } else if (!p.cardValidated) {
+    step = 5;
+    txt = 'Revalidar Cartão na Cabine de Audiometria';
+  } else if (!p.archiveUnlocked && !p.labArchOpen) {
+    step = 5;
+    txt = 'Destrancar Arquivo Analógico com Cartão';
   } else if (!p.hasVhsTape) {
-    act = 3;
-    txt = 'Fita VHS #04 (estante oeste)';
+    step = 6;
+    txt = 'Pegar Fita VHS #04 no Arquivo';
   } else if (!p.vhsWatched) {
-    act = 3;
-    txt = 'Inserir Fita #04 no monitor CRT';
+    step = 6;
+    txt = 'Assistir Fita VHS #04 na Sala CFTV';
+  } else if (!p.hasValveWheel) {
+    step = 7;
+    txt = 'Pegar Volante da Válvula na Oficina Leste';
+  } else if (!p.valveClosed) {
+    step = 7;
+    txt = 'Fechar Válvula de Pressão na Subestação';
   } else if (!p.breakerA || !p.breakerB) {
-    act = 4;
-    const rem = (!p.breakerA && !p.breakerB) ? 'disjuntores A e B' : !p.breakerA ? 'Disjuntor A (oeste)' : 'Disjuntor B (leste)';
-    txt = `Desligar ${rem}`;
+    step = 8;
+    const rem = (!p.breakerA && !p.breakerB) ? 'Disjuntores A e B' : !p.breakerA ? 'Disjuntor A (Oeste)' : 'Disjuntor B (Leste)';
+    txt = `Cortar ${rem} na Sala das Máquinas`;
   } else {
-    act = 4;
-    txt = 'Atender celular no console';
+    step = 8;
+    txt = 'Atender Celular no Console Central';
   }
-  state.chapter = act;
-  if (ui.objectiveStep) ui.objectiveStep.textContent = `ATO ${act}/4`;
+  state.chapter = step;
+  if (ui.objectiveStep) ui.objectiveStep.textContent = `PASSO ${step}/8`;
   if (ui.objective) ui.objective.textContent = txt;
   renderInventoryBar();
   if (state.inBuilding && state.mode !== 'ending' && state.mode !== 'title') {
@@ -326,7 +377,7 @@ function updateObjectiveUI() {
   }
 }
 
-const SAVE_KEY = 'hz1898_save_v25';
+const SAVE_KEY = 'hz1898_save_v50';
 
 function countSecretClues() {
   return Object.values(state.secretClues).filter(Boolean).length;
@@ -343,7 +394,7 @@ function markSecretClue(key, label) {
 function saveCheckpoint() {
   try {
     const payload = {
-      v: 25,
+      v: 50,
       chapter: state.chapter,
       phaseLevel: state.phaseLevel,
       elapsed: Math.floor(state.elapsed),
@@ -352,7 +403,7 @@ function saveCheckpoint() {
       corridorScareDone: state.corridorScareDone,
       puzzles: { ...state.puzzles },
       secretClues: { ...state.secretClues },
-      unlockedNotes: state.unlockedNotes.slice(0, 28),
+      unlockedNotes: state.unlockedNotes.slice(0, 32),
       pos: [Number(player.pos.x.toFixed(2)), Number(player.pos.z.toFixed(2))],
       yaw: Number(player.yaw.toFixed(2)),
     };
@@ -365,7 +416,7 @@ function loadSavedCheckpoint() {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
     const data = JSON.parse(raw);
-    if (!data || data.v !== 25 || !data.puzzles) return null;
+    if (!data || data.v !== 50 || !data.puzzles) return null;
     return data;
   } catch (_e) {
     return null;
@@ -383,7 +434,7 @@ function refreshTitleContinueBtn() {
   const saved = loadSavedCheckpoint();
   if (saved && ui.continueBtn) {
     ui.continueBtn.classList.remove('hidden');
-    if (ui.continueBtnLabel) ui.continueBtnLabel.textContent = `CONTINUAR (ATO ${saved.chapter || 1}/4)`;
+    if (ui.continueBtnLabel) ui.continueBtnLabel.textContent = `CONTINUAR (PASSO ${saved.chapter || 1}/8)`;
     if (ui.startBtnLabel) ui.startBtnLabel.textContent = 'NOVO JOGO';
   } else if (ui.continueBtn) {
     ui.continueBtn.classList.add('hidden');
@@ -393,20 +444,31 @@ function refreshTitleContinueBtn() {
 
 function renderInventoryBar() {
   if (!ui.inventoryBar) return;
+  const p = state.puzzles;
   const items = [];
-  if (state.puzzles.hasFuse && !state.puzzles.fuseInstalled) {
-    items.push({ ico: './assets/ui_ps1/ico_fuse.png', label: 'FUSÍVEL 30A' });
+  if (p.hasPortariaKey && !p.mainDoorOpen) {
+    items.push({ ico: './assets/ui_ps1/ico_key.png', label: 'CHAVE PORTARIA' });
   }
-  if (state.puzzles.hasScrewdriver && !state.puzzles.ventOpen) {
-    items.push({ ico: './assets/ui_ps1/ico_key.png', label: 'CHAVE FENDA' });
+  const ownedFuses = (p.hasFuse1 ? 1 : 0) + (p.hasFuse2 ? 1 : 0);
+  const unplacedFuses = Math.max(0, ownedFuses - (p.fusesInstalled || 0));
+  if (unplacedFuses > 0) {
+    items.push({ ico: './assets/ui_ps1/ico_fuse.png', label: `FUSÍVEL 30A (x${unplacedFuses})` });
   }
-  if (state.puzzles.hasArchiveKey && !state.puzzles.archiveUnlocked) {
-    items.push({ ico: './assets/ui_ps1/ico_key.png', label: 'CHAVE ARQUIVO' });
+  if (p.hasBlockedCard && !p.cardValidated) {
+    items.push({ ico: './assets/ui_ps1/ico_key.png', label: 'CARTÃO (BLOQ.)' });
+  } else if (p.cardValidated && !p.archiveUnlocked && !p.labArchOpen) {
+    items.push({ ico: './assets/ui_ps1/ico_key.png', label: 'CARTÃO ATIVO' });
   }
-  if (state.puzzles.hasVhsTape && !state.puzzles.vhsWatched) {
+  if (p.hasVhsTape && !p.vhsWatched) {
     items.push({ ico: './assets/ui_ps1/ico_vhs.png', label: 'FITA VHS #04' });
   }
-  if (state.puzzles.hasCarKey) {
+  if (p.hasValveWheel && !p.valveClosed) {
+    items.push({ ico: './assets/ui_ps1/ico_key.png', label: 'VOLANTE VÁLVULA' });
+  }
+  if (p.hasResKey && !p.secWallBOpen) {
+    items.push({ ico: './assets/ui_ps1/ico_key.png', label: 'PINO ESTRUTURAL' });
+  }
+  if (p.hasCarKey) {
     items.push({ ico: './assets/ui_ps1/ico_key.png', label: 'CHAVE CARRO' });
   }
   ui.inventoryBar.innerHTML = items
@@ -492,12 +554,12 @@ ui.notesBtn.addEventListener('click', () => {
   audio.playSfx('paper_rustle', 0.65);
   if (ui.notesProgress) {
     const p = state.puzzles;
-    const r1 = 'ANEXO 4';
-    const r2 = p.corridorUnlocked ? 'CORREDOR B' : '---';
-    const r3 = (p.archiveUnlocked || p.ventOpen) ? 'ARQUIVO' : '---';
-    const r4 = (p.vhsWatched || p.servSMOpen) ? 'MÁQUINAS' : '---';
-    const shortcuts = [p.ventOpen ? 'DUTO' : null, (p.servCBOpen || p.servA4Open || p.servSMOpen) ? 'SERVIÇO' : null].filter(Boolean).join('+');
-    ui.notesProgress.innerHTML = `<span>${r1} / ${r2} / ${r3} / ${r4}${shortcuts ? ' [' + shortcuts + ']' : ''}</span><span>INDÍCIOS: ${countSecretClues()}/5</span>`;
+    const r1 = p.mainDoorOpen ? 'HALL' : 'PÁTIO';
+    const r2 = p.corridorUnlocked ? 'CORR. B' : '---';
+    const r3 = p.cardValidated ? 'ARQUIVO' : '---';
+    const r4 = p.vhsWatched ? 'CFTV/SUB' : '---';
+    const r5 = p.valveClosed ? 'MÁQUINAS' : '---';
+    ui.notesProgress.innerHTML = `<span>${r1} / ${r2} / ${r3} / ${r4} / ${r5}</span><span>PASSO ${state.chapter}/8 • INDÍCIOS: ${countSecretClues()}/5</span>`;
   }
   ui.notesList.innerHTML = '';
   state.unlockedNotes.forEach((n) => {
@@ -514,6 +576,216 @@ ui.notesCloseBtn.addEventListener('click', () => {
   audio.playClick(540);
   state.mode = 'playing';
 });
+
+// ======================================================
+// 1B. MAPA 2D DE CIMA COLETÁVEL (PLANTA DO BLOCO C + RABISCOS DE DANIEL + POSIÇÃO AO VIVO!)
+// ======================================================
+function updateMapBtnUI() {
+  if (ui.mapBtn) ui.mapBtn.classList.toggle('hidden', !state.puzzles.hasMap);
+}
+
+function draw2DMap() {
+  const cv = ui.mapCanvas;
+  if (!cv) return;
+  const ctx = cv.getContext('2d');
+  const W = cv.width;
+  const H = cv.height;
+  const p = state.puzzles;
+
+  // Mapeamento horizontal widescreen:
+  // Mundo Z in [+16.5 (Sul / Pátio) .. -63.0 (Norte / Cofre Secreto)] -> Tela X [30 .. W-30]
+  // Mundo X in [-18.5 (Oeste) .. +17.5 (Leste)] -> Tela Y [26 .. H-26]
+  const toSX = (z) => 30 + ((16.5 - z) / 79.5) * (W - 60);
+  const toSY = (x) => 26 + ((x + 18.5) / 36.0) * (H - 52);
+
+  // Fundo papel envelhecido 1998 + grade técnica sutil
+  ctx.fillStyle = '#1b1812';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#252119';
+  ctx.fillRect(10, 10, W - 20, H - 20);
+
+  ctx.strokeStyle = 'rgba(186, 168, 128, 0.08)';
+  ctx.lineWidth = 1;
+  for (let gx = 20; gx < W - 15; gx += 24) {
+    ctx.beginPath(); ctx.moveTo(gx, 12); ctx.lineTo(gx, H - 12); ctx.stroke();
+  }
+  for (let gy = 20; gy < H - 15; gy += 24) {
+    ctx.beginPath(); ctx.moveTo(12, gy); ctx.lineTo(W - 12, gy); ctx.stroke();
+  }
+
+  // Lista de todas as 15 salas & corredores de ligação (Three.js x0, x1, z0, z1)
+  const rooms = [
+    // Corredores primeiro (fundo mais escuro)
+    { x0: -10.0, x1: -5.0,  z0: -1.4,  z1: 1.4,   fill: '#2c271e' },
+    { x0: -15.4, x1: -12.6, z0: -11.0, z1: -5.0,  fill: '#2c271e' },
+    { x0: -15.4, x1: -12.6, z0: -26.0, z1: -19.0, fill: '#2c271e' },
+    { x0: -3.6,  x1: -1.6,  z0: -16.4, z1: -13.6, fill: '#2c271e' },
+    { x0: -9.0,  x1: -5.5,  z0: -31.9, z1: -29.1, fill: '#2c271e' },
+    { x0: 5.5,   x1: 9.0,   z0: -30.4, z1: -27.6, fill: '#2c271e' },
+    { x0: 5.0,   x1: 14.4,  z0: -1.4,  z1: 1.4,   fill: '#2c271e' },
+    { x0: 11.6,  x1: 14.4,  z0: -11.0, z1: -1.4,  fill: '#2c271e' },
+    { x0: 1.6,   x1: 9.0,   z0: -16.4, z1: -13.6, fill: '#2c271e' },
+    { x0: 11.6,  x1: 14.4,  z0: -25.0, z1: -19.0, fill: '#2c271e' },
+    { x0: 11.6,  x1: 14.4,  z0: -36.0, z1: -33.0, fill: '#2c271e' },
+    { x0: -1.6,  x1: 1.6,   z0: -42.0, z1: -34.0, fill: '#2c271e' },
+    { x0: -15.4, x1: -12.6, z0: -49.4, z1: -35.0, fill: '#2c271e' },
+    { x0: -12.6, x1: -7.0,  z0: -49.4, z1: -46.6, fill: '#2c271e' },
+    { x0: 11.6,  x1: 14.4,  z0: -49.4, z1: -44.0, fill: '#2c271e' },
+    { x0: 7.0,   x1: 11.6,  z0: -49.4, z1: -46.6, fill: '#2c271e' },
+    // Salas principais
+    { name: 'PÁTIO',       x0: -16.0, x1: 12.0,  z0: 4.0,   z1: 16.0,  fill: '#23292c' },
+    { name: 'GUARITA',     x0: -15.2, x1: -10.6, z0: 10.6,  z1: 15.2,  fill: '#343026' },
+    { name: 'HALL ANEXO4', x0: -5.0,  x1: 5.0,   z0: -4.0,  z1: 4.0,   fill: '#3c3426' },
+    { name: 'VESTIÁRIO',   x0: -18.0, x1: -10.0, z0: -5.0,  z1: 4.0,   fill: '#2d3534' },
+    { name: 'ENFERMARIA',  x0: -18.0, x1: -10.0, z0: -19.0, z1: -11.0, fill: '#2c3936' },
+    { name: 'CORR. B',     x0: -1.6,  x1: 1.6,   z0: -24.0, z1: -4.0,  fill: '#2b323b' },
+    { name: 'DANIEL',      x0: -10.0, x1: -3.6,  z0: -19.0, z1: -11.0, fill: '#3c3227' },
+    { name: 'AUDIOMETRIA', x0: -18.0, x1: -9.0,  z0: -35.0, z1: -26.0, fill: '#27383a' },
+    { name: 'ARQUIVO',     x0: -5.5,  x1: 5.5,   z0: -34.0, z1: -24.0, fill: '#363327' },
+    { name: 'SALA CFTV',   x0: 9.0,   x1: 17.0,  z0: -33.0, z1: -25.0, fill: '#263638' },
+    { name: 'OFICINA',     x0: 9.0,   x1: 17.0,  z0: -19.0, z1: -11.0, fill: '#3a3026' },
+    { name: 'SUBESTAÇÃO',  x0: 9.0,   x1: 17.0,  z0: -44.0, z1: -36.0, fill: '#3a2d24' },
+    { name: 'MÁQUINAS',    x0: -7.0,  x1: 7.0,   z0: -54.0, z1: -42.0, fill: '#3f2622' },
+    { name: p.vaultUnlocked ? 'COFRE 1998' : '???', x0: -4.5, x1: 5.6, z0: -62.5, z1: -54.0, fill: p.vaultUnlocked ? '#36212c' : '#211c18', secret: !p.vaultUnlocked },
+  ];
+  // As 2 Câmaras Secretas camufladas na parede SÓ aparecem no Mapa 2D depois que o jogador descobre e abre cada parede falsa!
+  if (p.secWallAOpen) {
+    rooms.push({ name: 'OCULTA I', x0: -6.0, x1: -1.6, z0: -8.4, z1: -4.6, fill: '#3d1c22', secret: true });
+  }
+  if (p.secWallBOpen) {
+    rooms.push({ name: 'TURNO #07', x0: 1.6, x1: 6.2, z0: -21.0, z1: -17.0, fill: '#3d1c22', secret: true });
+  }
+
+  rooms.forEach((r) => {
+    const rx = toSX(r.z1);
+    const rw = toSX(r.z0) - rx;
+    const ry = toSY(r.x0);
+    const rh = toSY(r.x1) - ry;
+    ctx.fillStyle = r.fill;
+    ctx.fillRect(rx, ry, rw, rh);
+    ctx.strokeStyle = r.secret ? 'rgba(204, 72, 62, 0.65)' : '#b8a888';
+    ctx.lineWidth = r.name ? 1.5 : 1.0;
+    if (r.secret) ctx.setLineDash([4, 3]);
+    else ctx.setLineDash([]);
+    ctx.strokeRect(rx, ry, rw, rh);
+    ctx.setLineDash([]);
+    if (r.name) {
+      ctx.fillStyle = r.secret ? '#d45848' : '#dfd4ba';
+      ctx.font = 'bold 9px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(r.name, rx + rw * 0.5, ry + rh * 0.5 + 3);
+    }
+  });
+
+  // Portas principais (VERDE = aberta, VERMELHA = trancada)
+  const doors2d = [
+    [0, 4.0, p.mainDoorOpen],
+    [0, -4.0, p.corridorUnlocked],
+    [0, -24.0, p.archiveUnlocked],
+    [-9.0, -30.5, p.labArchOpen],
+    [13.0, -33.0, p.cftvSubOpen],
+    [0, -42.0, p.machSouthOpen],
+    [4.2, -54.0, p.vaultUnlocked],
+  ];
+  doors2d.forEach(([dx, dz, open]) => {
+    ctx.fillStyle = open ? '#5ee68a' : '#e04236';
+    ctx.fillRect(toSX(dz) - 3, toSY(dx) - 3, 6, 6);
+  });
+
+  // RABISCOS ENIGMÁTICOS DE DANIEL A CANETA VERMELHA (fazem sentido ao longo da investigação!)
+  ctx.save();
+  ctx.fillStyle = 'rgba(224, 74, 58, 0.88)';
+  ctx.font = 'italic 9px Georgia, serif';
+  ctx.textAlign = 'left';
+  const scribbles = [
+    [11.0,  -9.0, '00:15 - ninguém entrou'],
+    [ 1.5,   5.4, '01:48? o ferro treme'],
+    [-2.5, -17.8, '30A no armário'],
+    [-14.0,  2.2, 'NÃO OLHE P/ TRÁS'],
+    [-16.2, -9.8, '89.4 / 372'],
+    [-16.5, -17.8, 'frag.I: 18?'],
+    [-33.5, -17.6, 'eles ouvem (98)'],
+    [-28.5, -4.8, 'fita 04'],
+    [-27.5, 16.5, 'congela se olhar'],
+    [-16.5, 16.4, 'tirei o volante'],
+    [-58.8,  6.2, p.vaultUnlocked ? 'SALA ZERO ABERTA!' : 'cofre: __ __ 48?'],
+  ];
+  scribbles.forEach(([sz, sx, txt]) => {
+    ctx.fillText(txt, toSX(sz), toSY(sx));
+  });
+  ctx.restore();
+
+  // Objetivo atual (círculo âmbar)
+  const goal = getCurrentGoalObject();
+  if (goal) {
+    const gx = toSX(goal.position.z);
+    const gy = toSY(goal.position.x);
+    ctx.strokeStyle = '#f2be4c';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(gx, gy, 7, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#f2be4c';
+    ctx.beginPath();
+    ctx.arc(gx, gy, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Jogador (seta verde mostrando posição exata e para onde Lucas está olhando!)
+  const px = toSX(player.pos.z);
+  const py = toSY(player.pos.x);
+  // Forward em Three.js: (-sin(yaw), -cos(yaw)) -> em tela: dSX = +cos(yaw), dSY = -sin(yaw)
+  const ang = Math.atan2(-Math.sin(player.yaw), Math.cos(player.yaw));
+  ctx.save();
+  ctx.translate(px, py);
+  ctx.rotate(ang);
+  ctx.fillStyle = '#6cff9b';
+  ctx.strokeStyle = '#08120c';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(9, 0);
+  ctx.lineTo(-6, -5.5);
+  ctx.lineTo(-3, 0);
+  ctx.lineTo(-6, 5.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // Bússola simples N / S / O / L
+  ctx.fillStyle = '#9c8f78';
+  ctx.font = 'bold 9px monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('← SUL (PÁTIO)     NORTE (MÁQUINAS / COFRE) →', 18, H - 14);
+  if (ui.mapRoomReadout) {
+    ui.mapRoomReadout.textContent = `VOCÊ ESTÁ EM: ${getRoomLabel(player.pos.z, player.pos.x)}`;
+  }
+}
+
+function openMapModal() {
+  if (!state.puzzles.hasMap) {
+    audio.playErrorBuzz();
+    showToast('VOCÊ AINDA NÃO ENCONTROU A PLANTA DO BLOCO C');
+    return;
+  }
+  if (state.mode !== 'playing') return;
+  cancelAutoWalk();
+  closeAntiPhaseTuner();
+  state.mode = 'map';
+  draw2DMap();
+  if (ui.mapModal) ui.mapModal.classList.remove('hidden');
+  audio.playSfx('paper_rustle', 0.72);
+}
+
+function closeMapModal() {
+  if (state.mode !== 'map') return;
+  if (ui.mapModal) ui.mapModal.classList.add('hidden');
+  audio.playSfx('paper_rustle', 0.5);
+  state.mode = 'playing';
+}
+
+if (ui.mapBtn) bindTap(ui.mapBtn, openMapModal);
+if (ui.mapCloseBtn) ui.mapCloseBtn.addEventListener('click', closeMapModal);
 
 // ======================================================
 // 2. GRANULAÇÃO VHS PROCEDURAL EM TEMPO REAL
@@ -2120,99 +2392,107 @@ const driveRainPoints = new THREE.Points(
 driveScene.add(driveRainPoints);
 
 // ======================================================
-// 6. CENA B: COMPLEXO COMPLETO DE 4 SALAS + PUZZLES (complexo_anexo4_completo.glb)
+// 6. CENA B: MEGA COMPLEXO V5.0 (15 SALAS + 12 CORREDORES + COFRE SECRETO 1998!)
 // ======================================================
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x040608);
-scene.fog = new THREE.Fog(0x050709, 2.2, 13.5);
+scene.fog = new THREE.Fog(0x050709, 2.8, 16.5);
 
 const player = {
-  pos: new THREE.Vector3(-0.6, 1.52, 1.85),
-  yaw: -0.45,
-  pitch: -0.06,
+  pos: new THREE.Vector3(-2.4, 1.52, 10.2),
+  yaw: 0.05,
+  pitch: -0.05,
 };
 
-const ambient = new THREE.AmbientLight(0x222c38, 0.13);
+const ambient = new THREE.AmbientLight(0x222c38, 0.14);
 scene.add(ambient);
 
-const lAnexo = new THREE.PointLight(0xffcb66, 2.1, 5.6, 1.7);
-lAnexo.position.set(1.15, 1.4, 0.0);
-scene.add(lAnexo);
+// Iluminação V5.0 em todas as 15 salas + pátio chuvoso + Cofre Secreto 1998!
+const lPatioLampA = new THREE.PointLight(0xffcf82, 2.7, 13.5, 1.4);
+lPatioLampA.position.set(-0.78, 3.55, 11.5);
+const lPatioLampB = new THREE.PointLight(0xffcf82, 2.5, 13.5, 1.4);
+lPatioLampB.position.set(9.42, 3.55, 7.2);
+const lPatioHazard = new THREE.PointLight(0xff8c1a, 3.0, 7.8, 1.5);
+lPatioHazard.position.set(5.2, 1.15, 10.2);
+const lLucasCar = new THREE.PointLight(0xffe5aa, 2.0, 7.5, 1.6);
+lLucasCar.position.set(-4.2, 0.85, 7.2);
+const lGuarita = new THREE.PointLight(0x74c2a8, 1.5, 6.4, 1.6);
+lGuarita.position.set(-12.9, 2.35, 12.9);
 
-const lCorr1 = new THREE.PointLight(0x7ca6dc, 1.25, 6.8, 1.7);
-lCorr1.position.set(0, 2.55, -6.2);
-const lCorr2 = new THREE.PointLight(0x7ca6dc, 1.15, 6.5, 1.7);
-lCorr2.position.set(0, 2.55, -11.5);
-const lCorr3 = new THREE.PointLight(0x7ca6dc, 0.45, 5.8, 1.8);
-lCorr3.position.set(0, 2.55, -17.2);
-const lDaniel = new THREE.PointLight(0xcab77b, 1.45, 5.4, 1.7);
-lDaniel.position.set(-5.2, 2.3, -13.3);
-scene.add(lCorr1, lCorr2, lCorr3, lDaniel);
+const lAnexo = new THREE.PointLight(0xffcb66, 2.4, 9.8, 1.5);
+lAnexo.position.set(1.6, 2.35, 0.2);
+const lHallWest = new THREE.PointLight(0x96a8bc, 1.35, 8.0, 1.6);
+lHallWest.position.set(-3.2, 2.45, -2.0);
 
-const lArchive = new THREE.PointLight(0x4be69c, 1.85, 6.2, 1.6);
-lArchive.position.set(1.15, 1.35, -26.0);
-const lArchiveTop = new THREE.PointLight(0x527468, 0.45, 6.5, 1.8);
-lArchiveTop.position.set(0, 2.6, -24.5);
-scene.add(lArchive, lArchiveTop);
+const lVest = new THREE.PointLight(0x88b4b8, 1.55, 9.6, 1.6);
+lVest.position.set(-14.0, 2.55, -0.5);
+const lInfirm = new THREE.PointLight(0x90d0c2, 1.65, 9.6, 1.6);
+lInfirm.position.set(-14.0, 2.55, -15.0);
 
-const lMachRed = new THREE.PointLight(0xff2c24, 3.4, 10.5, 1.5);
-lMachRed.position.set(0, 3.45, -37.2);
-const lMachConsole = new THREE.PointLight(0x648fc4, 1.15, 5.6, 1.7);
-lMachConsole.position.set(0, 1.85, -34.1);
-scene.add(lMachRed, lMachConsole);
+const lCorr1 = new THREE.PointLight(0x7ca6dc, 1.45, 8.5, 1.6);
+lCorr1.position.set(0.0, 2.75, -7.5);
+const lCorr2 = new THREE.PointLight(0x7ca6dc, 1.35, 8.5, 1.6);
+lCorr2.position.set(0.0, 2.75, -14.5);
+const lCorr3 = new THREE.PointLight(0x7ca6dc, 0.95, 8.5, 1.6);
+lCorr3.position.set(0.0, 2.75, -21.0);
 
-// Iluminação V3.2: Zonas sem energia reais (Duto + Corredor de Serviço Leste exigem lanterna!)
-const lVent = new THREE.PointLight(0x5ca88e, 0.42, 5.8, 1.8);
-lVent.position.set(-3.10, 1.08, -18.25);
-const lServ1 = new THREE.PointLight(0xc96c38, 0.72, 7.2, 1.7);
-lServ1.position.set(5.40, 2.35, -4.5);
-const lServ2 = new THREE.PointLight(0xc96c38, 0.62, 7.0, 1.7);
-lServ2.position.set(5.40, 2.35, -16.5);
-const lServ3 = new THREE.PointLight(0xc96c38, 0.72, 7.2, 1.7);
-lServ3.position.set(5.40, 2.35, -28.0);
-// Iluminação V4.0: Pátio Externo (poste + pisca-alerta do carro + Guarita), Subestação, Vestiário, Lab Audiometria e Corredor Norte-Oeste!
-const lPatioLamp = new THREE.PointLight(0xffcf82, 2.1, 11.0, 1.5);
-lPatioLamp.position.set(-2.05, 3.45, 9.80);
-const lPatioHazard = new THREE.PointLight(0xff8c1a, 2.6, 6.2, 1.6);
-lPatioHazard.position.set(1.85, 1.20, 9.55);
-const lGuarita = new THREE.PointLight(0x74c2a8, 1.15, 5.4, 1.7);
-lGuarita.position.set(-6.28, 2.15, 10.90);
-const lSub = new THREE.PointLight(0xe08240, 1.30, 7.2, 1.6);
-lSub.position.set(3.10, 2.40, -6.95);
-const lVest = new THREE.PointLight(0x88b4b8, 1.05, 7.6, 1.7);
-lVest.position.set(-5.40, 2.40, -4.05);
-const lLab = new THREE.PointLight(0x56d8b0, 1.35, 7.4, 1.6);
-lLab.position.set(-5.82, 2.40, -20.10);
-const lWestCorr = new THREE.PointLight(0xc96c38, 0.72, 7.2, 1.7);
-lWestCorr.position.set(-6.08, 2.40, -29.65);
-scene.add(lVent, lServ1, lServ2, lServ3, lPatioLamp, lPatioHazard, lGuarita, lSub, lVest, lLab, lWestCorr);
+const lDaniel = new THREE.PointLight(0xd6be7c, 1.75, 8.5, 1.6);
+lDaniel.position.set(-6.8, 2.50, -15.0);
+const lLab = new THREE.PointLight(0x56d8b0, 1.75, 10.2, 1.6);
+lLab.position.set(-13.5, 2.65, -30.5);
+const lArchive = new THREE.PointLight(0x76c89c, 1.75, 11.2, 1.6);
+lArchive.position.set(0.0, 2.65, -29.0);
+const lCftv = new THREE.PointLight(0x4ee6c0, 1.90, 9.8, 1.6);
+lCftv.position.set(13.4, 2.55, -29.0);
+const lOffice = new THREE.PointLight(0xd99452, 1.65, 9.8, 1.6);
+lOffice.position.set(13.0, 2.60, -15.0);
+const lSub = new THREE.PointLight(0xe08240, 1.65, 9.8, 1.6);
+lSub.position.set(13.0, 2.85, -40.0);
 
-// Chuva 3D caindo ao vivo no Pátio Externo atrás da porta de aço!
-const PATIO_RAIN_COUNT = 180;
+const lMachRed = new THREE.PointLight(0xff2c24, 4.6, 15.5, 1.4);
+lMachRed.position.set(0.0, 4.2, -52.0);
+const lMachConsole = new THREE.PointLight(0x648fc4, 1.85, 10.5, 1.6);
+lMachConsole.position.set(0.0, 2.4, -47.2);
+const lVault = new THREE.PointLight(0x52e0d0, 2.1, 10.5, 1.5);
+lVault.position.set(0.5, 2.75, -58.5);
+const lSecA = new THREE.PointLight(0xe88b48, 1.6, 6.2, 1.6);
+lSecA.position.set(-3.8, 2.25, -6.5);
+const lSecB = new THREE.PointLight(0xd93838, 1.8, 6.6, 1.6);
+lSecB.position.set(3.8, 2.25, -19.0);
+
+scene.add(
+  lPatioLampA, lPatioLampB, lPatioHazard, lLucasCar, lGuarita,
+  lAnexo, lHallWest, lVest, lInfirm,
+  lCorr1, lCorr2, lCorr3, lDaniel, lLab, lArchive, lCftv, lOffice, lSub,
+  lMachRed, lMachConsole, lVault, lSecA, lSecB
+);
+
+// Chuva 3D caindo ao vivo em todo o Pátio Externo V5.0 (28m x 12m)!
+const PATIO_RAIN_COUNT = 260;
 const patioRainPos = new Float32Array(PATIO_RAIN_COUNT * 3);
 for (let i = 0; i < PATIO_RAIN_COUNT; i++) {
-  patioRainPos[i * 3] = -8.0 + Math.random() * 12.0;
-  patioRainPos[i * 3 + 1] = 0.2 + Math.random() * 4.8;
-  patioRainPos[i * 3 + 2] = 3.2 + Math.random() * 10.2;
+  patioRainPos[i * 3] = -16.0 + Math.random() * 28.0;
+  patioRainPos[i * 3 + 1] = 0.2 + Math.random() * 5.0;
+  patioRainPos[i * 3 + 2] = 4.0 + Math.random() * 12.0;
 }
 const patioRainGeo = new THREE.BufferGeometry();
 patioRainGeo.setAttribute('position', new THREE.BufferAttribute(patioRainPos, 3));
 const patioRainPoints = new THREE.Points(
   patioRainGeo,
-  new THREE.PointsMaterial({ color: 0xaec4db, size: 0.045, transparent: true, opacity: 0.58 })
+  new THREE.PointsMaterial({ color: 0xaec4db, size: 0.048, transparent: true, opacity: 0.62 })
 );
 scene.add(patioRainPoints);
 
 const beaconLight = new THREE.PointLight(0x7be3ff, 1.8, 3.2, 1.6);
 scene.add(beaconLight);
 
-// Poeira industrial 3D flutuando no cone da lanterna nas 4 salas (vibra sob 18.98 Hz!)
-const DUST_COUNT = 115;
+// Poeira industrial 3D flutuando no interior do complexo (vibra sob 18.98 Hz!)
+const DUST_COUNT = 150;
 const dustPos = new Float32Array(DUST_COUNT * 3);
 for (let i = 0; i < DUST_COUNT; i++) {
-  dustPos[i * 3] = (Math.random() - 0.5) * 8.0;
-  dustPos[i * 3 + 1] = 0.35 + Math.random() * 2.3;
-  dustPos[i * 3 + 2] = 2.4 - Math.random() * 40.5;
+  dustPos[i * 3] = -17.0 + Math.random() * 34.0;
+  dustPos[i * 3 + 1] = 0.35 + Math.random() * 2.4;
+  dustPos[i * 3 + 2] = 3.8 - Math.random() * 64.0;
 }
 const dustGeo = new THREE.BufferGeometry();
 dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
@@ -2233,30 +2513,30 @@ floorTapMarker.position.y = 0.03;
 floorTapMarker.visible = false;
 scene.add(floorTapMarker);
 
-// V3.2: Lanterna Industrial PS1 de duplo foco (facho principal 18.5m + aura próxima + cone volumétrico + modelo 3D!)
-const FLASHLIGHT_BASE_INTENSITY = 9.2;
-const FLASHLIGHT_FILL_INTENSITY = 1.45;
-const flashlight = new THREE.SpotLight(0xfff1cc, FLASHLIGHT_BASE_INTENSITY, 18.5, Math.PI / 5.2, 0.44, 1.25);
+// V5.0: Lanterna PS1 PURA low-res (SEM MÃO/BRAÇO!) + duplo foco 18.5m + cone volumétrico!
+const FLASHLIGHT_BASE_INTENSITY = 9.4;
+const FLASHLIGHT_FILL_INTENSITY = 1.5;
+const flashlight = new THREE.SpotLight(0xfff1cc, FLASHLIGHT_BASE_INTENSITY, 19.0, Math.PI / 5.2, 0.44, 1.22);
 flashlight.position.set(0.18, -0.14, -0.25);
 flashlight.target.position.set(0, -0.04, -5.0);
 camera.add(flashlight);
 camera.add(flashlight.target);
 
-const flashlightFill = new THREE.PointLight(0xffe6b0, FLASHLIGHT_FILL_INTENSITY, 3.6, 1.8);
+const flashlightFill = new THREE.PointLight(0xffe6b0, FLASHLIGHT_FILL_INTENSITY, 3.8, 1.8);
 flashlightFill.position.set(0.20, -0.16, -0.58);
 camera.add(flashlightFill);
 
-const handRimLight = new THREE.PointLight(0x8899aa, 0.24, 1.05, 2.0);
+const handRimLight = new THREE.PointLight(0x8899aa, 0.28, 1.05, 2.0);
 handRimLight.position.set(-0.08, 0.08, -0.16);
 camera.add(handRimLight);
 
 const playerHandGroup = new THREE.Group();
 const torchRig = new THREE.Group();
-torchRig.position.set(0.24, -0.22, -0.44);
+torchRig.position.set(0.24, -0.22, -0.42);
 torchRig.rotation.set(0.03, 0.14, -0.02);
 playerHandGroup.add(torchRig);
 
-// Cone volumétrico sutil de poeira iluminada saindo exatamente da lente da lanterna
+// Cone volumétrico sutil de poeira iluminada saindo exatamente da lente da lanterna pura PS1
 const torchBeamMat = new THREE.MeshBasicMaterial({
   color: 0xffecc0,
   transparent: true,
@@ -2265,21 +2545,21 @@ const torchBeamMat = new THREE.MeshBasicMaterial({
   blending: THREE.AdditiveBlending,
   side: THREE.DoubleSide,
 });
-const torchBeamCone = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.42, 2.2, 10, 1, true), torchBeamMat);
+const torchBeamCone = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.42, 2.2, 10, 1, true), torchBeamMat);
 torchBeamCone.rotation.x = Math.PI / 2;
-torchBeamCone.position.set(-0.029, 0.004, -1.27);
+torchBeamCone.position.set(0.0, 0.0, -1.26);
 torchRig.add(torchBeamCone);
 
 let torchLensMesh = null;
 let torchSwitchMesh = null;
 let torchSwitchRestZ = 0;
 let torchClickKick = 0;
-let torchPrevYaw = -0.45;
-let torchPrevPitch = -0.06;
+let torchPrevYaw = 0.05;
+let torchPrevPitch = -0.05;
 let torchSwayX = 0;
 let torchSwayY = 0;
 
-gltfLoader.load('./assets/models/prop_lanterna_ps1.glb?v=33', (gltf) => {
+gltfLoader.load('./assets/models/prop_lanterna_ps1.glb?v=50', (gltf) => {
   const m = gltf.scene;
   m.traverse((o) => {
     if (!o.isMesh || !o.material) return;
@@ -2305,93 +2585,102 @@ scene.add(camera);
 
 let complexModel = null;
 const giantFanPivot = new THREE.Group();
-giantFanPivot.position.set(0, 2.0, -38.58);
+giantFanPivot.position.set(0, 2.40, -53.42);
 scene.add(giantFanPivot);
 let giantFanBlades = [];
 let foilBladeMesh = null;
-let breakerLedMesh = null;
+let mainDoorLedMesh = null;
+let patioGateLedMesh = null;
+let breakerLed1Mesh = null;
+let breakerLed2Mesh = null;
 let keypadLedMesh = null;
 let safeLedMesh = null;
-let exitDoorLedMesh = null;
-let patioGateLedMesh = null;
+let labCardLedMesh = null;
+let cftvVcrLedMesh = null;
+let subValveLedMesh = null;
 let subPowerLedMesh = null;
+let subGateLedMesh = null;
+let vaultLedMesh = null;
+let vaultMasterTapeMesh = null;
+let secWallAPanel = null;
+let secWallBPanel = null;
+let secAResKeyMesh = null;
+let secBTape07Mesh = null;
 let smBreakerALever = null;
 let smBreakerBLever = null;
 let smBreakerARestRot = new THREE.Euler();
 let smBreakerBRestRot = new THREE.Euler();
 let arTapeBoxMesh = null;
-let ventGrateMesh = null;
-let doorA4Leaf = null;
-let doorArchLeaf = null;
-let doorMachLeaf = null;
-let doorServA4Leaf = null;
-let doorServCBLeaf = null;
-let doorServSMLeaf = null;
-let doorExitLeaf = null;
-let doorPatioWestLeaf = null;
-let doorVestDanielLeaf = null;
-let doorSubCBLeaf = null;
-let doorSubServLeaf = null;
-let doorDanLabLeaf = null;
-let doorLabArchLeaf = null;
-let doorWestSMLeaf = null;
-const doorTargets = {
-  a4: 0, arch: 0, mach: 0, servA4: 0, servCB: 0, servSM: 0,
-  exit: 0, patioWest: 0, vestDaniel: 0, subCB: 0, subServ: 0, danLab: 0, labArch: 0, westSM: 0,
+let valveWheelMeshes = [];
+
+// Todas as 24 portas hinged do Mega Complexo V5.0 (incluindo Porta Blindada do Cofre Secreto 1998!)
+const DOOR_NODE_MAP = {
+  Door_Main_Entry_Leaf: 'mainEntry',
+  Door_Hall_CorrB_Leaf: 'hallCorrB',
+  Door_Hall_WestLink_Leaf: 'hallWest',
+  Door_Hall_EastLink_Leaf: 'hallEast',
+  Door_Patio_West_Leaf: 'patioWest',
+  Door_Vest_Infirm_Leaf: 'vestInfirm',
+  Door_Infirm_Daniel_Leaf: 'infirmDaniel',
+  Door_Infirm_North_Leaf: 'infirmNorth',
+  Door_CB_Daniel_Leaf: 'cbDaniel',
+  Door_CB_EastLink_Leaf: 'cbEast',
+  Door_CB_Archive_Leaf: 'cbArchive',
+  Door_Lab_ArchLink_Leaf: 'labArch',
+  Door_Lab_WestCorr_Leaf: 'labWest',
+  Door_Arch_CFTV_Leaf: 'archCftv',
+  Door_Arch_MachCor_Leaf: 'archMachCor',
+  Door_CFTV_Office_Leaf: 'cftvOffice',
+  Door_CFTV_Sub_Leaf: 'cftvSub',
+  Door_ES_Office_Leaf: 'esOffice',
+  Door_Office_North_Leaf: 'officeNorth',
+  Door_Sub_North_Leaf: 'subNorth',
+  Door_Mach_South_Leaf: 'machSouth',
+  Door_Mach_West_Leaf: 'machWest',
+  Door_Mach_East_Leaf: 'machEast',
+  Door_Secret_Vault_Leaf: 'secretVault',
 };
+const doorLeaves = {};
+const doorTargets = {};
+Object.values(DOOR_NODE_MAP).forEach((k) => { doorTargets[k] = 0; });
 
 const anexoPhoneAnchor = new THREE.Group();
-anexoPhoneAnchor.position.set(1.75, 0.865, 0.05);
+anexoPhoneAnchor.position.set(3.25, 0.855, 0.55);
 scene.add(anexoPhoneAnchor);
 
 const consolePhoneAnchor = new THREE.Group();
-consolePhoneAnchor.position.set(0.45, 1.06, -34.1);
+consolePhoneAnchor.position.set(0.45, 1.06, -48.0);
 scene.add(consolePhoneAnchor);
 
-gltfLoader.load('./assets/models/complexo_anexo4_completo.glb?v=40', (gltf) => {
+gltfLoader.load('./assets/models/complexo_anexo4_completo.glb?v=50', (gltf) => {
   complexModel = gltf.scene;
   makePS1MaterialsInModel(complexModel);
   let fanHubMesh = null;
   complexModel.traverse((o) => {
-    if (o.name === 'A4_Phone' || o.name === 'SM_Phone') o.visible = false;
     if (o.name && o.name.startsWith('SM_FanBlade')) giantFanBlades.push(o);
     if (o.name === 'SM_FanHub') fanHubMesh = o;
     if (o.name === 'A4_FoilBlade') foilBladeMesh = o;
-    if (o.name === 'Puz_A4_BreakerLED') {
-      if (o.material) o.material = o.material.clone();
-      breakerLedMesh = o;
+    if (o.name === 'Door_Main_LED') { if (o.material) o.material = o.material.clone(); mainDoorLedMesh = o; }
+    if (o.name === 'Patio_Gate_LED') { if (o.material) o.material = o.material.clone(); patioGateLedMesh = o; }
+    if (o.name === 'Puz_A4_BreakerLED1') { if (o.material) o.material = o.material.clone(); breakerLed1Mesh = o; }
+    if (o.name === 'Puz_A4_BreakerLED2') { if (o.material) o.material = o.material.clone(); breakerLed2Mesh = o; }
+    if (o.name === 'Puz_A4_KeypadLED') { if (o.material) o.material = o.material.clone(); keypadLedMesh = o; }
+    if (o.name === 'Dan_SafeLED') { if (o.material) o.material = o.material.clone(); safeLedMesh = o; }
+    if (o.name === 'Lab_CardLED') { if (o.material) o.material = o.material.clone(); labCardLedMesh = o; }
+    if (o.name === 'Puz_AR_TapeBox') arTapeBoxMesh = o;
+    if (o.name === 'Puz_CFTV_VCRLED') { if (o.material) o.material = o.material.clone(); cftvVcrLedMesh = o; }
+    if (o.name === 'Puz_Off_ValveWheel' || o.name === 'Puz_Off_WheelBar1' || o.name === 'Puz_Off_WheelBar2') {
+      valveWheelMeshes.push(o);
     }
-    if (o.name === 'Puz_A4_KeypadLED') {
-      if (o.material) o.material = o.material.clone();
-      keypadLedMesh = o;
-    }
-    if (o.name === 'Puz_Dan_SafeLED') {
-      if (o.material) o.material = o.material.clone();
-      safeLedMesh = o;
-    }
-    if (o.name === 'Door_A4_Exit_LED') {
-      if (o.material) o.material = o.material.clone();
-      exitDoorLedMesh = o;
-      setMeshTint(exitDoorLedMesh, 0x42e868, 0x28b84c);
-    }
-    if (o.name === 'Patio_Gate_LED') {
-      if (o.material) o.material = o.material.clone();
-      patioGateLedMesh = o;
-      setMeshTint(
-        patioGateLedMesh,
-        state.puzzles.patioGateUnlocked ? 0x42e868 : 0xf2281e,
-        state.puzzles.patioGateUnlocked ? 0x28b84c : 0xd42218
-      );
-    }
-    if (o.name === 'Sub_PowerLED') {
-      if (o.material) o.material = o.material.clone();
-      subPowerLedMesh = o;
-      setMeshTint(
-        subPowerLedMesh,
-        state.puzzles.corridorPowerOff ? 0xf2281e : 0x42e868,
-        state.puzzles.corridorPowerOff ? 0xd42218 : 0x28b84c
-      );
-    }
+    if (o.name === 'Sub_ValveLED') { if (o.material) o.material = o.material.clone(); subValveLedMesh = o; }
+    if (o.name === 'Sub_PowerLED') { if (o.material) o.material = o.material.clone(); subPowerLedMesh = o; }
+    if (o.name === 'Sub_GateLED') { if (o.material) o.material = o.material.clone(); subGateLedMesh = o; }
+    if (o.name === 'Puz_SM_VaultLED') { if (o.material) o.material = o.material.clone(); vaultLedMesh = o; }
+    if (o.name === 'Vault_MasterTape') vaultMasterTapeMesh = o;
+    if (o.name === 'SecWall_A_Panel') secWallAPanel = o;
+    if (o.name === 'SecWall_B_Panel') secWallBPanel = o;
+    if (o.name === 'SecA_ResKey') secAResKeyMesh = o;
+    if (o.name === 'SecB_Tape07') secBTape07Mesh = o;
     if (o.name === 'Puz_SM_BreakerA_Lever') {
       if (o.material) o.material = o.material.clone();
       smBreakerALever = o;
@@ -2402,27 +2691,15 @@ gltfLoader.load('./assets/models/complexo_anexo4_completo.glb?v=40', (gltf) => {
       smBreakerBLever = o;
       smBreakerBRestRot.copy(o.rotation);
     }
-    if (o.name === 'Puz_AR_TapeBox') arTapeBoxMesh = o;
-    if (o.name === 'Vent_Grate_Daniel') ventGrateMesh = o;
-    if (o.name === 'Door_A4_to_CB_Leaf') doorA4Leaf = o;
-    if (o.name === 'Door_CB_to_Arch_Leaf') doorArchLeaf = o;
-    if (o.name === 'Door_AR_to_Mach_Leaf') doorMachLeaf = o;
-    if (o.name === 'Door_Serv_A4_Leaf') doorServA4Leaf = o;
-    if (o.name === 'Door_Serv_CB_Leaf') doorServCBLeaf = o;
-    if (o.name === 'Door_Serv_SM_Leaf') doorServSMLeaf = o;
-    if (o.name === 'Door_A4_Exit_Leaf') doorExitLeaf = o;
-    if (o.name === 'Door_Patio_West_Leaf') doorPatioWestLeaf = o;
-    if (o.name === 'Door_Vest_Daniel_Leaf') doorVestDanielLeaf = o;
-    if (o.name === 'Door_Sub_CB_Leaf') doorSubCBLeaf = o;
-    if (o.name === 'Door_Sub_Serv_Leaf') doorSubServLeaf = o;
-    if (o.name === 'Door_Dan_Lab_Leaf') doorDanLabLeaf = o;
-    if (o.name === 'Door_Lab_Arch_Leaf') doorLabArchLeaf = o;
-    if (o.name === 'Door_West_SM_Leaf') doorWestSMLeaf = o;
+    if (o.name && DOOR_NODE_MAP[o.name]) {
+      doorLeaves[DOOR_NODE_MAP[o.name]] = o;
+    }
   });
   scene.add(complexModel);
   scene.updateMatrixWorld(true);
   if (fanHubMesh) giantFanPivot.attach(fanHubMesh);
   giantFanBlades.forEach((b) => giantFanPivot.attach(b));
+  syncComplexVisualState();
 });
 
 gltfLoader.load('./assets/models/prop_celular_retro.glb', (gltf) => {
@@ -2444,12 +2721,12 @@ gltfLoader.load('./assets/models/prop_rotary_phone.glb', (gltf) => {
 });
 
 // ======================================================
-// 7. 26 PONTOS INTERATIVOS (4 PUZZLES DEDUTIVOS + TODOS OS MÓVEIS EXAMINÁVEIS!)
+// 7. 71 PONTOS INTERATIVOS V5.0 (8 PASSOS LINEARES + MAPA COLETÁVEL + COFRE SECRETO 1998!)
 // ======================================================
 const interactables = [];
 const worldTargets = {};
 
-function addStoryTrigger(id, label, pos, size, maxDist = 3.2, visibleMesh = null, standPos = null) {
+function addStoryTrigger(id, label, pos, size, maxDist = 3.4, visibleMesh = null, standPos = null) {
   const obj =
     visibleMesh ||
     new THREE.Mesh(
@@ -2467,186 +2744,208 @@ function addStoryTrigger(id, label, pos, size, maxDist = 3.2, visibleMesh = null
   return obj;
 }
 
-// --- SALA 1: ANEXO 4 (11 pontos interativos — mesa, diapasão, crachá, bancada, ventilador, quadro, teclado...) ---
+// --- 1 & 2. PÁTIO EXTERNO CHUVOSO + GUARITA DA PORTARIA ---
+addStoryTrigger('patio_lucas_car', 'SEU CARRO (LUCAS)', [-4.2, 1.0, 10.2], [2.0, 1.4, 4.3], 3.8, null, [-2.4, 10.2]);
+addStoryTrigger('patio_daniel_car', 'CARRO DE DANIEL (PISCA-ALERTA)', [5.2, 1.0, 10.2], [2.0, 1.4, 4.3], 3.8, null, [3.5, 10.2]);
+addStoryTrigger('patio_street_gate', 'PORTÃO DA RUA (TRAVADO)', [0.0, 1.5, 15.8], [4.0, 2.8, 0.5], 3.6, null, [0.0, 14.4]);
+
+const portariaKeyMesh = new THREE.Mesh(
+  new THREE.BoxGeometry(0.18, 0.04, 0.08),
+  new THREE.MeshStandardMaterial({ color: 0xf2c850, emissive: 0x805a10, roughness: 0.7 })
+);
+applyPS1Shader(portariaKeyMesh.material);
+addStoryTrigger('guarita_key', 'CHAVE DA PORTARIA (BLOCO C)', [-13.85, 0.89, 12.25], [0.42, 0.25, 0.42], 3.4, portariaKeyMesh, [-12.7, 12.25]);
+addStoryTrigger('guarita_logbook', 'CADERNO DA PORTARIA (00:15)', [-13.85, 0.89, 13.55], [0.55, 0.35, 0.65], 3.4, null, [-12.7, 13.55]);
+addStoryTrigger('hide_guarita_desk', 'ESCONDER SOB BALCÃO DA GUARITA', [-13.7, 0.45, 11.4], [0.75, 0.75, 0.85], 3.2, null, [-12.7, 11.6]);
+addStoryTrigger('anexo_exit_door', 'PORTA PRINCIPAL — BLOCO C (TRANCADA)', [0.0, 1.25, 4.0], [1.35, 2.2, 0.4], 3.4, null, [0.0, 5.2]);
+addStoryTrigger('door_patio_west', 'PORTA LATERAL — VESTIÁRIO', [-14.0, 1.25, 4.0], [1.3, 2.2, 0.4], 3.4, null, [-14.0, 5.2]);
+
+// --- 3. HALL / ANEXO 4 (10m x 8m — PLANTA 2D COLETÁVEL + CAIXA VERMELHA + QUADRO 2 FUSÍVEIS!) ---
+const hallMapMesh = new THREE.Mesh(
+  new THREE.BoxGeometry(0.46, 0.03, 0.36),
+  new THREE.MeshStandardMaterial({ color: 0xe6d6a8, emissive: 0x3b3018, roughness: 0.9 })
+);
+hallMapMesh.rotation.y = -0.18;
+applyPS1Shader(hallMapMesh.material);
+addStoryTrigger('hall_map_blueprint', 'PLANTA DO BLOCO C (MAPA 2D)', [2.85, 0.87, -0.05], [0.55, 0.25, 0.45], 3.4, hallMapMesh, [1.25, -0.05]);
+
 const anexoNotebook = new THREE.Mesh(
   new THREE.BoxGeometry(0.42, 0.06, 0.48),
   new THREE.MeshBasicMaterial({ map: texNote })
 );
 anexoNotebook.rotation.y = 0.28;
-addStoryTrigger('anexo_notebook', 'LIVRO DE OCORRÊNCIAS (DANIEL)', [1.45, 0.89, -0.18], [0.50, 0.30, 0.50], 3.4, anexoNotebook, [0.35, -0.25]);
+addStoryTrigger('anexo_notebook', 'LIVRO DE OCORRÊNCIAS (DANIEL)', [2.55, 0.88, 0.28], [0.50, 0.30, 0.50], 3.4, anexoNotebook, [1.25, 0.28]);
 
 const texDanielBadge = loadPS1Tex('./assets/textures_ps1/portrait_daniel.png');
 const danielDeskBadge = new THREE.Mesh(
-  new THREE.BoxGeometry(0.20, 0.025, 0.20),
+  new THREE.BoxGeometry(0.22, 0.025, 0.22),
   new THREE.MeshBasicMaterial({ map: texDanielBadge })
 );
 danielDeskBadge.rotation.y = -0.22;
-addStoryTrigger('anexo_badge', 'CRACHÁ DE DANIEL NA MESA', [1.22, 0.88, 0.28], [0.34, 0.18, 0.34], 3.3, danielDeskBadge, [0.35, 0.35]);
+addStoryTrigger('anexo_badge', 'CRACHÁ DE DANIEL NA MESA', [2.15, 0.87, 0.65], [0.36, 0.20, 0.36], 3.4, danielDeskBadge, [1.25, 0.65]);
 
-// Haste de Calibração / Diapasão metálico vibrando na morsa (A4_FoilBlade / A4_FoilVice)
-addStoryTrigger('anexo_rod', 'HASTE METÁLICA VIBRANDO (DIAPASÃO)', [2.35, 1.18, 0.0], [0.46, 0.72, 0.46], 3.5, null, [0.45, 0.75]);
+addStoryTrigger('anexo_rod', 'HASTE METÁLICA VIBRANDO (DIAPASÃO)', [3.65, 1.15, 0.40], [0.46, 0.72, 0.46], 3.5, null, [3.65, -0.75]);
+addStoryTrigger('anexo_phone', 'TELEFONE FIXO DO ANEXO 4', [3.25, 0.96, 0.55], [0.42, 0.32, 0.42], 3.4, null, [3.25, 1.55]);
+addStoryTrigger('anexo_toolbox', 'CAIXA DE FERRAMENTAS VERMELHA', [-3.70, 1.02, -2.50], [0.70, 0.46, 0.48], 3.4, null, [-3.70, -1.35]);
+addStoryTrigger('anexo_breaker', 'QUADRO ELÉTRICO (0/2 FUSÍVEIS)', [-1.80, 1.48, -3.86], [0.82, 0.96, 0.48], 3.4, null, [-1.80, -2.75]);
+addStoryTrigger('anexo_keypad', 'TECLADO ELETRÔNICO (CORREDOR B)', [1.15, 1.38, -3.88], [0.52, 0.60, 0.48], 3.4, null, [1.15, -2.75]);
+addStoryTrigger('anexo_locked_door', 'PORTA DO CORREDOR B (TRANCADA)', [0.0, 1.25, -4.0], [1.3, 2.2, 0.42], 3.4, null, [0.0, -2.85]);
+addStoryTrigger('door_hall_west', 'PORTA ALA OESTE (VESTIÁRIO)', [-5.0, 1.25, 0.0], [0.42, 2.2, 1.3], 3.4, null, [-3.9, 0.0]);
+addStoryTrigger('door_hall_east', 'PORTA ALA LESTE (OFICINA)', [5.0, 1.25, 0.0], [0.42, 2.2, 1.3], 3.4, null, [4.25, 0.0]);
+addStoryTrigger('hide_a4_desk', 'ESCONDER DEBAIXO DA MESA', [2.8, 0.40, 0.40], [0.90, 0.55, 0.85], 3.4, null, [1.25, 0.40]);
+addStoryTrigger('anexo_lamp', 'ABAJUR DA MESA', [2.25, 1.15, 0.75], [0.30, 0.40, 0.30], 3.2, null, [1.25, 0.75]);
 
-// Fusível 30A brilhando na bancada de ferramentas (Parede Oeste do Anexo 4)
-const fuseMesh = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.04, 0.04, 0.18, 8),
-  new THREE.MeshStandardMaterial({ color: 0xe6b84c, emissive: 0x805510, roughness: 0.7 })
+// --- 4 & 5. VESTIÁRIO OESTE (FUSÍVEL #2!) + ENFERMARIA (FRAGMENTO I: 18!) ---
+const fuse2Mesh = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.045, 0.045, 0.20, 8),
+  new THREE.MeshStandardMaterial({ color: 0xf2c24c, emissive: 0x8a5c12, roughness: 0.7 })
 );
-fuseMesh.rotation.z = Math.PI / 2;
-addStoryTrigger('anexo_fuse', 'FUSÍVEL INDUSTRIAL 30A', [-2.55, 0.82, -0.58], [0.46, 0.38, 0.46], 3.3, fuseMesh, [-1.75, -0.58]);
+fuse2Mesh.rotation.x = Math.PI / 2;
+applyPS1Shader(fuse2Mesh.material);
+addStoryTrigger('vest_fuse2', 'FUSÍVEL #2 30A (ARMÁRIO VESTIÁRIO)', [-10.80, 1.15, -2.80], [0.55, 0.55, 0.75], 3.4, fuse2Mesh, [-11.8, -2.80]);
+addStoryTrigger('vest_note', 'BILHETE NO ARMÁRIO DO VESTIÁRIO', [-10.42, 1.20, -1.60], [0.55, 0.75, 0.90], 3.4, null, [-11.8, -1.60]);
+addStoryTrigger('hide_vest_stall', 'ESCONDER NA CABINE DO VESTIÁRIO', [-16.6, 1.15, -1.0], [0.95, 1.9, 1.1], 3.4, null, [-15.4, -1.0]);
+addStoryTrigger('door_vest_infirm', 'PORTA VESTIÁRIO ↔ ENFERMARIA', [-14.0, 1.25, -11.0], [1.3, 2.2, 0.42], 3.4, null, [-14.0, -9.8]);
+addStoryTrigger('infirm_report', 'LAUDO CLÍNICO 1998 (ENFERMARIA)', [-11.4, 0.88, -17.6], [0.85, 0.45, 0.75], 3.4, null, [-11.4, -16.4]);
+addStoryTrigger('hide_infirm_bed', 'ESCONDER SOB A MACA (ENFERMARIA)', [-16.6, 0.35, -13.0], [1.4, 0.6, 0.9], 3.4, null, [-14.8, -13.0]);
+addStoryTrigger('door_infirm_daniel', 'PORTA ENFERMARIA ↔ SALA DE DANIEL', [-10.0, 1.25, -15.0], [0.42, 2.2, 1.3], 3.4, null, [-11.2, -15.0]);
+addStoryTrigger('door_infirm_north', 'PORTA CORREDOR OESTE (AUDIOMETRIA)', [-14.0, 1.25, -19.0], [1.3, 2.2, 0.42], 3.4, null, [-14.0, -17.8]);
 
-// Quadro de disjuntores & Teclado eletrônico ao lado da porta do Corredor B
-addStoryTrigger('anexo_breaker', 'QUADRO DE DISJUNTORES (SEM FUSÍVEL)', [-1.22, 1.48, -2.92], [0.68, 0.88, 0.48], 3.3, null, [-1.15, -2.05]);
-addStoryTrigger('anexo_keypad', 'TECLADO ELETRÔNICO (CORREDOR B)', [0.86, 1.34, -2.92], [0.52, 0.58, 0.48], 3.3, null, [0.78, -2.05]);
-addStoryTrigger('anexo_locked_door', 'PORTA DO CORREDOR B (TRANCADA)', [0.0, 1.25, -3.02], [1.1, 2.0, 0.36], 3.3, null, [0.0, -2.05]);
-addStoryTrigger('anexo_phone', 'TELEFONE FIXO DO ANEXO 4', [1.75, 0.98, 0.05], [0.42, 0.32, 0.42], 3.3, null, [0.35, 0.05]);
-
-// Props examináveis do Anexo 4 (todos respondem com fala coerente do Lucas!)
-addStoryTrigger('anexo_wall_fan', 'INTERRUPTOR DO VENTILADOR (PAREDE)', [-2.88, 1.24, 0.0], [0.42, 0.52, 0.46], 3.3, null, [-1.95, 0.0]);
-addStoryTrigger('anexo_toolbox', 'CAIXA DE FERRAMENTAS', [-2.68, 0.92, -1.18], [0.52, 0.36, 0.42], 3.3, null, [-1.75, -1.15]);
-addStoryTrigger('anexo_lamp', 'ABAJUR DA MESA', [1.15, 1.24, 0.0], [0.24, 0.32, 0.24], 3.1, null, [0.35, 0.0]);
-addStoryTrigger('anexo_chair', 'CADEIRA DO ANEXO 4', [0.62, 0.52, 0.09], [0.54, 0.72, 0.54], 3.0, null, [-0.15, 0.35]);
-addStoryTrigger('anexo_exit_door', 'PORTA DE AÇO — PÁTIO EXTERNO', [0.0, 1.25, 3.05], [1.3, 2.18, 0.35], 3.3, null, [0.0, 1.85]);
-
-// --- SALA 2: CORREDOR B & SALA DE DESCANSO DE DANIEL (9 pontos interativos!) ---
-addStoryTrigger('corridor_sign', 'PLACA DO SETOR ACÚSTICO', [1.18, 1.48, -7.8], [0.32, 0.55, 0.85], 3.2, null, [0.2, -7.8]);
+// --- 6 & 7. CORREDOR CENTRAL B (20m) & SALA DE DANIEL ---
+addStoryTrigger('corridor_sign', 'PLACA DO SETOR ACÚSTICO', [1.42, 1.55, -8.0], [0.38, 0.65, 0.85], 3.4, null, [0.2, -8.0]);
+addStoryTrigger('door_cb_daniel', 'PORTA SALA DE DANIEL', [-1.6, 1.25, -15.0], [0.42, 2.2, 1.3], 3.4, null, [-0.4, -15.0]);
+addStoryTrigger('door_cb_east', 'PORTA CORREDOR LESTE (OFICINA)', [1.6, 1.25, -15.0], [0.42, 2.2, 1.3], 3.4, null, [0.4, -15.0]);
+addStoryTrigger('archive_door_lock', 'PORTA DO ARQUIVO (CARTÃO MAGNÉTICO)', [0.0, 1.25, -24.0], [1.3, 2.2, 0.45], 3.4, null, [0.0, -22.8]);
 
 const danielPage = new THREE.Mesh(
-  new THREE.BoxGeometry(0.32, 0.025, 0.42),
+  new THREE.BoxGeometry(0.34, 0.025, 0.42),
   new THREE.MeshBasicMaterial({ map: texNote })
 );
 danielPage.rotation.y = -0.22;
-addStoryTrigger('daniel_note', 'PÁGINA ARRANCADA DE DANIEL', [-5.70, 0.774, -13.15], [0.44, 0.24, 0.44], 3.4, danielPage, [-4.55, -13.12]);
-addStoryTrigger('daniel_radio', 'RÁDIO ANALÓGICO DE DANIEL', [-5.58, 0.88, -13.48], [0.44, 0.34, 0.44], 3.4, null, [-4.55, -13.52]);
-addStoryTrigger('daniel_board', 'PÔSTER ACÚSTICO NA PAREDE', [-5.55, 1.56, -15.26], [0.82, 0.76, 0.36], 3.4, null, [-5.25, -14.25]);
-addStoryTrigger('daniel_locker', 'ARMÁRIO DE VESTIÁRIO (DANIEL)', [-4.25, 1.12, -11.58], [1.18, 1.95, 0.62], 3.4, null, [-4.25, -12.35]);
-addStoryTrigger('daniel_safe', 'COFRE DE CHAVES (TRANCADO)', [-4.20, 1.42, -15.20], [0.64, 0.72, 0.48], 3.4, null, [-4.20, -14.25]);
-addStoryTrigger('daniel_clock', 'RELÓGIO PARADO (01:48)', [-7.40, 1.88, -13.30], [0.35, 0.42, 0.58], 3.6, null, [-4.75, -13.30]);
-addStoryTrigger('daniel_mug', 'CANECA DE CAFÉ', [-6.08, 0.82, -13.10], [0.28, 0.26, 0.28], 3.4, null, [-4.65, -13.05]);
-addStoryTrigger('daniel_chair', 'CADEIRA DE DANIEL', [-5.11, 0.52, -13.29], [0.52, 0.72, 0.52], 3.0, null, [-4.35, -13.29]);
-addStoryTrigger('archive_door_lock', 'PORTA DO ARQUIVO (TRANCADA)', [0.0, 1.32, -20.95], [1.25, 2.0, 0.48], 3.4, null, [0.0, -19.8]);
+addStoryTrigger('daniel_note', 'PÁGINA ARRANCADA DE DANIEL', [-7.65, 0.85, -17.80], [0.48, 0.25, 0.48], 3.4, danielPage, [-7.65, -16.5]);
+addStoryTrigger('daniel_radio', 'RÁDIO ANALÓGICO DE DANIEL', [-6.60, 0.96, -17.85], [0.55, 0.36, 0.42], 3.4, null, [-6.60, -16.5]);
+addStoryTrigger('daniel_board', 'PÔSTER ACÚSTICO NA PAREDE', [-7.20, 1.65, -18.88], [1.05, 0.82, 0.35], 3.6, null, [-7.20, -16.5]);
+addStoryTrigger('daniel_locker', 'ARMÁRIO DE VESTIÁRIO (DANIEL)', [-4.10, 1.15, -12.10], [0.78, 2.0, 1.25], 3.4, null, [-5.25, -12.10]);
+addStoryTrigger('daniel_safe', 'COFRE DE CARTÃO (SENHA 3 DÍGITOS)', [-4.40, 1.42, -18.75], [0.68, 0.72, 0.48], 3.4, null, [-4.40, -17.45]);
+addStoryTrigger('daniel_fridge', 'FRIGOBAR / CANECA DE CAFÉ MORNA', [-9.40, 1.0, -17.90], [0.75, 1.35, 0.75], 3.4, null, [-8.55, -16.65]);
 
-// --- SALA 3: ARQUIVO ANALÓGICO (6 pontos interativos!) ---
-addStoryTrigger('archive_vhs_box', 'CAIXA COM FITA VHS #04 (OESTE)', [-1.95, 1.25, -25.80], [0.78, 0.68, 0.78], 3.5, null, [-1.35, -25.80]);
-addStoryTrigger('archive_dossier', 'PASTA CONFIDENCIAL (1998-B)', [1.95, 1.25, -23.40], [0.78, 0.68, 0.78], 3.5, null, [1.30, -23.40]);
-addStoryTrigger('archive_old_tapes', 'FITAS ANTIGAS (1996-1997)', [-2.05, 1.25, -23.20], [0.76, 0.72, 0.76], 3.4, null, [-1.35, -23.20]);
-addStoryTrigger('archive_crt', 'VIDEOCASSETE / MONITOR CRT', [1.35, 1.05, -26.65], [0.98, 0.78, 0.78], 3.6, null, [0.55, -25.55]);
-addStoryTrigger('archive_chair', 'CADEIRA DO MONITOR', [1.22, 0.52, -26.04], [0.52, 0.72, 0.52], 3.0, null, [0.20, -25.80]);
-addStoryTrigger('archive_mach_door', 'PORTA DA SALA DAS MÁQUINAS', [0.0, 1.32, -29.95], [1.25, 2.0, 0.48], 3.4, null, [0.0, -28.85]);
+// --- 8. CABINE DE AUDIOMETRIA 1998 (REVALIDAR CARTÃO + FRAGMENTO II: 98!) ---
+addStoryTrigger('lab_card_terminal', 'TERMINAL DE VALIDAÇÃO DE CARTÃO', [-16.20, 1.06, -30.0], [0.68, 0.56, 0.56], 3.4, null, [-16.20, -28.6]);
+addStoryTrigger('lab_audio_report', 'RELATÓRIO DE AUDIOMETRIA (1998)', [-15.20, 0.90, -30.0], [0.65, 0.42, 0.55], 3.4, null, [-15.20, -28.6]);
+addStoryTrigger('lab_decoy_btn', 'BOTÃO DE PULSO ACÚSTICO (ISCA)', [-14.20, 0.90, -30.0], [0.46, 0.36, 0.46], 3.4, null, [-14.20, -28.6]);
+addStoryTrigger('door_lab_arch', 'PORTA LABORATÓRIO ↔ ARQUIVO', [-9.0, 1.25, -30.5], [0.42, 2.2, 1.3], 3.4, null, [-10.2, -30.5]);
+addStoryTrigger('door_lab_west', 'PORTA CORREDOR TÉCNICO NORTE-OESTE', [-14.0, 1.25, -35.0], [1.3, 2.2, 0.42], 3.4, null, [-14.0, -33.8]);
 
-// --- SALA 4: SALA DAS MÁQUINAS (5 pontos interativos!) ---
-addStoryTrigger('sm_breaker_a', 'DISJUNTOR DE FASE A (OESTE)', [-4.22, 1.48, -35.0], [0.68, 0.98, 0.88], 3.6, null, [-3.15, -35.0]);
-addStoryTrigger('sm_breaker_b', 'DISJUNTOR DE FASE B (LESTE)', [4.22, 1.48, -35.0], [0.68, 0.98, 0.88], 3.6, null, [3.15, -35.0]);
-addStoryTrigger('final_console', 'CONSOLE DA TURBINA / CELULAR', [0.0, 1.15, -34.1], [1.9, 0.68, 0.95], 3.8, null, [0.0, -32.65]);
-addStoryTrigger('sm_turbine', 'TURBINA GIGANTE DE EXAUSTÃO', [0.0, 1.75, -38.15], [2.4, 2.2, 0.9], 4.0, null, [0.0, -36.55]);
-addStoryTrigger('sm_pipes', 'TUBULAÇÃO VIBRANDO', [-4.15, 1.35, -32.2], [0.55, 1.2, 1.2], 3.4, null, [-3.15, -32.2]);
+// --- 9. ARQUIVO ANALÓGICO 1998 (FITA VHS #04 + DOSSIÊ FRAGMENTO III: 48!) ---
+addStoryTrigger('archive_vhs_box', 'FITA VHS #04 — SIGILOSO (MESA)', [0.35, 0.90, -29.10], [0.55, 0.32, 0.45], 3.5, null, [0.35, -27.7]);
+addStoryTrigger('archive_dossier', 'DOSSIÊ CONFIDENCIAL 1998-B (ESTANTE)', [-3.20, 1.25, -26.0], [1.2, 0.95, 0.95], 3.5, null, [-3.20, -27.2]);
+addStoryTrigger('hide_ar_shelf', 'ESCONDER ATRÁS DAS ESTANTES', [-3.20, 0.95, -32.6], [1.0, 1.4, 0.8], 3.4, null, [-3.20, -33.1]);
+addStoryTrigger('door_arch_cftv', 'PORTA ARQUIVO ↔ SALA CFTV', [5.5, 1.25, -29.0], [0.42, 2.2, 1.3], 3.4, null, [4.3, -29.0]);
+addStoryTrigger('archive_mach_door', 'PORTA CORREDOR MÁQUINAS (PRESSURIZADA)', [0.0, 1.25, -34.0], [1.3, 2.2, 0.45], 3.4, null, [0.0, -32.8]);
 
-// --- V2.0 ATALHOS EM LOOP (DUTO AGACHADO + 3 PORTAS DO CORREDOR DE SERVIÇO LESTE) ---
-addStoryTrigger('vent_grate', 'GRADE DE VENTILAÇÃO (PARAFUSADA)', [-3.10, 0.72, -15.48], [1.10, 1.32, 0.30], 3.3, null, [-3.10, -14.50]);
-addStoryTrigger('serv_door_a4', 'PORTA DE SERVIÇO (FERROLHO)', [3.04, 1.25, -1.80], [0.36, 2.0, 1.15], 3.3, null, [2.25, -1.80]);
-addStoryTrigger('serv_door_cb', 'PORTA DE SERVIÇO LESTE (FERROLHO)', [1.54, 1.25, -11.50], [0.36, 2.0, 1.15], 3.3, null, [0.85, -11.50]);
-addStoryTrigger('serv_door_sm', 'PORTA DE SERVIÇO (MÁQUINAS)', [4.52, 1.25, -31.80], [0.36, 2.0, 1.15], 3.4, null, [5.15, -31.80]);
+// --- 10. SALA DE MONITORAMENTO CFTV (ASSISTIR VHS #04!) ---
+addStoryTrigger('cftv_vcr', 'VIDEOCASSETE / MONITORES CFTV', [15.45, 0.98, -29.0], [0.85, 0.65, 1.1], 3.5, null, [14.0, -29.0]);
+addStoryTrigger('door_cftv_office', 'PORTA CFTV ↔ OFICINA LESTE', [13.0, 1.25, -25.0], [1.3, 2.2, 0.42], 3.4, null, [13.0, -26.2]);
+addStoryTrigger('door_cftv_sub', 'PORTA CFTV ↔ SUBESTAÇÃO (TRANCADA)', [13.0, 1.25, -33.0], [1.3, 2.2, 0.42], 3.4, null, [13.0, -31.8]);
 
-// --- V2.0 ESCONDERIJOS FUNCIONAIS (4 PONTOS COM FRESTA & ESPIAR 360°) ---
-// Obs: o 2º esconderijo é o próprio 'daniel_locker' na Sala de Daniel!
-addStoryTrigger('hide_a4_desk', 'ESCONDER DEBAIXO DA MESA', [1.12, 0.36, -0.22], [0.72, 0.54, 0.82], 3.2, null, [0.25, -0.25]);
-addStoryTrigger('hide_ar_shelf', 'ESCONDER ATRÁS DAS ESTANTES', [-2.12, 0.92, -28.00], [0.72, 1.45, 0.96], 3.2, null, [-1.50, -28.00]);
-addStoryTrigger('hide_serv_locker', 'ESCONDER NO ARMÁRIO DE SERVIÇO', [5.80, 1.05, -17.50], [0.66, 1.98, 0.98], 3.2, null, [5.12, -17.50]);
+// --- 11. OFICINA DE MANUTENÇÃO LESTE (VOLANTE DA VÁLVULA + CHAVE DO CARRO!) ---
+addStoryTrigger('office_valve_wheel', 'VOLANTE / MANIVELA DA VÁLVULA', [16.1, 0.96, -16.0], [0.65, 0.35, 0.65], 3.5, null, [14.6, -16.0]);
+addStoryTrigger('office_toolbox', 'CAIXA DE FERRAMENTAS (OFICINA)', [16.1, 1.02, -13.6], [0.65, 0.42, 0.48], 3.5, null, [14.6, -13.6]);
 
-// --- V2.5 ROTA DE FUGA #2: CHAVE DO CARRO DE DANIEL + RELÉ DO PORTÃO (NO CORREDOR DE SERVIÇO LESTE!) ---
 const carKeyMesh = new THREE.Mesh(
   new THREE.BoxGeometry(0.14, 0.20, 0.05),
   new THREE.MeshStandardMaterial({ color: 0xe6be56, emissive: 0x6b4c10, roughness: 0.85 })
 );
 applyPS1Shader(carKeyMesh.material);
-addStoryTrigger('serv_patio_key', 'CHAVE DO CARRO DE DANIEL (GANCHO)', [6.08, 1.18, -6.50], [0.36, 0.44, 0.52], 3.2, carKeyMesh, [5.15, -6.50]);
+addStoryTrigger('serv_patio_key', 'CHAVE DO CARRO DE DANIEL (QUADRO)', [10.5, 1.48, -11.20], [0.55, 0.55, 0.35], 3.4, carKeyMesh, [11.9, -12.0]);
+addStoryTrigger('door_es_office', 'PORTA CORREDOR SUL-LESTE ↔ OFICINA', [13.0, 1.25, -11.0], [1.3, 2.2, 0.42], 3.4, null, [13.0, -12.2]);
+addStoryTrigger('door_office_north', 'PORTA OFICINA ↔ CORREDOR CFTV', [13.0, 1.25, -19.0], [1.3, 2.2, 0.42], 3.4, null, [13.0, -17.8]);
 
-const patioRelayBox = new THREE.Group();
-const relayBody = new THREE.Mesh(
-  new THREE.BoxGeometry(0.16, 0.42, 0.32),
-  new THREE.MeshStandardMaterial({ color: 0x2c3034, roughness: 1.0 })
-);
-applyPS1Shader(relayBody.material);
-const patioRelayLedMesh = new THREE.Mesh(
-  new THREE.BoxGeometry(0.06, 0.08, 0.08),
-  new THREE.MeshStandardMaterial({ color: 0xf2281e, emissive: 0xd42218, roughness: 0.7 })
-);
-patioRelayLedMesh.position.set(-0.09, 0.12, 0);
-patioRelayBox.add(relayBody, patioRelayLedMesh);
-addStoryTrigger('serv_gate_relay', 'RELÉ DO PORTÃO DO PÁTIO (TRAVADO)', [6.10, 1.42, -25.00], [0.42, 0.62, 0.58], 3.2, patioRelayBox, [5.15, -25.00]);
+// --- 12. SUBESTAÇÃO ELÉTRICA (VÁLVULA DE PRESSÃO + CHAVE GERAL + RELÉ PORTÃO!) ---
+addStoryTrigger('sub_pressure_valve', 'VÁLVULA DE PRESSÃO (SEM VOLANTE)', [9.35, 1.32, -40.0], [0.55, 0.72, 0.68], 3.5, null, [10.65, -40.0]);
+addStoryTrigger('sub_power_switch', 'CHAVE GERAL DE LUZ (CORREDOR B)', [16.82, 1.48, -38.4], [0.45, 0.92, 0.80], 3.4, null, [15.75, -38.4]);
+addStoryTrigger('serv_gate_relay', 'RELÉ DO PORTÃO DO PÁTIO (TRAVADO)', [16.82, 1.48, -41.6], [0.45, 0.85, 0.75], 3.4, null, [15.75, -41.6]);
+addStoryTrigger('hide_sub_locker', 'ESCONDER NO ARMÁRIO DA SUBESTAÇÃO', [9.42, 1.15, -43.2], [0.75, 2.0, 1.1], 3.4, null, [10.6, -43.2]);
+addStoryTrigger('door_sub_north', 'PORTA SUBESTAÇÃO ↔ NORTE-LESTE', [13.0, 1.25, -44.0], [1.3, 2.2, 0.42], 3.4, null, [13.0, -42.8]);
 
-// --- V4.0 NOVAS ÁREAS (PÁTIO EXTERNO, GUARITA, SUBESTAÇÃO, VESTIÁRIO, CABINE AUDIOMETRIA, CORREDOR NORTE-OESTE) ---
-addStoryTrigger('patio_daniel_car', 'CARRO DE DANIEL (PISCA-ALERTA)', [1.85, 1.05, 9.55], [1.9, 1.4, 4.2], 3.8, null, [0.15, 9.55]);
-addStoryTrigger('patio_street_gate', 'PORTÃO DA RUA (TRAVADO)', [0.0, 1.45, 13.30], [3.4, 2.6, 0.4], 3.5, null, [0.0, 12.10]);
-addStoryTrigger('guarita_logbook', 'CADERNO DA PORTARIA (00:15)', [-7.10, 0.98, 10.90], [0.55, 0.35, 0.70], 3.2, null, [-5.90, 10.90]);
-addStoryTrigger('hide_guarita_desk', 'ESCONDER SOB BALCÃO DA GUARITA', [-7.10, 0.45, 11.70], [0.75, 0.75, 0.85], 3.0, null, [-5.90, 11.70]);
-addStoryTrigger('door_patio_west', 'PORTA LATERAL — VESTIÁRIO', [-5.20, 1.25, 3.10], [1.2, 2.15, 0.38], 3.3, null, [-5.20, 4.15]);
-addStoryTrigger('door_vest_daniel', 'PORTA VESTIÁRIO ↔ SALA DE DANIEL', [-5.20, 1.25, -11.20], [1.2, 2.15, 0.38], 3.3, null, [-5.20, -10.15]);
-addStoryTrigger('hide_vest_stall', 'ESCONDER NA CABINE DO VESTIÁRIO', [-6.45, 1.15, -4.00], [0.95, 1.90, 1.10], 3.2, null, [-5.30, -4.00]);
-addStoryTrigger('vest_note', 'BILHETE NO ARMÁRIO DO VESTIÁRIO', [-3.68, 1.32, -8.80], [0.55, 0.75, 1.20], 3.2, null, [-4.55, -8.80]);
-addStoryTrigger('door_sub_cb', 'PORTA SUBESTAÇÃO (CORREDOR B)', [1.60, 1.25, -7.00], [0.38, 2.15, 1.2], 3.3, null, [0.75, -7.00]);
-addStoryTrigger('door_sub_serv', 'PORTA SUBESTAÇÃO (SERVIÇO)', [4.60, 1.25, -7.00], [0.38, 2.15, 1.2], 3.3, null, [3.95, -7.00]);
-addStoryTrigger('sub_power_switch', 'CHAVE GERAL DE LUZ (CORREDOR B)', [3.10, 1.45, -10.50], [0.75, 0.90, 0.40], 3.2, null, [3.10, -9.95]);
-addStoryTrigger('door_dan_lab', 'PORTA CABINE DE AUDIOMETRIA', [-5.80, 1.25, -15.40], [1.2, 2.15, 0.38], 3.3, null, [-5.80, -14.40]);
-addStoryTrigger('door_lab_arch', 'PORTA LABORATÓRIO ↔ ARQUIVO', [-4.00, 1.25, -22.80], [0.38, 2.15, 1.2], 3.3, null, [-4.85, -22.80]);
-addStoryTrigger('lab_audio_report', 'RELATÓRIO DE AUDIOMETRIA (1998)', [-6.68, 0.96, -19.25], [0.65, 0.45, 0.60], 3.2, null, [-5.90, -18.25]);
-addStoryTrigger('lab_decoy_btn', 'BOTÃO DE PULSO ACÚSTICO (ISCA)', [-6.12, 0.92, -19.25], [0.42, 0.38, 0.42], 3.2, null, [-5.55, -18.25]);
-addStoryTrigger('hide_west_locker', 'ARMÁRIO DO CORREDOR NORTE-OESTE', [-7.15, 1.15, -29.00], [0.68, 1.95, 1.00], 3.2, null, [-6.25, -29.00]);
-addStoryTrigger('door_west_sm', 'PORTA NORTE-OESTE ↔ MÁQUINAS', [-4.50, 1.25, -33.00], [0.38, 2.15, 1.2], 3.3, null, [-5.45, -33.00]);
+// --- 13 & 14. SALA DAS MÁQUINAS (3 ENTRADAS + DISJUNTORES A & B + CONSOLE + PORTA DO COFRE!) ---
+addStoryTrigger('door_mach_south', 'PORTA BLINDADA SUL — MÁQUINAS', [0.0, 1.25, -42.0], [1.4, 2.3, 0.45], 3.4, null, [0.0, -40.8]);
+addStoryTrigger('door_mach_west', 'PORTA BLINDADA OESTE — MÁQUINAS', [-7.0, 1.25, -48.0], [0.45, 2.2, 1.3], 3.4, null, [-8.2, -48.0]);
+addStoryTrigger('door_mach_east', 'PORTA BLINDADA LESTE — MÁQUINAS', [7.0, 1.25, -48.0], [0.45, 2.2, 1.3], 3.4, null, [8.2, -48.0]);
+addStoryTrigger('sm_breaker_a', 'DISJUNTOR DE FASE A (OESTE)', [-6.64, 1.55, -51.0], [0.68, 1.05, 0.92], 3.6, null, [-5.4, -51.0]);
+addStoryTrigger('sm_breaker_b', 'DISJUNTOR DE FASE B (LESTE)', [6.64, 1.55, -51.0], [0.68, 1.05, 0.92], 3.6, null, [5.4, -51.0]);
+addStoryTrigger('final_console', 'CONSOLE DA TURBINA / CELULAR', [0.0, 1.15, -48.0], [2.4, 0.9, 1.2], 3.8, null, [0.0, -46.4]);
+addStoryTrigger('sm_turbine', 'TURBINA GIGANTE DE 18.98 Hz', [0.0, 2.20, -53.3], [3.6, 3.0, 0.9], 4.2, null, [0.0, -51.5]);
+
+// --- 15. SALA SECRETA: COFRE ACÚSTICO 1998 ("SALA ZERO") ATRÁS DA SALA DAS MÁQUINAS! ---
+addStoryTrigger('vault_keypad', 'COFRE SECRETO 1998 (CIFRA 6 DÍGITOS)', [4.75, 1.38, -53.85], [1.65, 2.1, 0.55], 3.6, null, [4.2, -52.4]);
+addStoryTrigger('vault_master_tape', 'FITA MATRIZ ZERO & OSCILADOR 1998', [0.5, 1.22, -58.5], [1.55, 0.95, 1.55], 3.6, null, [0.5, -56.9]);
+addStoryTrigger('vault_daniel_bag', 'MOCHILA E RELÓGIO DE DANIEL (01:48)', [-0.85, 1.06, -61.4], [0.75, 0.65, 0.65], 3.4, null, [-0.85, -60.1]);
+addStoryTrigger('vault_monitor', 'TERMINAL PANORÂMICO — PROJETO COVENTRY', [0.5, 1.10, -61.5], [0.90, 0.72, 0.65], 3.4, null, [0.5, -60.1]);
+
+// --- 16 & 17. PUZZLE OCULTO DE 5 PASSOS & 2 CÂMARAS SECRETAS CAMUFLADAS NA PAREDE (SEM PORTA VISÍVEL!) ---
+addStoryTrigger('sec_step2_sink', 'REGISTRO OCULTO DAS PIAS (VESTIÁRIO)', [-10.42, 0.90, 2.30], [0.72, 0.55, 1.60], 3.4, null, [-11.6, 2.30]);
+addStoryTrigger('sec_step3_medcab', 'ARMÁRIO DE REMÉDIOS (ENFERMARIA)', [-10.45, 1.35, -12.60], [0.65, 1.85, 1.55], 3.4, null, [-11.6, -12.60]);
+addStoryTrigger('sec_step4_chair', 'CADEIRA DE TESTES (CÂMARA ISOLADA)', [-15.40, 0.72, -32.80], [0.75, 1.05, 0.75], 3.4, null, [-14.2, -32.80]);
+addStoryTrigger('sec_cam1_mural', 'MURAL DOS 6 VIGIAS APAGADOS (1995-1998)', [-5.80, 1.62, -6.50], [0.35, 1.25, 1.90], 3.5, null, [-3.90, -6.50]);
+addStoryTrigger('sec_cam1_key', 'PINO DE RESSONÂNCIA ESTRUTURAL', [-5.05, 0.90, -7.00], [0.52, 0.36, 0.52], 3.5, null, [-3.90, -7.00]);
+addStoryTrigger('sec_step5_rack', 'RACK DE SERVIDORES OCULTO (CFTV)', [10.20, 1.25, -32.20], [0.95, 2.15, 1.25], 3.5, null, [11.5, -32.20]);
+addStoryTrigger('sec_cam2_truth', 'MONITOR & FITA "LUCAS — TURNO #07"', [5.10, 1.05, -19.00], [0.95, 0.85, 2.10], 3.5, null, [3.95, -19.00]);
 
 const HIDE_SPOTS = {
-  hide_a4_desk: {
-    id: 'hide_a4_desk',
-    label: 'DEBAIXO DA MESA (ANEXO 4)',
-    camPos: [1.32, 0.54, -0.34],
-    baseYaw: 0.32,
-    exitPos: [0.25, -0.25],
-  },
-  daniel_locker: {
-    id: 'daniel_locker',
-    label: 'ARMÁRIO DE DANIEL',
-    camPos: [-4.25, 1.36, -11.68],
-    baseYaw: 0.0,
-    exitPos: [-4.25, -12.35],
-  },
-  hide_ar_shelf: {
-    id: 'hide_ar_shelf',
-    label: 'ESTANTES DO ARQUIVO',
-    camPos: [-2.42, 0.96, -28.00],
-    baseYaw: -Math.PI / 2,
-    exitPos: [-1.50, -28.00],
-  },
-  hide_serv_locker: {
-    id: 'hide_serv_locker',
-    label: 'ARMÁRIO DO CORREDOR DE SERVIÇO',
-    camPos: [5.72, 1.38, -17.50],
-    baseYaw: Math.PI / 2,
-    exitPos: [5.12, -17.50],
-  },
   hide_guarita_desk: {
     id: 'hide_guarita_desk',
     label: 'BALCÃO DA GUARITA (PÁTIO)',
-    camPos: [-7.05, 0.56, 11.40],
+    camPos: [-13.5, 0.56, 11.7],
     baseYaw: -Math.PI / 2,
-    exitPos: [-5.85, 11.40],
+    exitPos: [-12.7, 11.6],
+  },
+  hide_a4_desk: {
+    id: 'hide_a4_desk',
+    label: 'DEBAIXO DA MESA (HALL)',
+    camPos: [2.6, 0.54, 0.4],
+    baseYaw: Math.PI / 2,
+    exitPos: [1.25, 0.40],
   },
   hide_vest_stall: {
     id: 'hide_vest_stall',
     label: 'CABINE DO VESTIÁRIO',
-    camPos: [-6.75, 1.18, -4.00],
+    camPos: [-17.0, 1.18, -1.0],
     baseYaw: -Math.PI / 2,
-    exitPos: [-5.30, -4.00],
+    exitPos: [-15.4, -1.0],
   },
-  hide_west_locker: {
-    id: 'hide_west_locker',
-    label: 'ARMÁRIO NORTE-OESTE',
-    camPos: [-7.04, 1.38, -29.00],
+  hide_infirm_bed: {
+    id: 'hide_infirm_bed',
+    label: 'DEBAIXO DA MACA (ENFERMARIA)',
+    camPos: [-16.4, 0.46, -13.0],
     baseYaw: -Math.PI / 2,
-    exitPos: [-6.15, -29.00],
+    exitPos: [-14.8, -13.0],
+  },
+  daniel_locker: {
+    id: 'daniel_locker',
+    label: 'ARMÁRIO DE DANIEL',
+    camPos: [-4.25, 1.38, -12.1],
+    baseYaw: Math.PI / 2,
+    exitPos: [-5.25, -12.1],
+  },
+  hide_ar_shelf: {
+    id: 'hide_ar_shelf',
+    label: 'ESTANTES DO ARQUIVO',
+    camPos: [-3.2, 0.96, -32.8],
+    baseYaw: 0.0,
+    exitPos: [-3.2, -33.1],
+  },
+  hide_sub_locker: {
+    id: 'hide_sub_locker',
+    label: 'ARMÁRIO DA SUBESTAÇÃO',
+    camPos: [9.55, 1.38, -43.2],
+    baseYaw: -Math.PI / 2,
+    exitPos: [10.6, -43.2],
   },
 };
 
 // ======================================================
-// 8. A PRESENÇA (CORPO 3D + ROSTO 2D QUE TROCA DE EXPRESSÃO POR ATO!)
+// 8. A PRESENÇA (CORPO 3D + ROSTO 2D QUE TROCA DE EXPRESSÃO!)
 // ======================================================
 const figure = new THREE.Group();
 figure.visible = false;
@@ -2687,250 +2986,366 @@ function isFigureInCenterView() {
 }
 
 // ======================================================
-// 9. COLISÃO LIMPA EM CIRCUITO FECHADO (4 SALAS + DUTO AGACHADO + CORREDOR DE SERVIÇO LESTE!)
+// 9. COLISÃO LIMPA V5.0 — 15 SALAS + 12 CORREDORES + COFRE SECRETO 1998!
 // ======================================================
-function isInVentDuct(x, z) {
-  return x >= -3.60 && x <= -2.60 && z <= -15.10 && z >= -21.35;
+function isInVentDuct(_x, _z) {
+  return false;
 }
 
-function isWalkable(x, z, crouched = state.crouched) {
+function isWalkable(x, z, _crouched = state.crouched) {
   const p = state.puzzles;
-  // 1) Anexo 4
-  if (x >= -2.55 && x <= 2.65 && z >= -2.75 && z <= 2.65) {
-    if (x > 0.58 && z > -0.62 && z < 0.62) return false;
-    return true;
-  }
-  // Vão Porta de Aço Anexo 4 -> Pátio Externo (V4.0!)
-  if (p.exitDoorOpen && Math.abs(x) <= 0.48 && z >= 2.55 && z <= 3.55) return true;
 
-  // 7) PÁTIO EXTERNO CHUVOSO + GUARITA DA PORTARIA (V4.0!)
-  if ((p.exitDoorOpen || p.patioWestOpen) && x >= -7.85 && x <= 3.85 && z >= 3.35 && z <= 13.15) {
-    // Carro do Daniel estacionado no pátio (X=[0.75..2.95], Z=[7.25..11.85])
-    if (x > 0.75 && x < 2.95 && z > 7.25 && z < 11.85) return false;
-    // Poste de luz do pátio
-    if (x > -2.65 && x < -1.95 && z > 9.45 && z < 10.15) return false;
-    // Paredes e balcão da Guarita (permite entrar pela porta Leste em Z=[10.45..11.35] e caminhar no interior!)
-    if (x < -4.35 && z > 8.95 && z < 12.85) {
-      if (x >= -6.60 && x <= -4.85 && z >= 9.55 && z <= 12.25) return true;
-      if (x >= -4.95 && x <= -4.25 && z >= 10.45 && z <= 11.35) return true;
+  // 1 & 2) Pátio Externo + Guarita da Portaria
+  if (x >= -15.65 && x <= 11.65 && z >= 4.35 && z <= 15.65) {
+    if (x > -5.25 && x < -3.15 && z > 7.90 && z < 12.50) return false; // LucasCar
+    if (x > 4.15 && x < 6.25 && z > 7.90 && z < 12.50) return false;   // DanielCar
+    if (x > -1.35 && x < -0.65 && z > 11.15 && z < 11.85) return false; // Poste A
+    if (x > 8.85 && x < 9.55 && z > 6.85 && z < 7.55) return false;     // Poste B
+    // Guarita (interior acessível pelo vão Leste aberto em Z=[12.4..13.4])
+    if (x < -10.35 && z > 10.35 && z < 15.45) {
+      if (x >= -13.45 && x <= -10.85 && z >= 10.90 && z <= 14.90) return true;
+      if (x >= -11.05 && x <= -10.25 && z >= 12.40 && z <= 13.40) return true;
       return false;
     }
     return true;
   }
 
-  // Vão Porta Lateral Pátio <-> Vestiário Oeste (V4.0!)
-  if (p.patioWestOpen && x >= -5.65 && x <= -4.75 && z >= 2.65 && z <= 3.55) return true;
+  // Vão Porta Principal Pátio <-> Hall
+  if (p.mainDoorOpen && Math.abs(x) <= 0.50 && z >= 3.55 && z <= 4.45) return true;
 
-  // 9) VESTIÁRIO & BANHEIROS DOS TÉCNICOS — ALA OESTE SUL (V4.0!)
-  if ((p.patioWestOpen || p.vestDanielOpen) && x >= -7.25 && x <= -3.55 && z >= -10.95 && z <= 2.85) {
-    // Cabines de banheiro (parede oeste)
-    if (x < -5.82 && z > -7.25 && z < -0.75) return false;
-    // Balcão de pias (parede leste)
-    if (x > -4.05 && z > -5.95 && z < -2.05) return false;
-    // Armários do vestiário (parede leste norte)
-    if (x > -4.05 && z > -10.10 && z < -7.50) return false;
-    // Banco de madeira sul
-    if (x > -5.20 && x < -4.30 && z > -2.30 && z < 0.70) return false;
+  // 3) Hall / Anexo 4 (10m x 8m)
+  if (x >= -4.65 && x <= 4.65 && z >= -3.65 && z <= 3.65) {
+    if (x > 1.60 && x < 4.00 && z > -0.30 && z < 1.10) return false;  // A4_Desk
+    if (x < -2.65 && z > -3.10 && z < -1.90) return false;            // A4_ToolBench
+    if (x < -2.35 && z > 2.25) return false;                          // Hall_Sofa
+    if (x > 3.95 && z < -1.85) return false;                          // Hall_Cabinet
     return true;
   }
 
-  // Vão Vestiário <-> Sala de Daniel (V4.0!)
-  if (p.vestDanielOpen && x >= -5.65 && x <= -4.75 && z >= -11.95 && z <= -10.85) return true;
+  // Corredor Sul-Oeste (Hall <-> Vestiário)
+  if (p.hallWestOpen && x >= -5.45 && x <= -4.55 && Math.abs(z) <= 0.50) return true;
+  if (x >= -9.65 && x <= -5.25 && z >= -1.05 && z <= 1.05) return true;
+  if (x >= -10.45 && x <= -9.55 && Math.abs(z) <= 0.50) return true; // Vão aberto pro Vestiário
 
-  // Porta Anexo 4 -> Corredor B (SÓ abre depois do Fusível + Código 0148!)
-  if (p.corridorUnlocked && Math.abs(x) <= 0.48 && z >= -3.4 && z <= -2.7) return true;
+  // Porta Lateral Pátio <-> Vestiário
+  if (p.patioWestOpen && x >= -14.50 && x <= -13.50 && z >= 3.55 && z <= 4.45) return true;
 
-  // 2) Corredor B
-  if ((p.corridorUnlocked || p.servCBOpen || p.subCBOpen || p.vestDanielOpen) && x >= -1.18 && x <= 1.18 && z >= -20.8 && z <= -3.2) return true;
-
-  // 8) SUBESTAÇÃO ELÉTRICA LESTE (VÃO ENTRE CORREDOR B E SERVIÇO — V4.0!)
-  if (p.subCBOpen && x >= 1.05 && x <= 2.05 && z >= -7.42 && z <= -6.58) return true;
-  if (p.subServOpen && x >= 4.15 && x <= 4.95 && z >= -7.42 && z <= -6.58) return true;
-  if ((p.subCBOpen || p.subServOpen) && x >= 1.90 && x <= 4.30 && z >= -10.45 && z <= -3.45) {
-    // 2 Transformadores centrais com corredor livre 360° em volta para driblar!
-    if (x > 2.42 && x < 3.78 && z > -5.65 && z < -4.15) return false;
-    if (x > 2.42 && x < 3.78 && z > -9.85 && z < -8.35) return false;
+  // 4) Vestiário & Banheiros (8m x 9m)
+  if (x >= -17.65 && x <= -10.35 && z >= -4.65 && z <= 3.65) {
+    if (x < -16.05 && z > -4.20 && z < 2.20) return false; // Cabines
+    if (x > -10.90 && z > 0.80 && z < 3.80) return false;  // Pias
+    if (x > -10.90 && z > -4.60 && z < -1.00) return false; // Armários
+    if (x > -14.00 && x < -13.20 && z > 0.05 && z < 3.15) return false;   // Banco 1
+    if (x > -14.00 && x < -13.20 && z > -3.75 && z < -0.65) return false; // Banco 2
     return true;
   }
 
-  // Porta Corredor B -> Sala de Descanso de Daniel
-  if ((p.corridorUnlocked || p.servCBOpen || p.vestDanielOpen) && x >= -2.0 && x <= -1.15 && z >= -13.85 && z <= -12.75) return true;
+  // Corredor Oeste-Médio (Vestiário <-> Enfermaria)
+  if (x >= -15.05 && x <= -12.95 && z >= -10.65 && z <= -4.55) return true;
+  if (p.vestInfirmOpen && x >= -14.50 && x <= -13.50 && z >= -11.45 && z <= -10.55) return true;
 
-  // 2b) Sala de Descanso de Daniel
-  if ((p.corridorUnlocked || p.servCBOpen || p.vestDanielOpen || p.danLabOpen) && x >= -7.1 && x <= -1.95 && z >= -14.95 && z <= -11.9) {
-    if (x < -5.0 && z > -13.85 && z < -12.75) return false;
+  // 5) Enfermaria (8m x 8m)
+  if (x >= -17.65 && x <= -10.35 && z >= -18.65 && z <= -11.35) {
+    if (x < -15.35 && z > -13.65 && z < -12.35) return false; // Maca Sul
+    if (x < -15.35 && z > -17.65 && z < -16.35) return false; // Maca Norte
+    if (x < -15.15 && z > -15.25 && z < -14.75) return false; // Cortina
+    if (x > -12.40 && x < -10.40 && z < -16.95) return false; // Mesa Médica
+    if (x > -10.95 && z > -13.60 && z < -11.60) return false; // Armário Remédios
     return true;
   }
 
-  // Vão Sala de Daniel <-> Cabine de Audiometria (V4.0!)
-  if (p.danLabOpen && x >= -6.25 && x <= -5.35 && z >= -15.80 && z <= -14.80) return true;
+  // Porta Enfermaria <-> Sala de Daniel
+  if (p.infirmDanielOpen && x >= -10.45 && x <= -9.55 && z >= -15.50 && z <= -14.50) return true;
 
-  // 10) CABINE DE AUDIOMETRIA / LABORATÓRIO 1998 — ALA OESTE NORTE (V4.0!)
-  if ((p.danLabOpen || p.labArchOpen || p.westSMOpen) && x >= -7.25 && x <= -4.35 && z >= -24.55 && z <= -15.65) {
-    // Divisória de vidro espelhado + mesa de audiometria (deixa passagem larga em X=[-5.25..-4.35]!)
-    if (x < -5.30 && z > -20.15 && z < -18.75) return false;
-    // Cadeira de teste na câmara isolada
-    if (x > -7.05 && x < -6.05 && z > -21.95 && z < -20.95) return false;
+  // Porta Hall <-> Corredor Central B
+  if (p.corridorUnlocked && Math.abs(x) <= 0.50 && z >= -4.45 && z <= -3.55) return true;
+
+  // 6) Corredor Central B (20m comprido!)
+  if (x >= -1.20 && x <= 1.20 && z >= -23.65 && z <= -4.35) return true;
+
+  // 16) CÂMARA OCULTA I (Parede Falsa Oeste no Corredor B em Z=-6.4 — SEM PORTA VISÍVEL!)
+  if (p.secWallAOpen && x >= -2.05 && x <= -1.15 && z >= -6.95 && z <= -5.85) return true;
+  if (x >= -5.65 && x <= -1.95 && z >= -8.05 && z <= -4.95) {
+    if (x < -4.35 && z > -7.85 && z < -5.15) return false; // SecA_Desk
+    if (x > -2.95 && x < -1.85 && z < -7.15) return false; // SecA_Files
     return true;
   }
 
-  // Vão Cabine de Audiometria <-> Arquivo Analógico (V4.0!)
-  if (p.labArchOpen && x >= -4.55 && x <= -3.35 && z >= -23.25 && z <= -22.35) return true;
-
-  // 11) CORREDOR TÉCNICO NORTE-OESTE (CABINE <-> SALA DAS MÁQUINAS — V4.0!)
-  if ((p.danLabOpen || p.labArchOpen || p.westSMOpen) && x >= -7.25 && x <= -4.85 && z >= -34.15 && z <= -24.35) {
-    // Armário Esconderijo #7 (Hide_West_Locker em X=-7.24, Z=-29.00)
-    if (x < -6.68 && z > -29.65 && z < -28.35) return false;
-    return true;
-  }
-  // Vão Corredor Norte-Oeste <-> Sala das Máquinas (V4.0!)
-  if (p.westSMOpen && x >= -5.05 && x <= -3.85 && z >= -33.42 && z <= -32.58) return true;
-
-  // ATALHO 1 (V2.0): Duto de Ventilação (Sala de Daniel <-> Arquivo, EXIGE AGACHADO + GRADE ABERTA!)
-  if (p.ventOpen && crouched && x >= -3.45 && x <= -2.75 && z >= -21.65 && z <= -14.85) return true;
-
-  // Porta Corredor B -> Arquivo Analógico (SÓ abre com a Chave do Arquivo!)
-  if (p.archiveUnlocked && Math.abs(x) <= 0.48 && z >= -21.5 && z <= -20.75) return true;
-
-  // 3) Arquivo Analógico (acessível pela porta principal, Duto OU Cabine de Audiometria!)
-  if ((p.archiveUnlocked || p.ventOpen || p.labArchOpen) && x >= -3.5 && x <= 3.5 && z >= -29.8 && z <= -21.4) {
-    // Estantes Leste + Estantes Oeste (deixa vão livre em Z=[-23.45..-22.1] na oeste para sair da porta do Laboratório!)
-    if (x > 1.90 && z < -22.2 && z > -29.2) return false;
-    if (x < -1.90 && z < -23.55 && z > -29.2) return false;
-    if (x > 0.35 && x < 2.25 && z > -27.4 && z < -26.2) return false;
+  // 17) CÂMARA OCULTA II (Parede Falsa Leste no Corredor B em Z=-18.6 — SEM PORTA VISÍVEL!)
+  if (p.secWallBOpen && x >= 1.15 && x <= 2.05 && z >= -19.15 && z <= -18.05) return true;
+  if (x >= 1.95 && x <= 5.85 && z >= -20.65 && z <= -17.35) {
+    if (x > 4.40 && z > -20.55 && z < -17.45) return false; // SecB_Desk
+    if (x > 2.65 && x < 4.55 && z < -19.95) return false;  // SecB_Cab
     return true;
   }
 
-  // Porta Arquivo -> Sala das Máquinas (SÓ abre após assistir a Fita VHS #04!)
-  if (p.vhsWatched && Math.abs(x) <= 0.48 && z >= -30.5 && z <= -29.75) return true;
+  // Porta Corredor B <-> LinkDan <-> Sala de Daniel
+  if (p.cbDanielOpen && x >= -2.05 && x <= -1.15 && z >= -15.50 && z <= -14.50) return true;
+  if (x >= -4.05 && x <= -1.55 && z >= -16.05 && z <= -13.95) return true;
 
-  // 4) Sala das Máquinas
-  if ((p.vhsWatched || p.servSMOpen || p.westSMOpen) && x >= -4.0 && x <= 4.0 && z >= -37.8 && z <= -30.4) {
-    if (Math.abs(x) < 1.15 && z > -34.7 && z < -33.5) return false;
+  // 7) Sala de Descanso de Daniel (6.4m x 8m)
+  if (x >= -9.65 && x <= -3.95 && z >= -18.65 && z <= -11.35) {
+    if (x > -8.50 && x < -5.90 && z < -17.10) return false; // Mesa
+    if (x > -9.65 && x < -7.15 && z > -12.70) return false; // Beliche
+    if (x < -8.85 && z < -17.35) return false;              // Frigobar
+    if (x > -4.65 && z > -12.90) return false;              // Armário
     return true;
   }
 
-  // ATALHO 2 (V2.0): Corredor de Serviço Leste (circuito fechado 360°!)
-  const inServOpen = p.servCBOpen || p.servA4Open || p.servSMOpen || p.subServOpen;
-  if (inServOpen && x >= 4.78 && x <= 6.02 && z >= -32.28 && z <= -1.32) {
-    // Bloqueia o corpo físico do Armário Esconderijo #4 (Hide_Serv_Locker em X=5.88, Z=-17.50)
-    if (x > 5.42 && z > -18.12 && z < -16.88) return false;
+  // Corredor Oeste-Norte (Enfermaria <-> Cabine Audiometria)
+  if (p.infirmNorthOpen && x >= -14.50 && x <= -13.50 && z >= -19.45 && z <= -18.55) return true;
+  if (x >= -15.05 && x <= -12.95 && z >= -26.45 && z <= -19.35) return true;
+
+  // 8) Cabine de Audiometria 1998 (9m x 9m)
+  if (x >= -17.65 && x <= -9.35 && z >= -34.65 && z <= -26.35) {
+    if (x < -12.25 && z > -31.15 && z < -29.35) return false; // Vidro + Console
+    if (x > -15.85 && x < -14.95 && z > -33.25 && z < -32.35) return false; // Cadeira Teste
+    if (x < -16.85 && z > -29.90 && z < -26.85) return false; // Racks
     return true;
   }
-  // Ramo Sul (Anexo 4 <-> Corredor de Serviço)
-  if (inServOpen && x >= 3.42 && x <= 4.88 && z >= -2.18 && z <= -1.42) return true;
-  if (p.servA4Open && x >= 2.55 && x <= 3.50 && z >= -2.18 && z <= -1.42) return true;
-  // Ramo Médio (Corredor B <-> Corredor de Serviço)
-  if (inServOpen && x >= 1.92 && x <= 4.88 && z >= -11.88 && z <= -11.12) return true;
-  if (p.servCBOpen && x >= 1.08 && x <= 2.00 && z >= -11.88 && z <= -11.12) return true;
-  // Ramo Norte (Sala das Máquinas <-> Corredor de Serviço)
-  if (p.servSMOpen && x >= 3.90 && x <= 4.88 && z >= -32.18 && z <= -31.42) return true;
+
+  // Corredor Lab <-> Arquivo
+  if (p.labArchOpen && x >= -9.45 && x <= -8.55 && z >= -31.00 && z <= -30.00) return true;
+  if (x >= -9.05 && x <= -5.05 && z >= -31.55 && z <= -29.45) return true;
+
+  // Porta Corredor B <-> Arquivo
+  if (p.archiveUnlocked && Math.abs(x) <= 0.50 && z >= -24.45 && z <= -23.55) return true;
+
+  // 9) Arquivo Analógico 1998 (11m x 10m)
+  if (x >= -5.15 && x <= 5.15 && z >= -33.65 && z <= -24.35) {
+    if (x > -4.55 && x < -1.85 && z > -26.60 && z < -25.40) return false;
+    if (x > 1.85 && x < 4.55 && z > -26.60 && z < -25.40) return false;
+    if (x > -4.55 && x < -1.85 && z > -32.40 && z < -31.20) return false;
+    if (x > 1.85 && x < 4.55 && z > -32.40 && z < -31.20) return false;
+    if (x > -1.20 && x < 1.20 && z > -29.75 && z < -28.25) return false; // Mesa Central
+    if (x < -3.95 && z > -25.65) return false;                           // Caixas Canto
+    return true;
+  }
+
+  // Corredor Arquivo <-> Sala CFTV
+  if (p.archCftvOpen && x >= 5.05 && x <= 5.95 && z >= -29.50 && z <= -28.50) return true;
+  if (x >= 5.45 && x <= 9.45 && z >= -30.05 && z <= -27.95) return true;
+
+  // 10) Sala de Monitoramento CFTV (8m x 8m)
+  if (x >= 9.35 && x <= 16.65 && z >= -32.65 && z <= -25.35) {
+    if (x > 14.80 && z > -31.40 && z < -26.60) return false; // Bancada Monitores
+    if (x < 10.85 && (z < -31.40 || z > -26.60)) return false; // Racks
+    return true;
+  }
+
+  // Ala Leste Sul: LinkSE + LinkES + LinkCE + Oficina + LinkOC
+  if (p.hallEastOpen && x >= 4.55 && x <= 5.45 && Math.abs(z) <= 0.50) return true;
+  if (x >= 5.35 && x <= 14.05 && z >= -1.05 && z <= 1.05) return true;    // LinkSE
+  if (x >= 11.95 && x <= 14.05 && z >= -10.65 && z <= -0.95) return true; // LinkES
+  if (p.esOfficeOpen && x >= 12.50 && x <= 13.50 && z >= -11.45 && z <= -10.55) return true;
+  if (p.cbEastOpen && x >= 1.15 && x <= 2.05 && z >= -15.50 && z <= -14.50) return true;
+  if (x >= 1.95 && x <= 9.45 && z >= -16.05 && z <= -13.95) return true;  // LinkCE
+
+  // 11) Oficina de Manutenção (8m x 8m)
+  if (x >= 9.35 && x <= 16.65 && z >= -18.65 && z <= -11.35) {
+    if (x > 15.30 && z > -17.30 && z < -12.70) return false; // Bancada Leste
+    if (x > 14.05 && z < -17.80) return false;               // Prateleira Norte
+    if (Math.hypot(x - 10.2, z + 12.2) < 0.56) return false;
+    if (Math.hypot(x - 11.1, z + 12.2) < 0.56) return false;
+    if (Math.hypot(x - 10.2, z + 17.8) < 0.56) return false;
+    return true;
+  }
+
+  // Corredor Oficina <-> CFTV
+  if (p.officeNorthOpen && x >= 12.50 && x <= 13.50 && z >= -19.45 && z <= -18.55) return true;
+  if (x >= 11.95 && x <= 14.05 && z >= -24.65 && z <= -19.35) return true;
+  if (p.cftvOfficeOpen && x >= 12.50 && x <= 13.50 && z >= -25.45 && z <= -24.55) return true;
+
+  // Corredor CFTV <-> Subestação
+  if (p.cftvSubOpen && x >= 12.50 && x <= 13.50 && z >= -33.45 && z <= -32.55) return true;
+  if (x >= 11.95 && x <= 14.05 && z >= -36.45 && z <= -33.35) return true;
+
+  // 12) Subestação Elétrica (8m x 8m)
+  if (x >= 9.35 && x <= 16.65 && z >= -43.65 && z <= -36.35) {
+    if (Math.abs(x - 11.1) < 0.72 && Math.abs(z + 38.3) < 0.72) return false;
+    if (Math.abs(x - 14.9) < 0.72 && Math.abs(z + 38.3) < 0.72) return false;
+    if (Math.abs(x - 11.1) < 0.72 && Math.abs(z + 41.7) < 0.72) return false;
+    if (Math.abs(x - 14.9) < 0.72 && Math.abs(z + 41.7) < 0.72) return false;
+    if (x < 9.95 && z < -42.45) return false; // Armário esconderijo
+    return true;
+  }
+
+  // 13) 3 Corredores de Acesso à Sala das Máquinas
+  // Central
+  if (p.archMachCorOpen && Math.abs(x) <= 0.50 && z >= -34.45 && z <= -33.55) return true;
+  if (x >= -1.20 && x <= 1.20 && z >= -41.65 && z <= -34.35) return true;
+  if (p.machSouthOpen && Math.abs(x) <= 0.55 && z >= -42.45 && z <= -41.55) return true;
+  // Norte-Oeste
+  if (p.labWestOpen && x >= -14.50 && x <= -13.50 && z >= -35.45 && z <= -34.55) return true;
+  if (x >= -15.05 && x <= -12.95 && z >= -49.05 && z <= -35.35) return true;
+  if (x >= -13.05 && x <= -7.35 && z >= -49.05 && z <= -46.95) return true;
+  if (p.machWestOpen && x >= -7.45 && x <= -6.55 && z >= -48.50 && z <= -47.50) return true;
+  // Norte-Leste
+  if (p.subNorthOpen && x >= 12.50 && x <= 13.50 && z >= -44.45 && z <= -43.55) return true;
+  if (x >= 11.95 && x <= 14.05 && z >= -49.05 && z <= -44.35) return true;
+  if (x >= 7.35 && x <= 12.05 && z >= -49.05 && z <= -46.95) return true;
+  if (p.machEastOpen && x >= 6.55 && x <= 7.45 && z >= -48.50 && z <= -47.50) return true;
+
+  // 14) Sala das Máquinas (14m x 12m)
+  if (x >= -6.60 && x <= 6.60 && z >= -53.10 && z <= -42.35) {
+    if (Math.abs(x) < 1.45 && z > -48.85 && z < -47.15) return false; // Console Central
+    if (Math.hypot(Math.abs(x) - 4.4, z + 45.2) < 0.52) return false;
+    if (Math.hypot(Math.abs(x) - 4.4, z + 51.2) < 0.52) return false;
+    return true;
+  }
+
+  // 15) SALA SECRETA: COFRE ACÚSTICO 1998 ("SALA ZERO") ATRÁS DA SALA DAS MÁQUINAS!
+  if (p.vaultUnlocked && x >= 3.65 && x <= 4.75 && z >= -54.45 && z <= -53.05) return true;
+  if (x >= -4.15 && x <= 5.25 && z >= -62.15 && z <= -54.35) {
+    if (x > -0.45 && x < 1.45 && z > -59.55 && z < -57.65) return false; // Pedestal Oscilador
+    if (x < -3.15) return false;                                         // Estantes Oeste
+    if (x > -1.45 && x < 2.45 && z < -60.90) return false;               // Mesa Norte
+    if (x > 4.45 && z < -57.35 && z > -60.65) return false;              // Cofre Leste
+    return true;
+  }
 
   return false;
 }
 
 function getRoomLabel(z, x) {
-  if (z > 3.1) {
-    if (x < -4.5 && z > 9.0 && z < 12.7) return 'GUARITA DO PÁTIO';
+  if (z < -54.0) return 'COFRE SECRETO 1998';
+  if (z > 4.0) {
+    if (x < -10.5 && z > 10.5 && z < 15.3) return 'GUARITA DO PÁTIO';
     return 'PÁTIO EXTERNO';
   }
-  if (x > 4.55 || (x > 2.75 && z < -1.15 && z > -2.5) || (x > 1.35 && z < -10.8 && z > -12.2)) {
-    return 'CORREDOR DE SERVIÇO';
-  }
-  if (x > 1.65 && x <= 4.55 && z <= -3.1 && z >= -10.8) return 'SUBESTAÇÃO';
-  if (x < -3.2 && z <= 3.1 && z >= -11.2) return 'VESTIÁRIO OESTE';
-  if (x < -4.05 && z <= -15.4 && z >= -24.8) return 'CABINE AUDIOMETRIA';
-  if (x < -4.55 && z < -24.8 && z >= -34.5) return 'CORREDOR NORTE-OESTE';
-  if (x < -2.4 && x >= -3.8 && z <= -15.1 && z >= -21.3) return 'DUTO DE VENTILAÇÃO';
-  if (z > -3.1) return 'ANEXO 4';
-  if (z > -21.1) return x < -1.8 ? 'SALA DE DANIEL' : 'CORREDOR B';
-  if (z > -30.1) return 'ARQUIVO 1998';
-  return 'SALA DAS MÁQUINAS';
+  if (z >= -4.0 && z <= 4.0 && x >= -5.0 && x <= 5.0) return 'HALL / ANEXO 4';
+  if (x < -10.0 && z >= -5.0 && z <= 4.0) return 'VESTIÁRIO OESTE';
+  if (x < -10.0 && z >= -19.0 && z <= -11.0) return 'ENFERMARIA';
+  if (x < -9.0 && z >= -35.0 && z <= -26.0) return 'CABINE AUDIOMETRIA';
+  if (x >= -10.0 && x <= -3.6 && z >= -19.0 && z <= -11.0) return 'SALA DE DANIEL';
+  if (x >= -1.6 && x <= 1.6 && z >= -24.0 && z < -4.0) return 'CORREDOR CENTRAL B';
+  if (x >= -6.0 && x < -1.6 && z >= -8.4 && z <= -4.6) return 'CÂMARA OCULTA I';
+  if (x > 1.6 && x <= 6.2 && z >= -21.0 && z <= -17.0) return 'CÂMARA OCULTA II';
+  if (x >= -5.5 && x <= 5.5 && z >= -34.0 && z < -24.0) return 'ARQUIVO 1998';
+  if (x >= 9.0 && z >= -19.0 && z <= -11.0) return 'OFICINA LESTE';
+  if (x >= 9.0 && z >= -33.0 && z <= -25.0) return 'SALA CFTV';
+  if (x >= 9.0 && z >= -44.0 && z <= -36.0) return 'SUBESTAÇÃO';
+  if (x >= -7.0 && x <= 7.0 && z >= -54.0 && z <= -42.0) return 'SALA DAS MÁQUINAS';
+  return 'CORREDOR DE LIGAÇÃO';
 }
 
 // ======================================================
-// 9B. GRAFO DE NAVEGAÇÃO V4.0 — 11 ÁREAS & 3 LOOPS FECHADOS (40 NÓS 100% CONEXOS!)
+// 9B. GRAFO DE NAVEGAÇÃO V5.0 — 15 SALAS & 12 CORREDORES (54 NÓS 100% CONEXOS!)
 // ======================================================
 const NAV_NODES = {
-  // Anexo 4
-  a4_center:    { x: -0.35, z: 1.20,   room: 'ANEXO 4', adj: ['a4_north', 'a4_south'] },
-  a4_south:     { x: 0.0,   z: 2.25,   room: 'ANEXO 4', adj: ['a4_center', 'patio_n'] },
-  a4_north:     { x: -0.15, z: -2.05,  room: 'ANEXO 4', adj: ['a4_center', 'a4_east', 'cb_start'] },
-  a4_east:      { x: 2.25,  z: -1.80,  room: 'ANEXO 4', adj: ['a4_north', 'serv_s'] },
-  // Pátio Externo + Guarita (V4.0)
-  patio_n:      { x: 0.0,   z: 4.30,   room: 'PÁTIO EXTERNO', adj: ['a4_south', 'patio_w', 'patio_mid'] },
-  patio_w:      { x: -5.20, z: 4.30,   room: 'PÁTIO EXTERNO', adj: ['patio_n', 'vest_s', 'patio_sw'] },
-  patio_mid:    { x: -0.40, z: 9.55,   room: 'PÁTIO EXTERNO', adj: ['patio_n', 'patio_gate', 'patio_sw'] },
-  patio_sw:     { x: -3.60, z: 10.90,  room: 'PÁTIO EXTERNO', adj: ['patio_w', 'patio_mid', 'guarita_in'] },
-  patio_gate:   { x: 0.0,   z: 12.10,  room: 'PÁTIO EXTERNO', adj: ['patio_mid'] },
-  guarita_in:   { x: -5.70, z: 10.90,  room: 'GUARITA DO PÁTIO', adj: ['patio_sw'] },
-  // Vestiário Oeste (V4.0)
-  vest_s:       { x: -5.20, z: 2.00,   room: 'VESTIÁRIO OESTE', adj: ['patio_w', 'vest_mid'] },
-  vest_mid:     { x: -5.00, z: -4.00,  room: 'VESTIÁRIO OESTE', adj: ['vest_s', 'vest_n'] },
-  vest_n:       { x: -5.20, z: -10.10, room: 'VESTIÁRIO OESTE', adj: ['vest_mid', 'dan_sw'] },
-  // Corredor B
-  cb_start:     { x: 0.0,   z: -3.80,  room: 'CORREDOR B', adj: ['a4_north', 'cb_sub'] },
-  cb_sub:       { x: 0.60,  z: -7.00,  room: 'CORREDOR B', adj: ['cb_start', 'cb_east', 'sub_w'] },
-  cb_east:      { x: 0.75,  z: -11.50, room: 'CORREDOR B', adj: ['cb_sub', 'cb_mid', 'serv_m'] },
-  cb_mid:       { x: 0.0,   z: -13.30, room: 'CORREDOR B', adj: ['cb_east', 'cb_end', 'dan_door'] },
-  cb_end:       { x: 0.0,   z: -19.80, room: 'CORREDOR B', adj: ['cb_mid', 'ar_entry'] },
-  // Subestação Leste (V4.0)
-  sub_w:        { x: 2.15,  z: -7.00,  room: 'SUBESTAÇÃO', adj: ['cb_sub', 'sub_e', 'sub_n'] },
-  sub_e:        { x: 4.05,  z: -7.00,  room: 'SUBESTAÇÃO', adj: ['sub_w', 'serv_sub', 'sub_n'] },
-  sub_n:        { x: 3.10,  z: -10.05, room: 'SUBESTAÇÃO', adj: ['sub_w', 'sub_e'] },
-  // Sala de Daniel
-  dan_door:     { x: -2.40, z: -13.30, room: 'SALA DE DANIEL', adj: ['cb_mid', 'dan_mid'] },
-  dan_mid:      { x: -4.25, z: -13.30, room: 'SALA DE DANIEL', adj: ['dan_door', 'dan_vent', 'dan_sw', 'dan_nw'] },
-  dan_sw:       { x: -5.20, z: -12.30, room: 'SALA DE DANIEL', adj: ['dan_mid', 'vest_n'] },
-  dan_nw:       { x: -5.80, z: -14.40, room: 'SALA DE DANIEL', adj: ['dan_mid', 'lab_s'] },
-  dan_vent:     { x: -3.10, z: -14.50, room: 'SALA DE DANIEL', adj: ['dan_mid', 'vent_mid'] },
-  // Cabine de Audiometria + Corredor Técnico Norte-Oeste (V4.0)
-  lab_s:        { x: -5.80, z: -16.40, room: 'CABINE AUDIOMETRIA', adj: ['dan_nw', 'lab_pass'] },
-  lab_pass:     { x: -4.80, z: -19.50, room: 'CABINE AUDIOMETRIA', adj: ['lab_s', 'lab_n'] },
-  lab_n:        { x: -4.85, z: -22.80, room: 'CABINE AUDIOMETRIA', adj: ['lab_pass', 'ar_west', 'west_s'] },
-  west_s:       { x: -5.80, z: -25.40, room: 'CORREDOR NORTE-OESTE', adj: ['lab_n', 'west_mid'] },
-  west_mid:     { x: -5.80, z: -29.00, room: 'CORREDOR NORTE-OESTE', adj: ['west_s', 'west_n'] },
-  west_n:       { x: -5.50, z: -33.00, room: 'CORREDOR NORTE-OESTE', adj: ['west_mid', 'sm_west_door'] },
-  // Duto + Arquivo Analógico
-  vent_mid:     { x: -3.10, z: -18.25, room: 'DUTO DE VENTILAÇÃO', adj: ['dan_vent', 'ar_vent'] },
-  ar_vent:      { x: -3.10, z: -21.75, room: 'ARQUIVO 1998', adj: ['vent_mid', 'ar_entry', 'ar_west'] },
-  ar_west:      { x: -2.80, z: -22.80, room: 'ARQUIVO 1998', adj: ['lab_n', 'ar_vent', 'ar_entry'] },
-  ar_entry:     { x: 0.0,   z: -22.10, room: 'ARQUIVO 1998', adj: ['cb_end', 'ar_vent', 'ar_west', 'ar_mid'] },
-  ar_mid:       { x: -0.55, z: -25.40, room: 'ARQUIVO 1998', adj: ['ar_entry', 'ar_south'] },
-  ar_south:     { x: -0.20, z: -28.80, room: 'ARQUIVO 1998', adj: ['ar_mid', 'sm_entry'] },
-  // Sala das Máquinas (3 acessos independentes!)
-  sm_entry:     { x: 0.0,   z: -31.80, room: 'SALA DAS MÁQUINAS', adj: ['ar_south', 'sm_west_door', 'sm_west', 'sm_east', 'sm_east_door'] },
-  sm_west_door: { x: -3.45, z: -33.00, room: 'SALA DAS MÁQUINAS', adj: ['west_n', 'sm_entry', 'sm_west'] },
-  sm_east_door: { x: 3.55,  z: -31.80, room: 'SALA DAS MÁQUINAS', adj: ['sm_entry', 'sm_east', 'serv_n'] },
-  sm_west:      { x: -2.90, z: -35.00, room: 'SALA DAS MÁQUINAS', adj: ['sm_entry', 'sm_west_door', 'sm_back'] },
-  sm_east:      { x: 2.90,  z: -35.00, room: 'SALA DAS MÁQUINAS', adj: ['sm_entry', 'sm_east_door', 'sm_back'] },
-  sm_back:      { x: 0.0,   z: -36.60, room: 'SALA DAS MÁQUINAS', adj: ['sm_west', 'sm_east'] },
-  // Corredor de Serviço Leste
-  serv_s:       { x: 5.15,  z: -1.80,  room: 'CORREDOR DE SERVIÇO', adj: ['a4_east', 'serv_sub'] },
-  serv_sub:     { x: 5.15,  z: -7.00,  room: 'CORREDOR DE SERVIÇO', adj: ['serv_s', 'sub_e', 'serv_m'] },
-  serv_m:       { x: 5.15,  z: -11.50, room: 'CORREDOR DE SERVIÇO', adj: ['cb_east', 'serv_sub', 'serv_n'] },
-  serv_n:       { x: 5.15,  z: -31.80, room: 'CORREDOR DE SERVIÇO', adj: ['serv_m', 'sm_east_door'] },
+  // Pátio + Guarita
+  patio_spawn:   { x: -2.4,  z: 10.2,  room: 'PÁTIO EXTERNO', adj: ['patio_mid', 'patio_south'] },
+  patio_south:   { x: -2.4,  z: 13.6,  room: 'PÁTIO EXTERNO', adj: ['patio_spawn', 'patio_gate', 'patio_w_path'] },
+  patio_mid:     { x: 0.0,   z: 6.2,   room: 'PÁTIO EXTERNO', adj: ['patio_spawn', 'patio_dan', 'patio_nw', 'hall_s'] },
+  patio_dan:     { x: 3.5,   z: 10.2,  room: 'PÁTIO EXTERNO', adj: ['patio_mid'] },
+  patio_gate:    { x: 0.0,   z: 14.2,  room: 'PÁTIO EXTERNO', adj: ['patio_south'] },
+  patio_nw:      { x: -8.5,  z: 6.2,   room: 'PÁTIO EXTERNO', adj: ['patio_mid', 'patio_w', 'patio_w_path'] },
+  patio_w:       { x: -14.0, z: 6.2,   room: 'PÁTIO EXTERNO', adj: ['patio_nw', 'vest_s'] },
+  patio_w_path:  { x: -8.5,  z: 12.9,  room: 'PÁTIO EXTERNO', adj: ['patio_south', 'patio_nw', 'guarita_in'] },
+  guarita_in:    { x: -12.5, z: 12.9,  room: 'GUARITA DO PÁTIO', adj: ['patio_w_path'] },
+  // Hall / Anexo 4
+  hall_s:        { x: 0.0,   z: 2.5,   room: 'HALL / ANEXO 4', adj: ['patio_mid', 'hall_c'] },
+  hall_c:        { x: 0.0,   z: 0.0,   room: 'HALL / ANEXO 4', adj: ['hall_s', 'hall_n', 'hall_w'] },
+  hall_n:        { x: 0.0,   z: -2.6,  room: 'HALL / ANEXO 4', adj: ['hall_c', 'hall_ne', 'cb_s'] },
+  hall_ne:       { x: 3.4,   z: -1.4,  room: 'HALL / ANEXO 4', adj: ['hall_n', 'hall_e'] },
+  hall_w:        { x: -3.6,  z: 0.0,   room: 'HALL / ANEXO 4', adj: ['hall_c', 'link_sw'] },
+  hall_e:        { x: 4.25,  z: 0.0,   room: 'HALL / ANEXO 4', adj: ['hall_ne', 'link_se'] },
+  // Corredor Sul-Oeste -> Vestiário -> Enfermaria -> Oeste-Norte -> Audiometria
+  link_sw:       { x: -7.5,  z: 0.0,   room: 'CORREDOR DE LIGAÇÃO', adj: ['hall_w', 'vest_e'] },
+  vest_e:        { x: -11.8, z: 0.0,   room: 'VESTIÁRIO OESTE', adj: ['link_sw', 'vest_se', 'vest_ne'] },
+  vest_ne:       { x: -11.8, z: -4.2,  room: 'VESTIÁRIO OESTE', adj: ['vest_e', 'vest_n'] },
+  vest_se:       { x: -11.8, z: 3.35,  room: 'VESTIÁRIO OESTE', adj: ['vest_e', 'vest_s'] },
+  vest_s:        { x: -14.0, z: 3.35,  room: 'VESTIÁRIO OESTE', adj: ['patio_w', 'vest_se', 'vest_sw'] },
+  vest_sw:       { x: -15.0, z: 3.35,  room: 'VESTIÁRIO OESTE', adj: ['vest_s', 'vest_w'] },
+  vest_w:        { x: -15.0, z: -1.0,  room: 'VESTIÁRIO OESTE', adj: ['vest_sw', 'vest_n'] },
+  vest_n:        { x: -14.0, z: -4.2,  room: 'VESTIÁRIO OESTE', adj: ['vest_ne', 'vest_w', 'link_wm'] },
+  link_wm:       { x: -14.0, z: -8.5,  room: 'CORREDOR DE LIGAÇÃO', adj: ['vest_n', 'infirm_s'] },
+  infirm_s:      { x: -14.0, z: -12.5, room: 'ENFERMARIA', adj: ['link_wm', 'infirm_c'] },
+  infirm_c:      { x: -13.4, z: -15.0, room: 'ENFERMARIA', adj: ['infirm_s', 'infirm_e', 'infirm_n'] },
+  infirm_e:      { x: -11.4, z: -15.0, room: 'ENFERMARIA', adj: ['infirm_c', 'dan_w'] },
+  infirm_n:      { x: -14.0, z: -17.6, room: 'ENFERMARIA', adj: ['infirm_c', 'link_wn'] },
+  link_wn:       { x: -14.0, z: -22.8, room: 'CORREDOR DE LIGAÇÃO', adj: ['infirm_n', 'lab_s'] },
+  lab_s:         { x: -14.0, z: -28.0, room: 'CABINE AUDIOMETRIA', adj: ['link_wn', 'lab_e'] },
+  lab_e:         { x: -10.8, z: -30.5, room: 'CABINE AUDIOMETRIA', adj: ['lab_s', 'lab_n', 'link_la'] },
+  lab_n:         { x: -14.0, z: -33.6, room: 'CABINE AUDIOMETRIA', adj: ['lab_e', 'link_nw_v'] },
+  link_la:       { x: -7.2,  z: -30.5, room: 'CORREDOR DE LIGAÇÃO', adj: ['lab_e', 'arch_w'] },
+  // Corredor Central B + Sala de Daniel + 2 Câmaras Ocultas Sem Porta!
+  cb_s:          { x: 0.0,   z: -6.4,  room: 'CORREDOR CENTRAL B', adj: ['hall_n', 'cb_mid', 'sec_cam_a'] },
+  cb_mid:        { x: 0.0,   z: -15.0, room: 'CORREDOR CENTRAL B', adj: ['cb_s', 'cb_sec_b', 'link_dan', 'link_ce'] },
+  cb_sec_b:      { x: 0.0,   z: -18.6, room: 'CORREDOR CENTRAL B', adj: ['cb_mid', 'cb_n', 'sec_cam_b'] },
+  cb_n:          { x: 0.0,   z: -22.5, room: 'CORREDOR CENTRAL B', adj: ['cb_sec_b', 'arch_s'] },
+  sec_cam_a:     { x: -3.2,  z: -6.4,  room: 'CÂMARA OCULTA I', adj: ['cb_s'] },
+  sec_cam_b:     { x: 3.2,   z: -18.6, room: 'CÂMARA OCULTA II', adj: ['cb_sec_b'] },
+  link_dan:      { x: -2.8,  z: -15.0, room: 'CORREDOR DE LIGAÇÃO', adj: ['cb_mid', 'dan_c'] },
+  dan_c:         { x: -6.8,  z: -15.0, room: 'SALA DE DANIEL', adj: ['link_dan', 'dan_w'] },
+  dan_w:         { x: -8.6,  z: -15.0, room: 'SALA DE DANIEL', adj: ['dan_c', 'infirm_e'] },
+  // Arquivo Analógico + Sala CFTV
+  arch_s:        { x: 0.0,   z: -25.8, room: 'ARQUIVO 1998', adj: ['cb_n', 'arch_w', 'arch_e'] },
+  arch_w:        { x: -2.6,  z: -29.0, room: 'ARQUIVO 1998', adj: ['link_la', 'arch_s', 'arch_n'] },
+  arch_e:        { x: 2.6,   z: -29.0, room: 'ARQUIVO 1998', adj: ['arch_s', 'arch_n', 'link_ac'] },
+  arch_n:        { x: 0.0,   z: -32.8, room: 'ARQUIVO 1998', adj: ['arch_w', 'arch_e', 'link_mach_c'] },
+  link_ac:       { x: 7.2,   z: -29.0, room: 'CORREDOR DE LIGAÇÃO', adj: ['arch_e', 'cftv_c'] },
+  cftv_c:        { x: 13.0,  z: -29.0, room: 'SALA CFTV', adj: ['link_ac', 'cftv_s', 'cftv_n'] },
+  cftv_s:        { x: 13.0,  z: -26.2, room: 'SALA CFTV', adj: ['cftv_c', 'link_oc'] },
+  cftv_n:        { x: 13.0,  z: -31.8, room: 'SALA CFTV', adj: ['cftv_c', 'link_cs'] },
+  // Ala Leste: LinkSE -> LinkES -> Oficina -> LinkOC -> Subestação
+  link_se:       { x: 13.0,  z: 0.0,   room: 'CORREDOR DE LIGAÇÃO', adj: ['hall_e', 'link_es'] },
+  link_es:       { x: 13.0,  z: -6.5,  room: 'CORREDOR DE LIGAÇÃO', adj: ['link_se', 'off_s'] },
+  link_ce:       { x: 5.5,   z: -15.0, room: 'CORREDOR DE LIGAÇÃO', adj: ['cb_mid', 'off_c'] },
+  off_s:         { x: 13.0,  z: -12.4, room: 'OFICINA LESTE', adj: ['link_es', 'off_c'] },
+  off_c:         { x: 13.0,  z: -15.0, room: 'OFICINA LESTE', adj: ['off_s', 'link_ce', 'off_n'] },
+  off_n:         { x: 13.0,  z: -17.6, room: 'OFICINA LESTE', adj: ['off_c', 'link_oc'] },
+  link_oc:       { x: 13.0,  z: -22.0, room: 'CORREDOR DE LIGAÇÃO', adj: ['off_n', 'cftv_s'] },
+  link_cs:       { x: 13.0,  z: -34.8, room: 'CORREDOR DE LIGAÇÃO', adj: ['cftv_n', 'sub_c'] },
+  sub_c:         { x: 13.0,  z: -40.0, room: 'SUBESTAÇÃO', adj: ['link_cs', 'sub_n', 'sub_e'] },
+  sub_e:         { x: 15.8,  z: -40.0, room: 'SUBESTAÇÃO', adj: ['sub_c'] },
+  sub_n:         { x: 13.0,  z: -42.8, room: 'SUBESTAÇÃO', adj: ['sub_c', 'link_ne_v'] },
+  // 3 Corredores das Máquinas + Sala das Máquinas + Cofre Secreto 1998!
+  link_mach_c:   { x: 0.0,   z: -38.0, room: 'CORREDOR DE LIGAÇÃO', adj: ['arch_n', 'mach_s'] },
+  link_nw_v:     { x: -14.0, z: -48.0, room: 'CORREDOR DE LIGAÇÃO', adj: ['lab_n', 'link_nw_h'] },
+  link_nw_h:     { x: -9.5,  z: -48.0, room: 'CORREDOR DE LIGAÇÃO', adj: ['link_nw_v', 'mach_w'] },
+  link_ne_v:     { x: 13.0,  z: -48.0, room: 'CORREDOR DE LIGAÇÃO', adj: ['sub_n', 'link_ne_h'] },
+  link_ne_h:     { x: 9.5,   z: -48.0, room: 'CORREDOR DE LIGAÇÃO', adj: ['link_ne_v', 'mach_e'] },
+  mach_s:        { x: 0.0,   z: -45.2, room: 'SALA DAS MÁQUINAS', adj: ['link_mach_c', 'mach_w', 'mach_e'] },
+  mach_w:        { x: -5.4,  z: -48.0, room: 'SALA DAS MÁQUINAS', adj: ['link_nw_h', 'mach_s', 'mach_nw'] },
+  mach_nw:       { x: -5.4,  z: -52.4, room: 'SALA DAS MÁQUINAS', adj: ['mach_w', 'mach_n'] },
+  mach_e:        { x: 5.4,   z: -48.0, room: 'SALA DAS MÁQUINAS', adj: ['link_ne_h', 'mach_s', 'mach_ne'] },
+  mach_ne:       { x: 5.4,   z: -52.4, room: 'SALA DAS MÁQUINAS', adj: ['mach_e', 'mach_vault'] },
+  mach_n:        { x: 0.0,   z: -52.4, room: 'SALA DAS MÁQUINAS', adj: ['mach_nw', 'mach_vault'] },
+  mach_vault:    { x: 4.2,   z: -52.4, room: 'SALA DAS MÁQUINAS', adj: ['mach_ne', 'mach_n', 'vault_in'] },
+  vault_in:      { x: 4.2,   z: -55.8, room: 'COFRE SECRETO 1998', adj: ['mach_vault', 'vault_c'] },
+  vault_c:       { x: 0.5,   z: -56.9, room: 'COFRE SECRETO 1998', adj: ['vault_in'] },
 };
 
 function canCrossNavEdge(a, b) {
-  const pair = `${a}|${b}`;
-  if (pair === 'a4_south|patio_n' || pair === 'patio_n|a4_south') return state.puzzles.exitDoorOpen;
-  if (pair === 'patio_w|vest_s' || pair === 'vest_s|patio_w') return state.puzzles.patioWestOpen;
-  if (pair === 'vest_n|dan_sw' || pair === 'dan_sw|vest_n') return state.puzzles.vestDanielOpen;
-  if (pair === 'cb_sub|sub_w' || pair === 'sub_w|cb_sub') return state.puzzles.subCBOpen;
-  if (pair === 'sub_e|serv_sub' || pair === 'serv_sub|sub_e') return state.puzzles.subServOpen;
-  if (pair === 'dan_nw|lab_s' || pair === 'lab_s|dan_nw') return state.puzzles.danLabOpen;
-  if (pair === 'lab_n|ar_west' || pair === 'ar_west|lab_n') return state.puzzles.labArchOpen;
-  if (pair === 'west_n|sm_west_door' || pair === 'sm_west_door|west_n') return state.puzzles.westSMOpen;
-  if (pair === 'a4_north|cb_start' || pair === 'cb_start|a4_north') return state.puzzles.corridorUnlocked;
-  if (pair === 'cb_end|ar_entry' || pair === 'ar_entry|cb_end') return state.puzzles.archiveUnlocked;
-  if (pair === 'ar_south|sm_entry' || pair === 'sm_entry|ar_south') return state.puzzles.vhsWatched;
-  if (pair === 'dan_vent|vent_mid' || pair === 'vent_mid|dan_vent' || pair === 'vent_mid|ar_vent' || pair === 'ar_vent|vent_mid') {
-    return state.puzzles.ventOpen;
-  }
-  if (pair === 'a4_east|serv_s' || pair === 'serv_s|a4_east') return state.puzzles.servA4Open;
-  if (pair === 'cb_east|serv_m' || pair === 'serv_m|cb_east') return state.puzzles.servCBOpen;
-  if (pair === 'serv_n|sm_east_door' || pair === 'sm_east_door|serv_n') return state.puzzles.servSMOpen;
+  const p = state.puzzles;
+  const is = (u, v) => (a === u && b === v) || (a === v && b === u);
+  if (is('patio_mid', 'hall_s')) return p.mainDoorOpen;
+  if (is('patio_w', 'vest_s')) return p.patioWestOpen;
+  if (is('hall_w', 'link_sw')) return p.hallWestOpen;
+  if (is('hall_e', 'link_se')) return p.hallEastOpen;
+  if (is('hall_n', 'cb_s')) return p.corridorUnlocked;
+  if (is('link_wm', 'infirm_s')) return p.vestInfirmOpen;
+  if (is('infirm_e', 'dan_w')) return p.infirmDanielOpen;
+  if (is('infirm_n', 'link_wn')) return p.infirmNorthOpen;
+  if (is('cb_mid', 'link_dan')) return p.cbDanielOpen;
+  if (is('cb_mid', 'link_ce')) return p.cbEastOpen;
+  if (is('cb_n', 'arch_s')) return p.archiveUnlocked;
+  if (is('lab_e', 'link_la')) return p.labArchOpen;
+  if (is('lab_n', 'link_nw_v')) return p.labWestOpen;
+  if (is('arch_e', 'link_ac')) return p.archCftvOpen;
+  if (is('arch_n', 'link_mach_c')) return p.archMachCorOpen;
+  if (is('cftv_s', 'link_oc')) return p.cftvOfficeOpen;
+  if (is('cftv_n', 'link_cs')) return p.cftvSubOpen;
+  if (is('link_es', 'off_s')) return p.esOfficeOpen;
+  if (is('off_n', 'link_oc')) return p.officeNorthOpen;
+  if (is('sub_n', 'link_ne_v')) return p.subNorthOpen;
+  if (is('link_mach_c', 'mach_s')) return p.machSouthOpen;
+  if (is('link_nw_h', 'mach_w')) return p.machWestOpen;
+  if (is('link_ne_h', 'mach_e')) return p.machEastOpen;
+  if (is('mach_vault', 'vault_in')) return p.vaultUnlocked;
+  if (is('cb_s', 'sec_cam_a')) return p.secWallAOpen;
+  if (is('cb_sec_b', 'sec_cam_b')) return p.secWallBOpen;
   return true;
 }
 
@@ -3033,9 +3448,9 @@ function walkToObject(obj, interactOnArrive = true) {
   const sp = obj.userData.standPos || [obj.position.x, obj.position.z];
   const distNow = Math.hypot(player.pos.x - obj.position.x, player.pos.z - obj.position.z);
   const id = obj.userData.interactId || '';
-  const isTwoSidedDoor = id === 'serv_door_a4' || id === 'serv_door_cb' || id === 'serv_door_sm';
+  const isTwoSidedDoor = id.startsWith('door_') || id === 'anexo_exit_door' || id === 'anexo_locked_door' || id === 'archive_door_lock' || id === 'archive_mach_door';
   const sameRoom = getRoomLabel(player.pos.z, player.pos.x) === getRoomLabel(sp[1], sp[0]);
-  if (distNow <= (obj.userData.maxDist || 3.2) && (isTwoSidedDoor || (sameRoom && isSegmentClear(player.pos.x, player.pos.z, sp[0], sp[1], true)))) {
+  if (distNow <= (obj.userData.maxDist || 3.4) && (isTwoSidedDoor || (sameRoom && isSegmentClear(player.pos.x, player.pos.z, sp[0], sp[1], true)))) {
     cancelAutoWalk();
     faceWorldTarget(obj.position);
     if (interactOnArrive) interactWith(obj);
@@ -3044,7 +3459,7 @@ function walkToObject(obj, interactOnArrive = true) {
   const path = computeWalkPath(player.pos.x, player.pos.z, sp[0], sp[1]);
   if (!path) {
     audio.playErrorBuzz();
-    showSubtitle('LUCAS', 'A passagem até ali ainda está trancada.', 3.2);
+    showSubtitle('LUCAS', 'A passagem até ali ainda está fechada ou trancada.', 3.2);
     return;
   }
   autoWalk.active = true;
@@ -3079,25 +3494,27 @@ function faceWorldTarget(pos) {
 }
 
 // ======================================================
-// 10. BÚSSOLA DIRECIONAL + FAROL GUIA (APONTANDO PRO PASSO ATUAL DO PUZZLE!)
+// 10. BÚSSOLA DIRECIONAL + FAROL GUIA (APONTANDO PRO PASSO ATUAL 1..8!)
 // ======================================================
 const targetWorldPos = new THREE.Vector3();
 function getCurrentGoalObject() {
   const p = state.puzzles;
-  if (!p.readAnexoBook) return worldTargets.anexo_notebook;
+  if (!p.hasPortariaKey) return worldTargets.guarita_key;
+  if (!p.mainDoorOpen) return worldTargets.anexo_exit_door;
+  if (!p.hasFuse1) return worldTargets.anexo_toolbox;
+  if (!p.hasFuse2) return worldTargets.vest_fuse2;
+  if ((p.fusesInstalled || 0) < 2) return worldTargets.anexo_breaker;
   if (!p.readBadge) return worldTargets.anexo_badge;
-  if (!p.hasFuse) return worldTargets.anexo_fuse;
-  if (!p.fuseInstalled) return worldTargets.anexo_breaker;
   if (!p.corridorUnlocked) return worldTargets.anexo_keypad;
-  if (!p.readDanielPage) return worldTargets.daniel_note;
-  if (!p.readDanielBoard) return worldTargets.daniel_board;
   if (!p.radioSolved) return worldTargets.daniel_radio;
-  if (!p.checkedLockerAfterRadio && !p.hasArchiveKey) return worldTargets.daniel_locker;
-  if (!p.hasArchiveKey) return worldTargets.daniel_safe;
-  if (!p.archiveUnlocked) return worldTargets.archive_door_lock;
-  if (!p.hasVhsTape && !p.readArchiveDossier) return worldTargets.archive_dossier;
+  if (!p.checkedLockerAfterRadio && !p.hasBlockedCard) return worldTargets.daniel_locker;
+  if (!p.hasBlockedCard) return worldTargets.daniel_safe;
+  if (!p.cardValidated) return worldTargets.lab_card_terminal;
+  if (!p.archiveUnlocked && !p.labArchOpen) return worldTargets.door_lab_arch;
   if (!p.hasVhsTape) return worldTargets.archive_vhs_box;
-  if (!p.vhsWatched) return worldTargets.archive_crt;
+  if (!p.vhsWatched) return worldTargets.cftv_vcr;
+  if (!p.hasValveWheel) return worldTargets.office_valve_wheel;
+  if (!p.valveClosed) return worldTargets.sub_pressure_valve;
   if (!p.breakerA) return worldTargets.sm_breaker_a;
   if (!p.breakerB) return worldTargets.sm_breaker_b;
   return worldTargets.final_console;
@@ -3183,13 +3600,13 @@ const driveTransitionLines = [
   },
 ];
 
-// FITA VHS #04 NO ARQUIVO — SÓ AQUI A VERDADE SOBRE 18.98 Hz ATRAINDO A ENTIDADE É REVELADA!
+// FITA VHS #04 (ASSISTIDA NA SALA CFTV) — REVELA 18.98 Hz + DESBLOQUEIA SUBESTAÇÃO + EXPLICA VÁLVULA DE PRESSÃO!
 const archiveTapeLines = [
-  { who: 'supervisor', isPhone: true, voice: 'henrique', portrait: 'henrique', speaker: 'FITA VHS #04 — RELATÓRIO SIGILOSO (1998)', tag: 'MONITOR CRT', text: '[CHIADO MAGNÉTICO] Experimento acústico Bloco C. A turbina da Sala das Máquinas foi calibrada exatamente em 18.98 Hz.' },
-  { who: 'supervisor', isPhone: true, voice: 'henrique', portrait: 'henrique', speaker: 'FITA VHS #04 — SR. HENRIQUE', tag: 'MONITOR CRT', text: 'Confirmamos a hipótese de Coventry: o infrassom faz o olho humano vibrar... mas descobrimos algo que o relatório público omitiu.' },
-  { who: 'supervisor', isPhone: true, voice: 'daniel', portrait: 'daniel', speaker: 'GRAVAÇÃO SOBREPOSTA — DANIEL (01:26)', tag: 'FITA REESCRITA', text: 'Lucas, se você achou esta fita... a frequência NÃO é só uma alucinação! Toda vez que o medidor bate 18.98 Hz, a vibração ATRAI alguma coisa pra dentro do prédio!' },
-  { who: 'supervisor', isPhone: true, voice: 'daniel', portrait: 'daniel', speaker: 'GRAVAÇÃO SOBREPOSTA — DANIEL (01:26)', tag: 'FITA REESCRITA', text: 'Eu consegui abrir a Sala das Máquinas, mas a turbina tem dois disjuntores de fase. Se eu desligar os dois, a frequência zera... mas o barulho do corte vai chamar aquilo direto pra sala!' },
-  { who: 'player', isPhone: false, voice: 'lucas', portrait: 'lucas', speaker: 'VOCÊ (LUCAS)', tag: 'ARQUIVO', text: 'Então o Henrique mentiu desde o começo... e o Daniel foi sozinho até a Sala das Máquinas! A trava magnética acabou de abrir!' },
+  { who: 'supervisor', isPhone: true, voice: 'henrique', portrait: 'henrique', speaker: 'FITA VHS #04 — RELATÓRIO SIGILOSO (1998)', tag: 'MONITOR CFTV', text: '[CHIADO MAGNÉTICO] Experimento acústico Bloco C. A turbina da Sala das Máquinas foi calibrada exatamente em 18.98 Hz.' },
+  { who: 'supervisor', isPhone: true, voice: 'henrique', portrait: 'henrique', speaker: 'FITA VHS #04 — SR. HENRIQUE', tag: 'MONITOR CFTV', text: 'Confirmamos a hipótese de Coventry: o infrassom faz o olho humano vibrar... mas lacramos a Sala Zero atrás da turbina com uma cifra de 6 dígitos quando algo respondeu.' },
+  { who: 'supervisor', isPhone: true, voice: 'daniel', portrait: 'daniel', speaker: 'GRAVAÇÃO SOBREPOSTA — DANIEL (01:26)', tag: 'FITA REESCRITA', text: 'Lucas, se você está vendo isso na Sala CFTV... a frequência de 18.98 Hz ATRAI aquilo pro prédio! Mas as portas da Sala das Máquinas travaram sob pressão!' },
+  { who: 'supervisor', isPhone: true, voice: 'daniel', portrait: 'daniel', speaker: 'GRAVAÇÃO SOBREPOSTA — DANIEL (01:26)', tag: 'FITA REESCRITA', text: 'Eu tirei o VOLANTE DA VÁLVULA da Subestação e escondi na bancada da OFICINA LESTE! Pegue o volante, feche a válvula na Subestação ao norte daqui e desligue os dois disjuntores da turbina!' },
+  { who: 'player', isPhone: false, voice: 'lucas', portrait: 'lucas', speaker: 'VOCÊ (LUCAS)', tag: 'SALA CFTV', text: 'A trava da Subestação acabou de destrancar aqui ao norte! Preciso buscar o volante na Oficina Leste, despressurizar a Subestação e entrar na Sala das Máquinas!' },
 ];
 
 const finalCallLines = [
@@ -3500,18 +3917,20 @@ ui.radioSlider.addEventListener('input', () => {
         audio.triggerHaptics([80, 40, 160], 200);
         triggerFlash(0.35);
         state.cameraShake = 0.28;
-        // A frequência atraiu A Presença até a entrada da Sala de Daniel no corredor (expressão 2: Olhar Fixo) e desperta a IA!
-        figure.visible = true;
-        setFigureFace('stare');
-        figure.position.set(-0.95, 0.0, -13.3);
-        stalker.active = true;
-        stalker.node = 'cb_mid';
-        stalker.mode = 'STALK';
-        stalker.moveCooldown = 4.2;
-        addCaseNote('Rádio Portátil (Antifase -18.98 Hz)', 'Peguei o rádio de Daniel! Além da gravação ("código do cofre no armário"), posso ativar RÁDIO (tecla R) para alinhar em 180° e cancelar a onda de 18.98 Hz por interferência destrutiva.');
+        // A frequência atraiu A Presença até a entrada da Sala de Daniel no corredor (se Monstro estiver ativado)
+        if (settings.monster === 'on') {
+          figure.visible = true;
+          setFigureFace('stare');
+          figure.position.set(-2.8, 0.0, -15.0);
+          stalker.active = true;
+          stalker.node = 'cb_mid';
+          stalker.mode = 'STALK';
+          stalker.moveCooldown = 4.2;
+        }
+        addCaseNote('Rádio Portátil (Antifase -18.98 Hz)', 'Peguei o rádio de Daniel! Além da gravação ("código do cofre no armário"), posso ativar RÁDIO (tecla R) para alinhar em 180° e cancelar a onda de 18.98 Hz.');
         updateObjectiveUI();
         showToast('OBTIDO: RÁDIO ANTIFASE (-18.98 Hz)');
-        showSubtitle('RÁDIO — VOZ DE DANIEL', '[ESTÁTICA] ...18.98 Hz atrai aquilo! Leve o rádio — gire em ANTIFASE (botão RÁDIO / R) para repelir a presença. Código do cofre no meu armário!', 8.2, 'daniel');
+        showSubtitle('RÁDIO — VOZ DE DANIEL', '[ESTÁTICA] ...18.98 Hz atrai aquilo! Leve o rádio — gire em ANTIFASE (R) para repelir. Código do cofre do Cartão está no meu armário!', 8.2, 'daniel');
       }, 950);
     }
   } else {
@@ -3610,7 +4029,20 @@ window.addEventListener('keydown', (e) => {
     closeSettingsModal();
     return;
   }
+  if (state.mode === 'map' && (e.code === 'Escape' || e.code === 'KeyM')) {
+    closeMapModal();
+    return;
+  }
+  if (state.mode === 'notes' && e.code === 'Escape') {
+    ui.notesModal.classList.add('hidden');
+    state.mode = 'playing';
+    return;
+  }
   if (state.mode !== 'playing') return;
+  if (e.code === 'KeyM' && !state.hiding) {
+    openMapModal();
+    return;
+  }
   if (e.code === 'Escape' && !state.hiding && !antiPhase.open) {
     openSettingsModal();
     return;
@@ -3922,7 +4354,7 @@ function updatePhaseUI() {
 }
 
 function triggerPhaseDrift(reasonText) {
-  if (settings.monster !== 'on') return;
+  if (settings.monster !== 'on' || settings.godMode === 'on') return;
   cancelAutoWalk();
   closeAntiPhaseTuner();
   if (state.hiding) exitHideSpot();
@@ -3943,11 +4375,11 @@ function triggerPhaseDrift(reasonText) {
   triggerFlash(0.55);
 
   // Recuo tático contínuo no mesmo prédio (SEM tela de "Dia 2"!) + A Presença recua 12s!
-  const safeFallback = state.puzzles.vhsWatched && player.pos.z < -28.0
-    ? { x: 0.0, z: -31.8 }
+  const safeFallback = state.puzzles.valveClosed && player.pos.z < -41.0
+    ? { x: 0.0, z: -45.2 }
     : state.puzzles.corridorUnlocked
-    ? { x: 0.0, z: -6.2 }
-    : { x: -0.6, z: 1.85 };
+    ? { x: 0.0, z: -6.0 }
+    : { x: 0.0, z: 2.0 };
   if (isWalkable(safeFallback.x, safeFallback.z, false)) {
     player.pos.set(safeFallback.x, state.eyeHeight, safeFallback.z);
   }
@@ -4364,7 +4796,7 @@ function updateStalkerAI(dt, now, lookingAtFig) {
 const raycaster = new THREE.Raycaster();
 const centerNDC = new THREE.Vector2(0, 0);
 
-const DECOR_IDS = new Set(['anexo_lamp', 'anexo_chair', 'daniel_chair', 'archive_chair', 'archive_old_tapes', 'sm_pipes']);
+const DECOR_IDS = new Set(['anexo_lamp', 'office_toolbox', 'patio_lucas_car']);
 
 function updateTarget() {
   raycaster.setFromCamera(centerNDC, camera);
@@ -4444,344 +4876,135 @@ function interact() {
   interactWith(state.activeTarget);
 }
 
+function syncComplexVisualState() {
+  const p = state.puzzles;
+  portariaKeyMesh.visible = !p.hasPortariaKey;
+  if (worldTargets.guarita_key) worldTargets.guarita_key.visible = !p.hasPortariaKey;
+  hallMapMesh.visible = !p.hasMap;
+  if (worldTargets.hall_map_blueprint) worldTargets.hall_map_blueprint.visible = !p.hasMap;
+  fuse2Mesh.visible = !p.hasFuse2;
+  if (worldTargets.vest_fuse2) worldTargets.vest_fuse2.visible = !p.hasFuse2;
+  carKeyMesh.visible = !p.hasCarKey;
+  if (worldTargets.serv_patio_key) worldTargets.serv_patio_key.visible = !p.hasCarKey;
+  if (arTapeBoxMesh) arTapeBoxMesh.visible = !p.hasVhsTape;
+  if (worldTargets.archive_vhs_box) worldTargets.archive_vhs_box.visible = !p.hasVhsTape;
+  valveWheelMeshes.forEach((m) => { m.visible = !p.hasValveWheel; });
+  if (worldTargets.office_valve_wheel) worldTargets.office_valve_wheel.visible = !p.hasValveWheel;
+  if (vaultMasterTapeMesh) vaultMasterTapeMesh.visible = !p.vaultMasterTaken;
+  if (secAResKeyMesh) secAResKeyMesh.visible = !p.hasResKey;
+  if (worldTargets.sec_cam1_key) worldTargets.sec_cam1_key.visible = !p.hasResKey;
+
+  if (worldTargets.anexo_exit_door) worldTargets.anexo_exit_door.visible = !p.mainDoorOpen;
+  if (worldTargets.door_patio_west) worldTargets.door_patio_west.visible = !p.patioWestOpen;
+  if (worldTargets.anexo_locked_door) worldTargets.anexo_locked_door.visible = !p.corridorUnlocked;
+  if (worldTargets.door_hall_west) worldTargets.door_hall_west.visible = !p.hallWestOpen;
+  if (worldTargets.door_hall_east) worldTargets.door_hall_east.visible = !p.hallEastOpen;
+  if (worldTargets.door_vest_infirm) worldTargets.door_vest_infirm.visible = !p.vestInfirmOpen;
+  if (worldTargets.door_infirm_daniel) worldTargets.door_infirm_daniel.visible = !p.infirmDanielOpen;
+  if (worldTargets.door_infirm_north) worldTargets.door_infirm_north.visible = !p.infirmNorthOpen;
+  if (worldTargets.door_cb_daniel) worldTargets.door_cb_daniel.visible = !p.cbDanielOpen;
+  if (worldTargets.door_cb_east) worldTargets.door_cb_east.visible = !p.cbEastOpen;
+  if (worldTargets.archive_door_lock) worldTargets.archive_door_lock.visible = !p.archiveUnlocked;
+  if (worldTargets.door_lab_arch) worldTargets.door_lab_arch.visible = !p.labArchOpen;
+  if (worldTargets.door_lab_west) worldTargets.door_lab_west.visible = !p.labWestOpen;
+  if (worldTargets.door_arch_cftv) worldTargets.door_arch_cftv.visible = !p.archCftvOpen;
+  if (worldTargets.archive_mach_door) worldTargets.archive_mach_door.visible = !p.archMachCorOpen;
+  if (worldTargets.door_cftv_office) worldTargets.door_cftv_office.visible = !p.cftvOfficeOpen;
+  if (worldTargets.door_cftv_sub) worldTargets.door_cftv_sub.visible = !p.cftvSubOpen;
+  if (worldTargets.door_es_office) worldTargets.door_es_office.visible = !p.esOfficeOpen;
+  if (worldTargets.door_office_north) worldTargets.door_office_north.visible = !p.officeNorthOpen;
+  if (worldTargets.door_sub_north) worldTargets.door_sub_north.visible = !p.subNorthOpen;
+  if (worldTargets.door_mach_south) worldTargets.door_mach_south.visible = !p.machSouthOpen;
+  if (worldTargets.door_mach_west) worldTargets.door_mach_west.visible = !p.machWestOpen;
+  if (worldTargets.door_mach_east) worldTargets.door_mach_east.visible = !p.machEastOpen;
+  if (worldTargets.vault_keypad) worldTargets.vault_keypad.visible = !p.vaultUnlocked;
+
+  const fi = p.fusesInstalled || 0;
+  if (worldTargets.anexo_breaker) worldTargets.anexo_breaker.userData.label = fi >= 2 ? 'QUADRO ELÉTRICO (2/2 OK)' : `QUADRO ELÉTRICO (${fi}/2 FUSÍVEIS)`;
+  if (worldTargets.daniel_locker) worldTargets.daniel_locker.userData.label = p.checkedLockerAfterRadio ? 'ARMÁRIO DE DANIEL (ESCONDER)' : 'ARMÁRIO DE VESTIÁRIO (DANIEL)';
+  if (worldTargets.sub_pressure_valve) worldTargets.sub_pressure_valve.userData.label = p.valveClosed ? 'VÁLVULA DESPRESSURIZADA (OK)' : p.hasValveWheel ? 'ENCAIXAR VOLANTE E FECHAR VÁLVULA' : 'VÁLVULA DE PRESSÃO (SEM VOLANTE)';
+  if (worldTargets.sub_power_switch) worldTargets.sub_power_switch.userData.label = p.corridorPowerOff ? 'RELIGAR LUZ DO CORREDOR B' : 'CORTAR LUZ DO CORREDOR B';
+  if (worldTargets.serv_gate_relay) worldTargets.serv_gate_relay.userData.label = p.patioGateUnlocked ? 'RELÉ DO PORTÃO (LIBERADO)' : 'RELÉ DO PORTÃO DO PÁTIO (TRAVADO)';
+  if (worldTargets.patio_street_gate) worldTargets.patio_street_gate.userData.label = p.patioGateUnlocked ? 'PORTÃO DA RUA (LIBERADO)' : 'PORTÃO DA RUA (TRAVADO)';
+
+  setMeshTint(mainDoorLedMesh, p.mainDoorOpen ? 0x42e868 : 0xf2281e, p.mainDoorOpen ? 0x28b84c : 0xd42218);
+  setMeshTint(patioGateLedMesh, p.patioGateUnlocked ? 0x42e868 : 0xf2281e, p.patioGateUnlocked ? 0x28b84c : 0xd42218);
+  setMeshTint(breakerLed1Mesh, fi >= 1 ? 0x42e868 : 0xf2281e, fi >= 1 ? 0x28b84c : 0xd42218);
+  setMeshTint(breakerLed2Mesh, fi >= 2 ? 0x42e868 : 0xf2281e, fi >= 2 ? 0x28b84c : 0xd42218);
+  setMeshTint(keypadLedMesh, p.corridorUnlocked ? 0x42e868 : fi >= 2 ? 0xf2b838 : 0xf2281e, p.corridorUnlocked ? 0x28b84c : fi >= 2 ? 0xb88418 : 0xd42218);
+  setMeshTint(safeLedMesh, p.hasBlockedCard ? 0x42e868 : 0xf2b838, p.hasBlockedCard ? 0x28b84c : 0xb88418);
+  setMeshTint(labCardLedMesh, p.cardValidated ? 0x42e868 : 0xf2281e, p.cardValidated ? 0x28b84c : 0xd42218);
+  setMeshTint(cftvVcrLedMesh, p.vhsWatched ? 0x42e868 : 0xf2b838, p.vhsWatched ? 0x28b84c : 0xb88418);
+  setMeshTint(subValveLedMesh, p.valveClosed ? 0x42e868 : 0xf2281e, p.valveClosed ? 0x28b84c : 0xd42218);
+  setMeshTint(subPowerLedMesh, p.corridorPowerOff ? 0xf2281e : 0x42e868, p.corridorPowerOff ? 0xd42218 : 0x28b84c);
+  setMeshTint(subGateLedMesh, p.patioGateUnlocked ? 0x42e868 : 0xf2281e, p.patioGateUnlocked ? 0x28b84c : 0xd42218);
+  setMeshTint(vaultLedMesh, p.vaultUnlocked ? 0x42e868 : 0xf2281e, p.vaultUnlocked ? 0x28b84c : 0xd42218);
+  setMeshTint(smBreakerALever, p.breakerA ? 0x42e868 : 0xf2281e, p.breakerA ? 0x28b84c : 0xd42218);
+  setMeshTint(smBreakerBLever, p.breakerB ? 0x42e868 : 0xf2281e, p.breakerB ? 0x28b84c : 0xd42218);
+
+  if (smBreakerALever) {
+    smBreakerALever.rotation.copy(smBreakerARestRot);
+    if (p.breakerA) smBreakerALever.rotation.z = 0.5;
+  }
+  if (smBreakerBLever) {
+    smBreakerBLever.rotation.copy(smBreakerBRestRot);
+    if (p.breakerB) smBreakerBLever.rotation.z = -0.5;
+  }
+
+  doorTargets.mainEntry = p.mainDoorOpen ? 1.45 : 0;
+  doorTargets.hallCorrB = p.corridorUnlocked ? 1.42 : 0;
+  doorTargets.hallWest = p.hallWestOpen ? 1.42 : 0;
+  doorTargets.hallEast = p.hallEastOpen ? -1.42 : 0;
+  doorTargets.patioWest = p.patioWestOpen ? 1.42 : 0;
+  doorTargets.vestInfirm = p.vestInfirmOpen ? 1.42 : 0;
+  doorTargets.infirmDaniel = p.infirmDanielOpen ? 1.42 : 0;
+  doorTargets.infirmNorth = p.infirmNorthOpen ? 1.42 : 0;
+  doorTargets.cbDaniel = p.cbDanielOpen ? 1.42 : 0;
+  doorTargets.cbEast = p.cbEastOpen ? -1.42 : 0;
+  doorTargets.cbArchive = p.archiveUnlocked ? 1.42 : 0;
+  doorTargets.labArch = p.labArchOpen ? 1.42 : 0;
+  doorTargets.labWest = p.labWestOpen ? 1.42 : 0;
+  doorTargets.archCftv = p.archCftvOpen ? -1.42 : 0;
+  doorTargets.archMachCor = p.archMachCorOpen ? 1.42 : 0;
+  doorTargets.cftvOffice = p.cftvOfficeOpen ? 1.42 : 0;
+  doorTargets.cftvSub = p.cftvSubOpen ? 1.42 : 0;
+  doorTargets.esOffice = p.esOfficeOpen ? 1.42 : 0;
+  doorTargets.officeNorth = p.officeNorthOpen ? 1.42 : 0;
+  doorTargets.subNorth = p.subNorthOpen ? 1.42 : 0;
+  doorTargets.machSouth = p.machSouthOpen ? 1.42 : 0;
+  doorTargets.machWest = p.machWestOpen ? 1.42 : 0;
+  doorTargets.machEast = p.machEastOpen ? -1.42 : 0;
+  doorTargets.secretVault = p.vaultUnlocked ? 1.48 : 0;
+
+  updateMapBtnUI();
+}
+
+function openSimpleDoor(flagKey, doorKey, triggerId, angle, toastMsg, subMsg) {
+  if (state.puzzles[flagKey]) return;
+  state.puzzles[flagKey] = true;
+  doorTargets[doorKey] = angle;
+  if (worldTargets[triggerId]) worldTargets[triggerId].visible = false;
+  audio.playDoorOpen();
+  saveCheckpoint();
+  if (toastMsg) showToast(toastMsg);
+  if (subMsg) showSubtitle('LUCAS', subMsg, 5.2);
+}
+
 function interactWith(t) {
   if (!t) return;
   cancelAutoWalk();
   const id = t.userData.interactId;
   const p = state.puzzles;
 
-  // --- ATO 1: ANEXO 4 (LIVRO -> CRACHÁ 0148 -> FUSÍVEL -> QUADRO -> TECLADO + HASTE/DIAPASÃO & MÓVEIS) ---
-  if (id === 'anexo_notebook') {
-    const text =
-      '00:40 — Prendi a haste de calibração acústica (tipo um diapasão fino) na morsa da mesa pra testar se eu estava ficando louco. Ela começou a vibrar e zumbir sozinha contra o ferro — sem vento nenhum.\n\n' +
-      'Quando tentei sair pro Corredor B, o fusível do quadro elétrico estourou e a tranca apagou. Deixei um fusível 30A reserva na bancada de ferramentas (parede oeste).\n\n' +
-      'Se alguém vier atrás de mim: anotei o novo PIN da porta do Corredor B no verso do meu CRACHÁ aqui na mesa. Fui pra minha Sala de Descanso.';
-    addCaseNote('Livro de Ocorrências (00:40)', 'O fusível do quadro estourou (reserva na bancada oeste). O PIN do Corredor B está anotado no verso do crachá de Daniel na mesa.');
-    openDocument('ANEXO 4 — 00:40', 'LIVRO DE OCORRÊNCIAS', text, () => {
-      if (!p.readAnexoBook) {
-        p.readAnexoBook = true;
-        updateObjectiveUI();
-        showSubtitle('LUCAS', 'O Daniel deixou a senha anotada atrás do crachá aqui na mesa, e o fusível reserva tá na bancada oeste...', 6.2);
-      }
-    });
+  // =========================================================================
+  // PASSO 1 & 2: PÁTIO CHUVOSO -> GUARITA -> PORTA PRINCIPAL DO BLOCO C
+  // =========================================================================
+  if (id === 'patio_lucas_car') {
+    audio.playSfx('door_close', 0.65);
+    showSubtitle('LUCAS', 'Meu carro tá parado aqui na chuva, mas o portão da rua travou e o Daniel sumiu lá dentro... não posso ir embora sem achar ele.', 5.4);
     return;
   }
 
-  if (id === 'anexo_badge') {
-    audio.playSfx('metal_tap', 0.72);
-    const text =
-      'CRACHÁ FUNCIONAL — BLOCO C\nNome: Daniel Ferreira (Vigia Noturno)\n\n' +
-      'VERSO RABISCADO A CANETA VERMELHA:\n"PIN CORREDOR B: 0148 — a hora exata em que o relógio lá atrás parou quando o zumbido ficou mais forte."';
-    addCaseNote('Crachá de Daniel (PIN: 0148)', 'Verso do crachá: PIN da porta do Corredor B é 0148 — a mesma hora em que o celular tocou em casa.');
-    openDocument('CRACHÁ — VERSO', 'ANOTAÇÃO DE DANIEL', text, () => {
-      if (!p.readBadge) {
-        p.readBadge = true;
-        updateObjectiveUI();
-        showToast('PISTA: PIN 0148');
-        showSubtitle('LUCAS', '0148... Espera: 01:48 foi a hora exata em que meu celular tocou em casa! Que coisa esquisita... vou pegar o fusível na bancada.', 6.8);
-      }
-    });
-    return;
-  }
-
-  if (id === 'anexo_rod') {
-    audio.playSfx('metal_tap', 0.78);
-    audio.setRodHumVolume(0.72);
-    state.cameraShake = 0.14;
-    const text =
-      'HASTE DE CALIBRAÇÃO ACÚSTICA (DIAPASÃO DE TESTE)\n\n' +
-      'Uma lâmina fina de aço presa numa morsa pesada — usada em laboratórios como diapasão para detectar vibrações invisíveis no ar.\n\n' +
-      'Ela está oscilando rápido e batendo na base metálica com um zumbido contínuo, mesmo com a sala fechada e sem corrente de ar. O som que faz ela vibrar parece grave demais pro ouvido... só dá pra sentir pressão nos olhos e no estômago.';
-    addCaseNote('Haste / Diapasão na Mesa', 'Lâmina de calibração acústica vibrando sozinha na morsa sem vento — algo invisível está fazendo o ar inteiro do prédio oscilar.');
-    openDocument('ANEXO 4 — BANCADA', 'HASTE METÁLICA VIBRANDO', text, () => {
-      markSecretClue('rod', 'DIAPASÃO NA MESA');
-      showSubtitle('LUCAS', 'Isso parece um diapasão gigante preso na morsa... dá pra ouvir o ferro zumbindo forte aqui perto, mas não tem vento nenhum!', 6.4);
-    });
-    return;
-  }
-
-  if (id === 'anexo_wall_fan') {
-    audio.playSfx('breaker_clank', 0.84);
-    if (!state.anexoFanStopped) {
-      state.anexoFanStopped = true;
-      state.cameraShake = 0.12;
-      addCaseNote('Ventilador do Anexo 4', 'Desliguei o ventilador da parede, mas a haste/diapasão na mesa não parou de vibrar. A fonte da vibração vem de outra sala lá no fundo.');
-      markSecretClue('wallFan', 'VENTILADOR NÃO É A FONTE');
-      showSubtitle('LUCAS', 'Desliguei o ventilador da parede... e a haste de metal na mesa não parou de tremer nem um segundo! Essa vibração tá vindo lá dos fundos do prédio!', 6.6);
-    } else {
-      showSubtitle('LUCAS', 'O ventilador da parede já tá desligado, mas o ar aqui dentro continua pulsando.', 4.6);
-    }
-    return;
-  }
-
-  if (id === 'anexo_locked_door') {
-    if (p.corridorUnlocked) return;
-    audio.playSfx('metal_tap', 0.72);
-    audio.playErrorBuzz();
-    if (!p.fuseInstalled) {
-      showSubtitle('LUCAS', 'A porta do Corredor B está travada eletronicamente. O teclado do lado direito tá apagado — preciso consertar o quadro elétrico primeiro.', 5.8);
-    } else {
-      showSubtitle('LUCAS', 'A tranca ainda tá fechada. Preciso digitar o PIN no teclado eletrônico ao lado da porta.', 4.8);
-    }
-    return;
-  }
-
-  if (id === 'anexo_fuse') {
-    if (p.hasFuse) return;
-    p.hasFuse = true;
-    fuseMesh.visible = false;
-    audio.playSfx('key_unlock', 0.72);
-    updateObjectiveUI();
-    showToast('OBTIDO: FUSÍVEL 30A');
-    showSubtitle('LUCAS', 'Peguei o fusível 30A. Agora vou encaixar no quadro de disjuntores ao lado da porta.', 5.2);
-    return;
-  }
-
-  if (id === 'anexo_breaker') {
-    if (p.fuseInstalled) {
-      audio.playSfx('metal_tap', 0.55);
-      showSubtitle('LUCAS', 'O quadro elétrico já está energizado. Só falta digitar o PIN 0148 no teclado da porta.', 4.5);
-      return;
-    }
-    if (!p.hasFuse) {
-      audio.playErrorBuzz();
-      showSubtitle('LUCAS', 'O soquete principal está queimado. Preciso de um fusível 30A reserva na bancada de ferramentas.', 5.0);
-      return;
-    }
-    p.fuseInstalled = true;
-    audio.playSfx('breaker_clank', 0.88);
-    triggerFlash(0.32);
-    state.cameraShake = 0.22;
-    setMeshGreen(breakerLedMesh);
-    worldTargets.anexo_breaker.userData.label = 'QUADRO ENERGIZADO (OK)';
-    // Tensão imediata: luz pisca e passos pesados ecoam do outro lado da porta!
-    lAnexo.intensity = 0.6;
-    setTimeout(() => {
-      lAnexo.intensity = 3.8;
-      audio.playSfx('step_tile_1', 0.62);
-      setTimeout(() => audio.playSfx('step_tile_2', 0.52), 360);
-    }, 320);
-    updateObjectiveUI();
-    showToast('ENERGIA RESTAURADA NA TRANCA');
-    showSubtitle('LUCAS', 'O teclado acendeu... espera — eu acabei de ouvir passos do outro lado dessa porta?! Quem tá aí?!', 6.0);
-    return;
-  }
-
-  if (id === 'anexo_keypad') {
-    if (p.corridorUnlocked) {
-      showSubtitle('LUCAS', 'A porta do Corredor B já está destravada.', 3.5);
-      return;
-    }
-    if (!p.fuseInstalled) {
-      audio.playErrorBuzz();
-      showSubtitle('LUCAS', 'O teclado está morto, sem energia. Preciso consertar o quadro de disjuntores primeiro.', 5.0);
-      return;
-    }
-    openKeypad('TRANCA ELETRÔNICA — CORREDOR B', 'DIGITE O PIN', p.readBadge ? 'PIN rabiscado atrás do crachá de Daniel: 0148.' : 'Verifique o crachá de Daniel na mesa.', '0148', () => {
-      p.corridorUnlocked = true;
-      doorTargets.a4 = 1.42; // Animação suave da porta abrindo na dobradiça!
-      worldTargets.anexo_locked_door.visible = false;
-      audio.playSfx('key_unlock', 0.82);
-      setTimeout(() => audio.playDoorOpen(), 220);
-      setMeshGreen(keypadLedMesh);
-      figure.visible = true;
-      setFigureFace('blank'); // 1ª aparição: SEM ROSTO no fundo do Corredor B!
-      figure.position.set(0.0, 0.0, -14.8);
-      audio.playMusicTrack('corridor', 0.16);
-      updateObjectiveUI();
-      showToast('CORREDOR B DESTRAVADO');
-      showSubtitle('LUCAS', 'Destravou! A porta abriu para o Corredor B... que ar gelado saindo lá de dentro.', 5.5);
-    });
-    return;
-  }
-
-  if (id === 'anexo_phone') {
-    audio.playClick(360);
-    showSubtitle('TELEFONE DO ANEXO 4', '[LINHA MUDA] Apenas estática pesada e uma vibração grave ecoando lá dos fundos.', 4.8, 'presenca');
-    return;
-  }
-
-  if (id === 'anexo_toolbox') {
-    if (!p.hasScrewdriver) {
-      p.hasScrewdriver = true;
-      audio.playSfx('key_unlock', 0.78);
-      renderInventoryBar();
-      addCaseNote('Chave de Fenda (Anexo 4)', 'Peguei uma chave de fenda longa na caixa de ferramentas — serve para soltar grades de ventilação ou painéis parafusados.');
-      saveCheckpoint();
-      showToast('OBTIDO: CHAVE DE FENDA');
-      showSubtitle('LUCAS', 'Achei uma chave de fenda longa aqui dentro! Pode servir pra abrir alguma grade de ventilação ou painel lá na frente.', 5.6);
-    } else {
-      audio.playSfx('metal_tap', 0.55);
-      showSubtitle('LUCAS', 'Já peguei a chave de fenda. O resto é só chave enferrujada e fita velha.', 4.4);
-    }
-    return;
-  }
-
-  if (id === 'hide_a4_desk') {
-    enterHideSpot(HIDE_SPOTS.hide_a4_desk);
-    showSubtitle('LUCAS', 'Me enfiei debaixo da mesa do Anexo 4... daqui dá pra vigiar a porta sem ser visto.', 4.2);
-    return;
-  }
-
-  if (id === 'serv_door_a4') {
-    if (p.servA4Open) return;
-    if (player.pos.x > 3.1) {
-      p.servA4Open = true;
-      doorTargets.servA4 = -1.42;
-      worldTargets.serv_door_a4.visible = false;
-      audio.playSfx('key_unlock', 0.82);
-      setTimeout(() => audio.playDoorOpen(), 200);
-      addCaseNote('Atalho Leste (Anexo 4)', 'Destranquei o ferrolho da porta de serviço do Anexo 4. Agora o corredor leste liga o prédio em círculo.');
-      saveCheckpoint();
-      showToast('ATALHO ABERTO: ANEXO 4 ↔ SERVIÇO');
-      showSubtitle('LUCAS', 'Abri o ferrolho por fora! Agora tenho um caminho alternativo direto pro Anexo 4 se precisar fugir!', 5.6);
-    } else {
-      audio.playSfx('metal_tap', 0.7);
-      audio.playErrorBuzz();
-      showSubtitle('LUCAS', 'Trancada com ferrolho pelo outro lado. Parece dar num corredor de serviço paralelo — preciso abrir vindo de lá.', 5.4);
-    }
-    return;
-  }
-
-  if (id === 'serv_door_cb') {
-    if (p.servCBOpen) return;
-    p.servCBOpen = true;
-    doorTargets.servCB = -1.42;
-    worldTargets.serv_door_cb.visible = false;
-    audio.playSfx('key_unlock', 0.78);
-    setTimeout(() => audio.playDoorOpen(), 200);
-    alertStalker(player.pos.x, player.pos.z, 0.78);
-    addCaseNote('Corredor de Serviço Leste', 'Abri a porta de serviço no meio do Corredor B — corredor estreito que contorna o complexo inteiro e possui um armário esconderijo.');
-    saveCheckpoint();
-    showToast('CORREDOR DE SERVIÇO LESTE ABERTO');
-    showSubtitle('LUCAS', 'Um corredor de serviço paralelo! Dá pra contornar o prédio inteiro por aqui e tem até um armário pra me esconder.', 5.8);
-    return;
-  }
-
-  if (id === 'serv_door_sm') {
-    if (p.servSMOpen) return;
-    if (p.vhsWatched || player.pos.x < 4.4) {
-      p.servSMOpen = true;
-      doorTargets.servSM = 1.42;
-      worldTargets.serv_door_sm.visible = false;
-      audio.playSfx('key_unlock', 0.85);
-      setTimeout(() => audio.playDoorOpen(), 220);
-      addCaseNote('Circuito Completo (360°)', 'Porta de serviço da Sala das Máquinas destravada! Todo o Bloco C agora pode ser percorrido em loop contínuo.');
-      saveCheckpoint();
-      showToast('LOOP 360° COMPLETO: SERVIÇO ↔ MÁQUINAS');
-      showSubtitle('LUCAS', 'A porta de serviço da Sala das Máquinas abriu! Agora posso dar a volta no prédio inteiro sem ficar encurralado.', 5.8);
-    } else {
-      audio.playSfx('metal_tap', 0.72);
-      audio.playErrorBuzz();
-      showSubtitle('LUCAS', 'Essa porta dá na Sala das Máquinas, mas a trava magnética tá travada. Preciso liberar o terminal lá no Arquivo primeiro.', 5.6);
-    }
-    return;
-  }
-
-  if (id === 'hide_serv_locker') {
-    enterHideSpot(HIDE_SPOTS.hide_serv_locker);
-    showSubtitle('LUCAS', 'Entrei no armário metálico do corredor de serviço. Respiração baixa...', 4.0);
-    return;
-  }
-
-  if (id === 'serv_patio_key') {
-    if (p.hasCarKey) return;
-    p.hasCarKey = true;
-    carKeyMesh.visible = false;
-    worldTargets.serv_patio_key.visible = false;
-    audio.playSfx('key_unlock', 0.82);
-    const text =
-      'BILHETE PRESO AO CHAVEIRO DO CARRO (DANIEL)\n\n' +
-      '"Se você está lendo isso no Corredor de Serviço, a turbina já piorou. Meu carro está ligado no pátio esperando.\n\n' +
-      'Se não quiser descer até a Sala das Máquinas: puxe o RELÉ DO PORTÃO DO PÁTIO mais ao fundo deste corredor (cuidado: o estalo chama aquilo!) e volte correndo pela porta de entrada do Anexo 4!"';
-    addCaseNote('Rota Alternativa: Chave do Carro', 'Peguei a chave do carro de Daniel! Posso puxar o Relé do Portão neste Corredor de Serviço e escapar pela porta do Anexo 4 (Final E), ou seguir até a Sala das Máquinas.');
-    renderInventoryBar();
-    saveCheckpoint();
-    openDocument('CORREDOR DE SERVIÇO', 'CHAVE DO CARRO DE DANIEL', text, () => {
-      showToast('OBTIDO: CHAVE DO CARRO (ROTA DE FUGA #2)');
-      showSubtitle('LUCAS', 'A chave do carro do Daniel! Se eu puxar o relé do portão lá no fundo desse corredor, consigo escapar vivo pelo Anexo 4!', 6.4);
-    });
-    return;
-  }
-
-  if (id === 'serv_gate_relay') {
-    if (p.patioGateUnlocked) {
-      audio.playSfx('metal_tap', 0.5);
-      showSubtitle('LUCAS', 'O relé do portão já está liberado! A saída no Anexo 4 está aberta.', 4.6);
-      return;
-    }
-    p.patioGateUnlocked = true;
-    setMeshGreen(patioRelayLedMesh);
-    setMeshGreen(exitDoorLedMesh);
-    setMeshGreen(patioGateLedMesh);
-    worldTargets.serv_gate_relay.userData.label = 'RELÉ DO PORTÃO (LIBERADO)';
-    worldTargets.patio_street_gate.userData.label = 'PORTÃO DA RUA (LIBERADO)';
-    audio.playSfx('breaker_clank', 0.94);
-    audio.triggerHaptics([90, 40, 150], 100);
-    triggerFlash(0.32);
-    state.cameraShake = 0.28;
-    // Barulho alto do relé alerta imediatamente a IA Contra-Vigilante!
-    alertStalker(player.pos.x, player.pos.z, 1.0);
-    addCaseNote('Portão do Pátio Liberado', 'Puxei o relé no Corredor de Serviço — a saída do Anexo 4 está destravada, mas o barulho ecoou pelo prédio inteiro!');
-    saveCheckpoint();
-    showToast('PORTÃO DO PÁTIO DESTRAVADO — BARULHO DETECTADO!');
-    showSubtitle('LUCAS', 'O portão do Anexo 4 destravou com um estalo alto! Droga, isso ecoou no prédio todo — se eu tiver a chave do carro, posso correr pro Anexo 4 agora!', 6.6);
-    return;
-  }
-
-  if (id === 'vent_grate') {
-    if (p.ventOpen) return;
-    if (!p.hasScrewdriver) {
-      audio.playSfx('metal_tap', 0.72);
-      audio.playErrorBuzz();
-      showSubtitle('LUCAS', 'Grade de ventilação baixa presa por quatro parafusos de fenda. Acho que vi uma chave de fenda na caixa de ferramentas lá no Anexo 4!', 6.0);
-      return;
-    }
-    p.ventOpen = true;
-    if (ventGrateMesh) ventGrateMesh.visible = false;
-    worldTargets.vent_grate.visible = false;
-    audio.playSfx('metal_tap', 0.85);
-    setTimeout(() => audio.playDoorOpen(), 220);
-    renderInventoryBar();
-    addCaseNote('Duto de Ventilação (Sala de Daniel ↔ Arquivo)', 'Soltei a grade com a chave de fenda. O duto tem teto baixo (1,38m) e exige AGACHAR para cruzar direto até o Arquivo Analógico.');
-    saveCheckpoint();
-    showToast('DUTO ABERTO — USE AGACHAR (C) PARA ENTRAR');
-    showSubtitle('LUCAS', 'Soltei os parafusos! Esse duto liga direto ao Arquivo Analógico... mas é bem baixo, preciso AGACHAR pra atravessar!', 6.2);
-    return;
-  }
-
-  if (id === 'hide_ar_shelf') {
-    enterHideSpot(HIDE_SPOTS.hide_ar_shelf);
-    showSubtitle('LUCAS', 'Agachado atrás das estantes pesadas do Arquivo... dá pra ver o corredor entre os arquivos.', 4.4);
-    return;
-  }
-
-  if (id === 'anexo_lamp') {
-    audio.playSfx('metal_tap', 0.5);
-    showSubtitle('LUCAS', 'A cúpula do abajur tá tremendo de leve junto com a mesa. Melhor não mexer nisso agora.', 4.6);
-    return;
-  }
-
-  if (id === 'anexo_chair') {
-    audio.playSfx('metal_tap', 0.45);
-    showSubtitle('LUCAS', 'A cadeira tá empurrada de qualquer jeito, como se o Daniel tivesse levantado correndo. Nada útil aqui.', 4.8);
-    return;
-  }
-
-  if (id === 'anexo_exit_door') {
-    if (!p.exitDoorOpen) {
-      p.exitDoorOpen = true;
-      doorTargets.exit = 1.48;
-      worldTargets.anexo_exit_door.visible = false;
-      audio.playDoorOpen();
-      saveCheckpoint();
-      showToast('PORTA DE AÇO ABERTA — PÁTIO EXTERNO');
-      showSubtitle('LUCAS', 'Empurrei a barra antipânico! Dá pra sair pro Pátio Externo na chuva — o carro do Daniel está ali fora com o pisca-alerta ligado!', 6.2);
-    }
-    return;
-  }
-
-  // --- V4.0 INTERAÇÕES DAS 5 NOVAS ÁREAS (PÁTIO, GUARITA, SUBESTAÇÃO, VESTIÁRIO, AUDIOMETRIA, NORTE-OESTE) ---
   if (id === 'patio_daniel_car') {
     if (p.hasCarKey && p.patioGateUnlocked) {
       audio.playDoorOpen();
@@ -4792,11 +5015,11 @@ function interactWith(t) {
     }
     audio.playSfx('door_close', 0.65);
     if (p.hasCarKey && !p.patioGateUnlocked) {
-      showSubtitle('LUCAS', 'Estou com a chave do carro do Daniel, mas o Portão da Rua ainda está trancado! Preciso puxar o Relé do Portão lá no Corredor de Serviço Leste.', 6.2);
+      showSubtitle('LUCAS', 'Estou com a chave do carro do Daniel, mas o Portão da Rua ainda está travado! O Relé do Portão fica na Subestação Elétrica.', 6.0);
     } else if (!p.hasCarKey && p.patioGateUnlocked) {
-      showSubtitle('LUCAS', 'O portão da rua já abriu, mas o carro tá sem chave! O Daniel deve ter deixado a chave pendurada no Corredor de Serviço.', 5.8);
+      showSubtitle('LUCAS', 'O portão da rua abriu, mas falta a chave do carro! Deve estar no quadro de chaves da Oficina Leste.', 5.6);
     } else {
-      showSubtitle('LUCAS', 'O carro do Daniel ainda tá morno com o pisca-alerta ligado... mas está trancado sem a chave, e o portão da rua tá travado pelo relé.', 6.0);
+      showSubtitle('LUCAS', 'O carro do Daniel tá com o pisca-alerta ligado sob a chuva... mas sem a chave e com o portão travado, preciso entrar no Bloco C.', 5.8);
     }
     return;
   }
@@ -4804,10 +5027,22 @@ function interactWith(t) {
   if (id === 'patio_street_gate') {
     audio.playSfx('metal_tap', 0.72);
     if (p.patioGateUnlocked) {
-      showSubtitle('LUCAS', 'A trava magnética do portão tá verde! Se eu pegar a chave do carro do Daniel, consigo fugir daqui agora!', 5.6);
+      showSubtitle('LUCAS', 'A trava magnética do portão tá verde! Se eu tiver a chave do carro do Daniel, consigo fugir pelo pátio agora!', 5.4);
     } else {
-      showSubtitle('LUCAS', 'Portão metálico da rua bloqueado por trava magnética (LED vermelho). O relé que libera esse portão fica no Corredor de Serviço Leste.', 6.0);
+      showSubtitle('LUCAS', 'Portão da rua selado por trava magnética (LED vermelho). O relé que libera esse portão fica na Subestação Elétrica lá dentro.', 5.8);
     }
+    return;
+  }
+
+  if (id === 'guarita_key') {
+    if (p.hasPortariaKey) return;
+    p.hasPortariaKey = true;
+    syncComplexVisualState();
+    audio.playSfx('key_unlock', 0.84);
+    addCaseNote('Passo 1: Chave da Portaria', 'Peguei a Chave da Portaria na Guarita do Pátio. Agora consigo destrancar a Porta Principal de aço do Bloco C.');
+    updateObjectiveUI();
+    showToast('OBTIDO: CHAVE DA PORTARIA');
+    showSubtitle('LUCAS', 'Achei a Chave da Portaria em cima do balcão! Agora vou destrancar a porta principal do Bloco C.', 5.6);
     return;
   }
 
@@ -4815,363 +5050,527 @@ function interactWith(t) {
     const text =
       'REGISTRO DA PORTARIA — 14 NOV 1998\n\n' +
       '23:55 — Turno anterior saiu. Nenhuma outra entrada registrada após a meia-noite.\n' +
-      '00:15 — Vigia Daniel trancou o portão principal após ouvir passos vindos do Vestiário Oeste.\n\n' +
-      'OBS. DE MANUTENÇÃO: A porta lateral externa no muro norte do pátio leva direto ao Vestiário dos Técnicos — um acesso alternativo ao Bloco C sem passar pelo Corredor B.';
-    addCaseNote('Caderno da Portaria (00:15)', 'Ninguém entrou depois da meia-noite. A porta lateral do Pátio dá acesso ao Vestiário Oeste e à Sala de Daniel.');
+      '00:15 — Vigia Daniel trancou a porta principal por fora após ouvir um zumbido contínuo vindo do subsolo.\n\n' +
+      'OBS.: Deixei a Chave da Portaria aqui no balcão caso a manutenção venha de madrugada. A Planta do Bloco C ficou na mesa do Hall.';
+    addCaseNote('Caderno da Portaria (00:15)', 'Ninguém entrou depois da meia-noite. A Planta 2D do Bloco C está sobre a mesa do Hall de Recepção.');
     openDocument('GUARITA DO PÁTIO — 00:15', 'CADERNO DA PORTARIA', text, () => {
-      showSubtitle('LUCAS', 'Essa porta lateral aqui no pátio entra direto no Vestiário Oeste... é uma segunda rota inteira pro prédio!', 5.6);
+      showSubtitle('LUCAS', 'Daniel anotou que a planta completa do prédio ficou na mesa do Hall... preciso pegar assim que entrar!', 5.6);
     });
     return;
   }
 
   if (id === 'hide_guarita_desk') {
     enterHideSpot(HIDE_SPOTS.hide_guarita_desk);
-    showSubtitle('LUCAS', 'Escondido sob o balcão da Guarita... dá pra ver o pátio inteiro na chuva.', 4.2);
+    showSubtitle('LUCAS', 'Escondido sob o balcão da Guarita... dá pra observar o pátio inteiro na chuva.', 4.2);
+    return;
+  }
+
+  if (id === 'anexo_exit_door') {
+    if (p.mainDoorOpen) return;
+    if (!p.hasPortariaKey) {
+      audio.playSfx('metal_tap', 0.72);
+      audio.playErrorBuzz();
+      showSubtitle('LUCAS', 'A porta principal de aço está trancada! Preciso pegar a Chave da Portaria lá na Guarita à esquerda do pátio.', 5.8);
+      return;
+    }
+    p.mainDoorOpen = true;
+    syncComplexVisualState();
+    audio.playSfx('key_unlock', 0.85);
+    setTimeout(() => audio.playDoorOpen(), 220);
+    audio.playMusicTrack('bedroom', 0.16);
+    addCaseNote('Passo 2: Entrada no Bloco C', 'Destranquei a porta principal de aço. O zumbido de baixa frequência é ainda mais forte aqui dentro do Hall.');
+    updateObjectiveUI();
+    showToast('PORTA PRINCIPAL DESTRANCADA');
+    showSubtitle('LUCAS', 'Entrei no Hall do Bloco C! Que zumbido estranho... tem uma planta do prédio na mesa à direita e uma caixa de ferramentas vermelha no fundo.', 6.6);
     return;
   }
 
   if (id === 'door_patio_west') {
     if (p.patioWestOpen) return;
-    p.patioWestOpen = true;
-    doorTargets.patioWest = 1.42;
-    worldTargets.door_patio_west.visible = false;
-    audio.playDoorOpen();
-    saveCheckpoint();
-    showToast('ACESSO ABERTO: PÁTIO ↔ VESTIÁRIO OESTE');
-    showSubtitle('LUCAS', 'A porta lateral do Vestiário abriu! Dá pra atravessar por aqui até a Sala de Daniel por fora do Corredor B.', 5.4);
+    if (!p.hasPortariaKey && player.pos.z > 4.0) {
+      audio.playErrorBuzz();
+      showSubtitle('LUCAS', 'Porta lateral do Vestiário trancada por fora. Preciso da Chave da Portaria na Guarita primeiro.', 5.0);
+      return;
+    }
+    openSimpleDoor('patioWestOpen', 'patioWest', 'door_patio_west', 1.42, 'ACESSO ABERTO: PÁTIO ↔ VESTIÁRIO', 'Abri a porta lateral que liga o Pátio direto ao Vestiário Oeste!');
     return;
   }
 
-  if (id === 'door_vest_daniel') {
-    if (p.vestDanielOpen) return;
-    p.vestDanielOpen = true;
-    doorTargets.vestDaniel = 1.42;
-    worldTargets.door_vest_daniel.visible = false;
-    audio.playDoorOpen();
+  // =========================================================================
+  // PASSO 3: HALL / ANEXO 4 & VESTIÁRIO OESTE (MAPA 2D + 2 FUSÍVEIS + PIN 0148)
+  // =========================================================================
+  if (id === 'hall_map_blueprint') {
+    if (p.hasMap) return;
+    p.hasMap = true;
+    syncComplexVisualState();
+    audio.playSfx('paper_rustle', 0.85);
+    addCaseNote('Planta 2D do Bloco C (Mapa)', 'Encontrei o mapa de cima do complexo cheio de rabiscos a caneta vermelha do Daniel! Toque em MAPA no topo (ou tecla M) a qualquer momento.');
     saveCheckpoint();
-    showToast('LOOP OESTE ABERTO: VESTIÁRIO ↔ SALA DE DANIEL');
-    showSubtitle('LUCAS', 'Essa porta sai direto na Sala de Descanso do Daniel! Agora tenho rota de fuga pelo lado oeste também.', 5.4);
+    showToast('MAPA 2D DESBLOQUEADO! (BOTÃO MAPA / TECLA M)');
+    showSubtitle('LUCAS', 'Achei a Planta do Bloco C! Tá cheia de anotações estranhas do Daniel em vermelho... agora posso abrir o MAPA (tecla M) sempre que precisar!', 6.8);
     return;
   }
 
+  if (id === 'anexo_notebook') {
+    const text =
+      '00:40 — O zumbido constante nas paredes fez a haste metálica (diapasão) vibrar sozinha na mesa.\n\n' +
+      'Quando tentei cruzar pro Corredor Central B, OS DOIS FUSÍVEIS 30A do quadro elétrico estouraram juntos e o teclado apagou.\n\n' +
+      'Deixei o FUSÍVEL #1 na Caixa de Ferramentas Vermelha aqui no Hall, e o FUSÍVEL #2 num dos armários do VESTIÁRIO OESTE (pegue a porta lateral oeste). O novo PIN do Corredor B está anotado atrás do meu CRACHÁ na mesa.';
+    addCaseNote('Livro de Ocorrências (00:40)', 'O quadro do Corredor B precisa de 2 Fusíveis 30A: #1 na Caixa Vermelha do Hall e #2 nos armários do Vestiário Oeste. PIN está no crachá.');
+    openDocument('HALL / ANEXO 4 — 00:40', 'LIVRO DE OCORRÊNCIAS', text, () => {
+      if (!p.readAnexoBook) {
+        p.readAnexoBook = true;
+        updateObjectiveUI();
+        showSubtitle('LUCAS', 'Agora faz sentido! Preciso de 2 Fusíveis 30A: um na Caixa Vermelha aqui no Hall e outro no Vestiário Oeste!', 6.4);
+      }
+    });
+    return;
+  }
+
+  if (id === 'anexo_badge') {
+    audio.playSfx('metal_tap', 0.72);
+    const text =
+      'CRACHÁ FUNCIONAL — BLOCO C\nNome: Daniel Ferreira (Vigia Noturno)\n\n' +
+      'VERSO RABISCADO A CANETA VERMELHA:\n"PIN CORREDOR CENTRAL B: 0148 — a hora exata em que o relógio parou quando a vibração aumentou."';
+    addCaseNote('Crachá de Daniel (PIN: 0148)', 'Verso do crachá: PIN da tranca do Corredor Central B é 0148.');
+    openDocument('CRACHÁ — VERSO', 'ANOTAÇÃO DE DANIEL', text, () => {
+      if (!p.readBadge) {
+        p.readBadge = true;
+        updateObjectiveUI();
+        showToast('PISTA: PIN 0148');
+        showSubtitle('LUCAS', '0148... A hora exata em que meu celular tocou em casa! Vou energizar o quadro com os 2 fusíveis e liberar o Corredor B.', 6.4);
+      }
+    });
+    return;
+  }
+
+  if (id === 'anexo_rod') {
+    audio.playSfx('metal_tap', 0.78);
+    audio.setRodHumVolume(0.72);
+    state.cameraShake = 0.14;
+    p.secStep1 = true;
+    const text =
+      'HASTE DE CALIBRAÇÃO ACÚSTICA (DIAPASÃO)\n\n' +
+      'Uma lâmina fina de aço presa na morsa da mesa, vibrando sozinha com o infrassom constante de 18.98 Hz.\n\n' +
+      'GRAVAÇÃO MICROSCÓPICA NA BASE DA MORSA (SISTEMA OCULTO 1/5):\n' +
+      '"As paredes do Corredor B não são maciças. 5 mecanismos silenciosos abrem o que o Henrique emparedou.\nPasso 2: gire o registro oculto sob as PIAS DO VESTIÁRIO usando uma chave de fenda."';
+    addCaseNote('Segredo 1/5: Paredes Ocas no Corredor B', 'Gravação na morsa do diapasão: há salas emparedadas sem porta no Corredor B! Próximo passo oculto: girar o registro das pias no Vestiário Oeste com a chave de fenda.');
+    openDocument('HALL / ANEXO 4', 'HASTE METÁLICA VIBRANDO', text, () => {
+      markSecretClue('rod', 'DIAPASÃO NA MESA (SEGREDO 1/5)');
+      showSubtitle('LUCAS', 'Espera... tem uma gravação minúscula na base da morsa falando de paredes ocas no Corredor B e um registro nas pias do Vestiário?!', 6.8);
+    });
+    return;
+  }
+
+  if (id === 'anexo_phone') {
+    audio.playClick(360);
+    showSubtitle('TELEFONE DO ANEXO 4', '[LINHA MUDA] Apenas estática pesada e a mesma pulsação grave lá dos fundos.', 4.8, 'presenca');
+    return;
+  }
+
+  if (id === 'anexo_toolbox') {
+    if (!p.hasFuse1) {
+      p.hasFuse1 = true;
+      p.hasScrewdriver = true;
+      audio.playSfx('key_unlock', 0.82);
+      addCaseNote('Caixa de Ferramentas Vermelha', 'Peguei o FUSÍVEL #1 (30A) e uma chave de fenda dentro da caixa vermelha na bancada do Hall.');
+      updateObjectiveUI();
+      showToast('OBTIDO: FUSÍVEL #1 (30A) + CHAVE DE FENDA');
+      showSubtitle('LUCAS', 'Achei o primeiro Fusível 30A dentro da caixa vermelha! Agora preciso ir pela porta oeste até o Vestiário pegar o Fusível #2.', 6.2);
+    } else {
+      audio.playSfx('metal_tap', 0.55);
+      showSubtitle('LUCAS', 'Já peguei o Fusível #1 aqui na caixa vermelha. O resto é só ferramenta velha.', 4.4);
+    }
+    return;
+  }
+
+  if (id === 'vest_fuse2') {
+    if (p.hasFuse2) return;
+    p.hasFuse2 = true;
+    syncComplexVisualState();
+    audio.playSfx('key_unlock', 0.82);
+    addCaseNote('Vestiário Oeste: Fusível #2', 'Encontrei o FUSÍVEL #2 (30A) dentro dos armários do Vestiário Oeste. Agora posso energizar o Quadro Elétrico do Hall!');
+    updateObjectiveUI();
+    showToast('OBTIDO: FUSÍVEL #2 (30A)');
+    showSubtitle('LUCAS', 'Consegui o segundo Fusível 30A no armário do Vestiário! Agora posso voltar ao Hall e encaixar os dois no Quadro Elétrico.', 6.2);
+    return;
+  }
+
+  if (id === 'anexo_breaker') {
+    const owned = (p.hasFuse1 ? 1 : 0) + (p.hasFuse2 ? 1 : 0);
+    const cur = p.fusesInstalled || 0;
+    if (cur >= 2) {
+      audio.playSfx('metal_tap', 0.55);
+      showSubtitle('LUCAS', 'Os dois fusíveis 30A já estão instalados! Só falta digitar o PIN 0148 no teclado da porta do Corredor B.', 5.0);
+      return;
+    }
+    if (owned <= cur) {
+      audio.playErrorBuzz();
+      showSubtitle('LUCAS', cur === 0 ? 'Os 2 soquetes de 30A estão queimados! Preciso achar o Fusível #1 (Caixa Vermelha do Hall) e o Fusível #2 (Vestiário Oeste).' : 'Falta o segundo Fusível 30A! Um está na Caixa Vermelha do Hall e o outro nos armários do Vestiário Oeste.', 6.2);
+      return;
+    }
+    p.fusesInstalled = owned;
+    syncComplexVisualState();
+    audio.playSfx('breaker_clank', 0.90);
+    triggerFlash(0.30);
+    state.cameraShake = 0.22;
+    updateObjectiveUI();
+    if (p.fusesInstalled >= 2) {
+      showToast('QUADRO ENERGIZADO (2/2) — TECLADO ATIVO!');
+      showSubtitle('LUCAS', 'Os dois LEDs ficaram verdes e o teclado do Corredor B acendeu! Agora só digitar o PIN 0148 do crachá do Daniel!', 6.2);
+    } else {
+      showToast('FUSÍVEL 1/2 INSTALADO — FALTA O SEGUNDO!');
+      showSubtitle('LUCAS', 'Encaixei o primeiro fusível (1/2). Ainda preciso do segundo fusível 30A para religar o teclado!', 5.6);
+    }
+    return;
+  }
+
+  if (id === 'anexo_locked_door') {
+    if (p.corridorUnlocked) return;
+    audio.playSfx('metal_tap', 0.72);
+    audio.playErrorBuzz();
+    if ((p.fusesInstalled || 0) < 2) {
+      showSubtitle('LUCAS', 'A porta do Corredor Central B está sem energia. Preciso encaixar os 2 fusíveis 30A no quadro ao lado esquerdo.', 5.8);
+    } else {
+      showSubtitle('LUCAS', 'O quadro já tem energia — digite o PIN 0148 no teclado eletrônico à direita da porta.', 5.0);
+    }
+    return;
+  }
+
+  if (id === 'anexo_keypad') {
+    if (p.corridorUnlocked) {
+      showSubtitle('LUCAS', 'A porta do Corredor Central B já está destravada.', 3.6);
+      return;
+    }
+    if ((p.fusesInstalled || 0) < 2) {
+      audio.playErrorBuzz();
+      showSubtitle('LUCAS', `Teclado apagado (${p.fusesInstalled || 0}/2 fusíveis). Preciso instalar os 2 fusíveis 30A no quadro elétrico primeiro.`, 5.6);
+      return;
+    }
+    openKeypad('TRANCA ELETRÔNICA — CORREDOR CENTRAL B', 'DIGITE O PIN', p.readBadge ? 'PIN rabiscado no verso do crachá de Daniel: 0148.' : 'Leia o crachá de Daniel na mesa do Hall.', '0148', () => {
+      p.corridorUnlocked = true;
+      syncComplexVisualState();
+      audio.playSfx('key_unlock', 0.85);
+      setTimeout(() => audio.playDoorOpen(), 220);
+      if (settings.monster === 'on') {
+        figure.visible = true;
+        setFigureFace('blank');
+        figure.position.set(0.0, 0.0, -18.5);
+      }
+      audio.playMusicTrack('corridor', 0.16);
+      addCaseNote('Passo 3 Concluído: Corredor Central B', 'Instalei os 2 fusíveis e abri o longo Corredor Central B com o PIN 0148. Preciso investigar a Sala de Daniel.');
+      updateObjectiveUI();
+      showToast('CORREDOR CENTRAL B ABERTO!');
+      showSubtitle('LUCAS', 'A porta abriu para o Corredor Central B! Que corredor enorme e gelado... a Sala de Descanso do Daniel fica à esquerda lá na frente.', 6.2);
+    });
+    return;
+  }
+
+  if (id === 'door_hall_west') {
+    openSimpleDoor('hallWestOpen', 'hallWest', 'door_hall_west', 1.42, 'ALA OESTE ABERTA', 'Corredor de ligação para o Vestiário Oeste e a Enfermaria.');
+    return;
+  }
+  if (id === 'door_hall_east') {
+    openSimpleDoor('hallEastOpen', 'hallEast', 'door_hall_east', -1.42, 'ALA LESTE ABERTA', 'Corredor longo de ligação para a Oficina de Manutenção Leste.');
+    return;
+  }
+  if (id === 'hide_a4_desk') {
+    enterHideSpot(HIDE_SPOTS.hide_a4_desk);
+    showSubtitle('LUCAS', 'Me enfiei debaixo da mesa do Hall... dá pra vigiar a porta sem ser visto.', 4.2);
+    return;
+  }
+  if (id === 'anexo_lamp') {
+    audio.playSfx('metal_tap', 0.5);
+    showSubtitle('LUCAS', 'A cúpula do abajur vibra levemente com o zumbido do prédio. Nada útil aqui.', 4.4);
+    return;
+  }
+
+  // --- VESTIÁRIO & ENFERMARIA (FRAGMENTO I DO COFRE SECRETO: 18!) ---
+  if (id === 'vest_note') {
+    const text =
+      'BILHETE ENFIADO NO ARMÁRIO (TÉCNICO ANTERIOR)\n\n' +
+      '"Não confie no Sr. Henrique. A Enfermaria ao norte liga direto à Sala de Daniel e à Cabine de Audiometria 1998.\n\n' +
+      'Se o seu Cartão Magnético do Arquivo estiver bloqueado, o único terminal que regrava cartões fica lá dentro da Cabine de Audiometria."';
+    addCaseNote('Bilhete do Vestiário', 'A Cabine de Audiometria ao norte da Enfermaria possui o terminal para revalidar Cartões Magnéticos bloqueados.');
+    openDocument('VESTIÁRIO OESTE', 'BILHETE DO TURNO ANTERIOR', text, () => {
+      showSubtitle('LUCAS', 'Bom saber! Se o cartão do Arquivo estiver bloqueado, dá pra revalidar na Cabine de Audiometria ao norte!', 5.8);
+    });
+    return;
+  }
   if (id === 'hide_vest_stall') {
     enterHideSpot(HIDE_SPOTS.hide_vest_stall);
     showSubtitle('LUCAS', 'Trancado dentro da cabine do vestiário... respiração baixa.', 4.0);
     return;
   }
-
-  if (id === 'vest_note') {
+  if (id === 'door_vest_infirm') {
+    openSimpleDoor('vestInfirmOpen', 'vestInfirm', 'door_vest_infirm', 1.42, 'ENFERMARIA ABERTA', 'Entrei na Enfermaria de Triagem... tem um laudo médico em cima da mesa.');
+    return;
+  }
+  if (id === 'infirm_report') {
+    p.vaultClue1 = true;
     const text =
-      'BILHETE ENFIADO NO ARMÁRIO (TÉCNICO ANTERIOR)\n\n' +
-      '"Não confie no Sr. Henrique. Ele lacrou a Cabine de Audiometria logo ao norte da Sala de Descanso, mas os equipamentos ainda zumbem de madrugada.\n\n' +
-      'Se precisar distrair o que fica rondando os corredores, o botão de pulso acústico na mesa da Cabine dispara um eco forte em outra sala."';
-    addCaseNote('Bilhete do Vestiário', 'Existe uma Cabine de Audiometria secreta ao norte da Sala de Daniel com um botão de isca acústica.');
-    openDocument('VESTIÁRIO OESTE', 'BILHETE DO TURNO ANTERIOR', text, () => {
-      showSubtitle('LUCAS', 'Uma Cabine de Audiometria escondida ao norte da sala do Daniel... preciso conferir esse laboratório!', 5.4);
+      'LAUDO CLÍNICO CONFIDENCIAL — ENFERMARIA DO BLOCO C\n\n' +
+      'Paciente: Operador #03 | Sintomas: pressão ocular aguda, calafrio e vultos na visão periférica sob frequência constante de 18.98 Hz.\n\n' +
+      'ANOTAÇÃO NO RODAPÉ (PROTOCOLO SALA ZERO — FRAGMENTO I/III):\n' +
+      '"A cifra de 6 dígitos do COFRE SECRETO atrás da Sala das Máquinas começa com o número inteiro da ressonância ocular: [ 1 8 _ _ _ _ ]."';
+    addCaseNote('Fragmento I do Cofre Secreto (18____)', 'Laudo da Enfermaria: os 2 primeiros dígitos da cifra de 6 dígitos do Cofre Secreto 1998 são 18.');
+    openDocument('ENFERMARIA — LAUDO 1998', 'FRAGMENTO I DO COFRE', text, () => {
+      markSecretClue('wallFan', 'FRAGMENTO I DO COFRE (18)');
+      showSubtitle('LUCAS', 'Um Cofre Secreto atrás da Sala das Máquinas?! Esse laudo diz que os 2 primeiros dígitos da cifra são "18"... vou anotar!', 6.6);
     });
     return;
   }
-
-  if (id === 'door_sub_cb') {
-    if (p.subCBOpen) return;
-    p.subCBOpen = true;
-    doorTargets.subCB = -1.42;
-    worldTargets.door_sub_cb.visible = false;
-    audio.playDoorOpen();
-    saveCheckpoint();
-    showToast('SUBESTAÇÃO ELÉTRICA ABERTA');
-    showSubtitle('LUCAS', 'Subestação dos transformadores... espaço bom pra dar a volta se algo me perseguir no Corredor B!', 5.4);
+  if (id === 'hide_infirm_bed') {
+    enterHideSpot(HIDE_SPOTS.hide_infirm_bed);
+    showSubtitle('LUCAS', 'Me arrastei pra baixo da maca hospitalar... ninguém me vê aqui.', 4.2);
+    return;
+  }
+  if (id === 'door_infirm_daniel') {
+    openSimpleDoor('infirmDanielOpen', 'infirmDaniel', 'door_infirm_daniel', 1.42, 'ACESSO ABERTO: ENFERMARIA ↔ DANIEL', 'Essa porta conecta a Enfermaria direto à Sala de Descanso do Daniel!');
+    return;
+  }
+  if (id === 'door_infirm_north') {
+    openSimpleDoor('infirmNorthOpen', 'infirmNorth', 'door_infirm_north', 1.42, 'CORREDOR OESTE-NORTE ABERTO', 'Corredor longo levando para a Cabine de Audiometria 1998.');
     return;
   }
 
-  if (id === 'door_sub_serv') {
-    if (p.subServOpen) return;
-    p.subServOpen = true;
-    doorTargets.subServ = -1.42;
-    worldTargets.door_sub_serv.visible = false;
-    audio.playDoorOpen();
-    saveCheckpoint();
-    showToast('ATALHO ABERTO: SUBESTAÇÃO ↔ SERVIÇO');
-    showSubtitle('LUCAS', 'Destravei a porta da Subestação pro Corredor de Serviço Leste!', 4.8);
-    return;
-  }
-
-  if (id === 'sub_power_switch') {
-    p.corridorPowerOff = !p.corridorPowerOff;
-    audio.playSfx('breaker_clank', 0.88);
-    setMeshTint(subPowerLedMesh, p.corridorPowerOff ? 0xf2281e : 0x42e868, p.corridorPowerOff ? 0xd42218 : 0x28b84c);
-    worldTargets.sub_power_switch.userData.label = p.corridorPowerOff ? 'RELIGAR LUZ DO CORREDOR B' : 'CORTAR LUZ DO CORREDOR B';
-    showToast(p.corridorPowerOff ? 'ILUMINAÇÃO DO CORREDOR B CORTADA' : 'ILUMINAÇÃO DO CORREDOR B RELIGADA');
-    showSubtitle('LUCAS', p.corridorPowerOff ? 'Cortei as fluorescentes do Corredor B — agora só a minha lanterna ilumina ali.' : 'Religuei a iluminação do Corredor B.', 4.6);
-    saveCheckpoint();
-    return;
-  }
-
-  if (id === 'door_dan_lab') {
-    if (p.danLabOpen) return;
-    p.danLabOpen = true;
-    doorTargets.danLab = 1.42;
-    worldTargets.door_dan_lab.visible = false;
-    audio.playDoorOpen();
-    saveCheckpoint();
-    showToast('CABINE DE AUDIOMETRIA ABERTA');
-    showSubtitle('LUCAS', 'Uma câmara de audiometria com vidro espelhado! Era aqui que faziam os testes de 18.98 Hz em 1998...', 5.6);
-    return;
-  }
-
-  if (id === 'door_lab_arch') {
-    if (p.labArchOpen) return;
-    p.labArchOpen = true;
-    doorTargets.labArch = 1.42;
-    worldTargets.door_lab_arch.visible = false;
-    audio.playDoorOpen();
-    saveCheckpoint();
-    showToast('ROTA OESTE ABERTA: LABORATÓRIO ↔ ARQUIVO');
-    showSubtitle('LUCAS', 'A porta do laboratório sai direto no Arquivo Analógico! Nem precisa passar pelo ponto cego do Corredor B.', 5.4);
-    return;
-  }
-
-  if (id === 'lab_audio_report') {
-    const text =
-      'RELATÓRIO DE AUDIOMETRIA — PROJETO COVENTRY / BLOCO C (1998)\n\n' +
-      'TESTE #14 — Exposição controlada a 18.98 Hz (ressonância do globo ocular humano).\n' +
-      'RESULTADO: 100% dos técnicos relataram calafrios imediatos, sensação de presença imóvel no canto do olho e vibração metálica sem vento.\n\n' +
-      'DIRETRIZ CONFIDENCIAL (SR. HENRIQUE): Manter a turbina do subsolo ligada durante a noite para "estudos contínuos". Nenhuma menção à polícia.';
-    addCaseNote('Relatório de Audiometria (1998)', 'Prova documental de que o Sr. Henrique mantinha a turbina de 18.98 Hz ativa de propósito para testar o efeito nos vigias.');
-    state.secretClues.dossier = true;
-    openDocument('CABINE DE AUDIOMETRIA — 1998', 'RELATÓRIO SECRETO', text, () => {
-      showSubtitle('LUCAS', 'O Sr. Henrique sabia de tudo desde 1998... usaram o Daniel e os outros vigias como cobaias nessa frequência!', 6.0);
-    });
-    return;
-  }
-
-  if (id === 'lab_decoy_btn') {
-    audio.playClick(920);
-    audio.playSfx('metal_tap', 0.92);
-    alertStalker(-4.25, -13.30, 1.0);
-    showToast('PULSO ACÚSTICO DISPARADO NA SALA DE DANIEL!');
-    showSubtitle('LUCAS', 'Disparei um pulso de isca pelos alto-falantes da Sala de Daniel — se houver algo por perto, vai investigar lá!', 5.4);
-    return;
-  }
-
-  if (id === 'hide_west_locker') {
-    enterHideSpot(HIDE_SPOTS.hide_west_locker);
-    showSubtitle('LUCAS', 'Escondido no armário do Corredor Norte-Oeste...', 4.0);
-    return;
-  }
-
-  if (id === 'door_west_sm') {
-    if (p.westSMOpen) return;
-    p.westSMOpen = true;
-    doorTargets.westSM = 1.42;
-    worldTargets.door_west_sm.visible = false;
-    audio.playDoorOpen();
-    saveCheckpoint();
-    showToast('3º ACESSO ABERTO: NORTE-OESTE ↔ MÁQUINAS');
-    showSubtitle('LUCAS', 'Abri a porta oeste da Sala das Máquinas! Agora tenho três saídas independentes lá dentro.', 5.4);
-    return;
-  }
-
-  // --- ATO 2: CORREDOR B & SALA DE DANIEL (PÁGINA -> PÔSTER 89.4 MHz -> RÁDIO 18.98 Hz -> ARMÁRIO 372 -> COFRE) ---
+  // =========================================================================
+  // PASSO 4: CORREDOR B & SALA DE DANIEL (RÁDIO 89.4 MHz + ARMÁRIO 372 + COFRE -> CARTÃO BLOQUEADO)
+  // =========================================================================
   if (id === 'corridor_sign') {
     audio.playSfx('metal_tap', 0.55);
-    showSubtitle('LUCAS', '"Bloco C — Setor Acústico. Acesso restrito desde 1998." O Sr. Henrique disse que era só arquivo velho...', 5.6);
+    showSubtitle('LUCAS', '"Bloco C — Setor Acústico. Acesso restrito desde 1998." O Henrique disse que eram só arquivos comuns...', 5.6);
     return;
   }
-
+  if (id === 'door_cb_daniel') {
+    openSimpleDoor('cbDanielOpen', 'cbDaniel', 'door_cb_daniel', 1.42, 'SALA DE DANIEL ABERTA', 'Cheguei na Sala de Descanso do Daniel... o rádio dele ainda tá ligado na mesa.');
+    return;
+  }
+  if (id === 'door_cb_east') {
+    openSimpleDoor('cbEastOpen', 'cbEast', 'door_cb_east', -1.42, 'CORREDOR LESTE ABERTO', 'Corredor comprido conectando o Corredor B direto à Oficina de Manutenção Leste!');
+    return;
+  }
   if (id === 'daniel_note') {
     const text =
-      '01:12 — O Sr. Henrique mentiu pra mim. Isso NÃO é falha elétrica.\n\n' +
-      'Mexendo nos relatórios antigos, descobri que o prédio emite uma frequência específica. Quanto mais forte ela fica, mais rápido "aquilo" aparece no corredor.\n\n' +
-      'Gravei o que descobri numa faixa limpa do meu rádio velho. Circulei a frequência exata em vermelho no PÔSTER ACÚSTICO ali na parede — sintonize rápido, porque o sinal atrai aquilo até a porta.';
-    addCaseNote('Página de Daniel (01:12)', 'Sr. Henrique mentiu. Olhe a frequência circulada no Pôster Acústico da parede para sintonizar o rádio de Daniel.');
+      '01:12 — O Sr. Henrique mentiu. Isso NÃO é pane elétrica.\n\n' +
+      'Gravei o que descobri numa faixa limpa do meu rádio aqui na mesa. Circulei a frequência exata no PÔSTER ACÚSTICO na parede (89.4 MHz).\n\n' +
+      'Tranquei meu Cartão Magnético do Arquivo no cofre da parede, mas o Henrique bloqueou ele remotamente — você vai precisar revalidar na CABINE DE AUDIOMETRIA passando pela Enfermaria!';
+    addCaseNote('Página de Daniel (01:12)', 'Sintonize o rádio em 89.4 MHz (pôster na parede). Depois pegue o Cartão no Cofre e revalide na Cabine de Audiometria.');
     openDocument('SALA DE DANIEL — 01:12', 'PÁGINA ARRANCADA', text, () => {
       if (!p.readDanielPage) {
         p.readDanielPage = true;
         updateObjectiveUI();
-        showSubtitle('LUCAS', 'Ele anotou a frequência do rádio no pôster colado na parede! Vou dar uma olhada ali.', 5.8);
+        showSubtitle('LUCAS', '89.4 MHz no rádio... e depois vou precisar revalidar o cartão do cofre lá na Cabine de Audiometria!', 6.0);
       }
     });
     return;
   }
-
   if (id === 'daniel_board') {
     audio.playSfx('paper_rustle', 0.72);
     const text =
       'ESQUEMA DE ONDAS ACÚSTICAS (ANOTAÇÕES DE DANIEL)\n\n' +
-      'Rabiscado em vermelho: "Abaixo de 20 Hz o ouvido humano não escuta — só os olhos e o peito sentem."\n\n' +
-      'CIRCULADO NO CANTO INFERIOR:\n"FAIXA LIMPA DO RÁDIO: 89.4 MHz"';
-    addCaseNote('Pôster Acústico (89.4 MHz)', 'Frequência do rádio circulada por Daniel: 89.4 MHz. Anotação sobre infrassom abaixo de 20 Hz.');
-    openDocument('PAREDE — SALA DE DANIEL', 'PÔSTER ACÚSTICO', text, () => {
+      '"Abaixo de 20 Hz o ouvido não escuta — só os olhos e o estômago sentem a vibração."\n\n' +
+      'CIRCULADO EM VERMELHO: "FAIXA LIMPA DO RÁDIO: 89.4 MHz"';
+    addCaseNote('Pôster Acústico (89.4 MHz)', 'Frequência do rádio circulada por Daniel: 89.4 MHz.');
+    openDocument('SALA DE DANIEL', 'PÔSTER ACÚSTICO', text, () => {
       if (!p.readDanielBoard) {
         p.readDanielBoard = true;
         updateObjectiveUI();
         showToast('PISTA: RÁDIO EM 89.4 MHz');
-        showSubtitle('LUCAS', '89.4 MHz! Agora vou sintonizar o rádio na mesa do Daniel nessa frequência.', 5.4);
+        showSubtitle('LUCAS', '89.4 MHz! Vou sintonizar o rádio do Daniel agora.', 5.2);
       }
     });
     return;
   }
-
   if (id === 'daniel_radio') {
     if (p.radioSolved) {
-      showSubtitle('LUCAS', 'Já ouvi a gravação em 89.4 MHz — o Daniel escondeu o código do cofre dentro do armário de vestiário.', 5.2);
+      showSubtitle('LUCAS', 'Já ouvi a gravação em 89.4 MHz — o código do cofre está dentro do armário do Daniel aqui na sala.', 5.2);
       return;
     }
     openRadioPuzzle();
     return;
   }
-
   if (id === 'daniel_locker') {
     if (p.radioSolved && !p.checkedLockerAfterRadio) {
       audio.playDoorOpen();
       const text =
         'ARMÁRIO DE VESTIÁRIO — PORTA INTERNA\n\n' +
-        'Colada com fita crepe atrás do gancho do casaco:\n"COFRE DE CHAVES (ARQUIVO): 3 - 7 - 2\nNão deixe o Henrique apagar a Fita #04."';
-      addCaseNote('Armário de Daniel (Cofre: 372)', 'Etiqueta colada por dentro do armário: código do cofre de chaves é 372.');
+        'Colada atrás do gancho do casaco:\n"COFRE DO CARTÃO MAGNÉTICO: 3 - 7 - 2\nSe o cartão der erro na porta do Arquivo, revalide na Cabine de Audiometria!"';
+      addCaseNote('Armário de Daniel (Cofre: 372)', 'Código do cofre na parede: 372.');
       openDocument('ARMÁRIO — PORTA INTERNA', 'ETIQUETA ESCONDIDA', text, () => {
-        if (!p.checkedLockerAfterRadio) {
-          p.checkedLockerAfterRadio = true;
-          worldTargets.daniel_locker.userData.label = 'ARMÁRIO DE DANIEL (ESCONDER)';
-          updateObjectiveUI();
-          showToast('CÓDIGO DO COFRE: 372');
-          showSubtitle('LUCAS', 'Achei! 3-7-2! Agora vou abrir o cofre na parede — e posso me esconder aqui dentro se precisar!', 5.8);
-        }
+        p.checkedLockerAfterRadio = true;
+        syncComplexVisualState();
+        updateObjectiveUI();
+        showToast('CÓDIGO DO COFRE: 372');
+        showSubtitle('LUCAS', 'Achei! 3-7-2! Agora vou abrir o cofre na parede pra pegar o Cartão Magnético!', 5.8);
       });
       return;
     }
     enterHideSpot(HIDE_SPOTS.daniel_locker);
-    showSubtitle('LUCAS', p.radioSolved ? 'Escondido dentro do armário do Daniel... dá pra espiar pela fresta da porta.' : 'Entrei no armário do Daniel — bom lugar pra me esconder se algo entrar na sala.', 4.6);
+    showSubtitle('LUCAS', 'Escondido dentro do armário do Daniel... dá pra espiar pela fresta.', 4.2);
     return;
   }
-
   if (id === 'daniel_safe') {
-    if (p.hasArchiveKey) {
+    if (p.hasBlockedCard) {
       audio.playSfx('metal_tap', 0.5);
-      showSubtitle('LUCAS', 'O cofre já está vazio. Estou com a Chave do Arquivo.', 3.8);
+      showSubtitle('LUCAS', p.cardValidated ? 'O cofre está vazio — meu Cartão Magnético já foi revalidado!' : 'Já peguei o Cartão Magnético, mas está bloqueado. Preciso revalidar na Cabine de Audiometria (pela Enfermaria).', 5.6);
       return;
     }
     if (!p.radioSolved) {
       audio.playErrorBuzz();
-      showSubtitle('LUCAS', 'Cofre trancado com senha de 3 dígitos. Melhor investigar a mesa e o rádio do Daniel primeiro.', 5.0);
+      showSubtitle('LUCAS', 'Cofre trancado com senha de 3 dígitos. Preciso sintonizar o rádio do Daniel (89.4 MHz) primeiro para descobrir onde está o código.', 5.6);
       return;
     }
-    openKeypad('COFRE DE CHAVES — SALA DE DANIEL', 'CÓDIGO DO COFRE', p.checkedLockerAfterRadio ? 'Código achado no armário: 372.' : 'Verifique dentro do armário de vestiário.', '372', () => {
-      p.hasArchiveKey = true;
+    openKeypad('COFRE — SALA DE DANIEL', 'CÓDIGO DO COFRE', p.checkedLockerAfterRadio ? 'Código achado no armário: 372.' : 'Verifique dentro do armário do Daniel.', '372', () => {
+      p.hasBlockedCard = true;
       p.checkedLockerAfterRadio = true;
+      syncComplexVisualState();
       audio.playSfx('key_unlock', 0.85);
-      setMeshGreen(safeLedMesh);
-      figure.visible = false; // A entidade some do vão da porta criando paranoia!
-      addCaseNote('Chave do Arquivo', 'Peguei a chave dentro do cofre de Daniel. Agora posso abrir o Arquivo Analógico no fim do Corredor B.');
+      addCaseNote('Passo 4: Cartão Magnético (Bloqueado)', 'Peguei o Cartão do Arquivo no cofre, mas a tarja foi desativada pelo Sr. Henrique. Preciso passar pela Enfermaria até a Cabine de Audiometria para revalidá-lo!');
       updateObjectiveUI();
-      showToast('OBTIDO: CHAVE DO ARQUIVO');
-      showSubtitle('LUCAS', 'Abriu! Peguei a Chave do Arquivo... espera, a figura sumiu do vão da porta! Tenho que ir pro fim do Corredor B.', 6.2);
+      showToast('OBTIDO: CARTÃO MAGNÉTICO (BLOQUEADO)');
+      showSubtitle('LUCAS', 'Peguei o Cartão Magnético, mas a etiqueta avisa: "BLOQUEADO — REVALIDAR NA CABINE DE AUDIOMETRIA". Vou seguir pela Enfermaria ao oeste!', 6.6);
     });
     return;
   }
-
-  if (id === 'daniel_clock') {
-    audio.playSfx('metal_tap', 0.5);
-    markSecretClue('clock', 'RELÓGIO PARADO EM 01:48');
-    showSubtitle('LUCAS', 'O relógio digital na parede travou em 01:48... exatamente a hora que meu celular tocou lá em casa.', 5.6);
-    return;
-  }
-
-  if (id === 'daniel_mug') {
+  if (id === 'daniel_fridge') {
     audio.playSfx('metal_tap', 0.55);
-    markSecretClue('mug', 'CAFÉ AINDA MORNO');
-    showSubtitle('LUCAS', 'A caneca de café do Daniel ainda tá morna. Ele saiu dessa sala faz poucos minutos...', 5.2);
+    markSecretClue('mug', 'CAFÉ MORNO E RELÓGIO 01:48');
+    showSubtitle('LUCAS', 'A caneca de café do Daniel em cima do frigobar ainda tá morna e o bilhete marca 01:48... ele esteve aqui há poucos minutos!', 5.6);
     return;
   }
 
-  if (id === 'daniel_chair') {
-    audio.playSfx('metal_tap', 0.45);
-    showSubtitle('LUCAS', 'Só uma cadeira de escritório velha. Nada de útil aqui agora.', 4.0);
+  // =========================================================================
+  // PASSO 5: CABINE DE AUDIOMETRIA 1998 (REVALIDAR CARTÃO + FRAGMENTO II: 98!)
+  // =========================================================================
+  if (id === 'lab_card_terminal') {
+    if (p.cardValidated) {
+      audio.playClick(620);
+      showSubtitle('LUCAS', 'O terminal já regravou a tarja magnética — meu Cartão do Arquivo está ATIVO!', 4.8);
+      return;
+    }
+    if (!p.hasBlockedCard) {
+      audio.playErrorBuzz();
+      showSubtitle('LUCAS', 'Terminal de gravação de cartões magnéticos... preciso primeiro pegar o Cartão do Daniel no cofre da sala dele!', 5.8);
+      return;
+    }
+    p.cardValidated = true;
+    syncComplexVisualState();
+    audio.playSfx('key_unlock', 0.88);
+    triggerFlash(0.28);
+    addCaseNote('Passo 5: Cartão Magnético REVALIDADO!', 'O terminal da Cabine de Audiometria regravou a tarja! Agora posso abrir o Arquivo Analógico (pela porta leste daqui ou pelo Corredor B).');
+    updateObjectiveUI();
+    showToast('CARTÃO MAGNÉTICO ATIVO — ARQUIVO LIBERADO!');
+    showSubtitle('LUCAS', 'LED verde! Revalidei o Cartão Magnético! Agora posso destrancar a porta leste daqui direto pro Arquivo Analógico!', 6.4);
     return;
   }
-
+  if (id === 'lab_audio_report') {
+    p.vaultClue2 = true;
+    const text =
+      'RELATÓRIO DE AUDIOMETRIA — PROJETO COVENTRY (1998)\n\n' +
+      'TESTE #14 — Exposição contínua a 18.98 Hz (ressonância do globo ocular). 100% dos técnicos relataram presença imóvel e calafrios.\n\n' +
+      'SELO DO COFRE ZERO (FRAGMENTO II/III):\n' +
+      '"A câmara secreta atrás da turbina foi selada em 1998. Os dígitos centrais da cifra de 6 dígitos são os dois algarismos do ano: [ _ _ 9 8 _ _ ]."';
+    addCaseNote('Fragmento II do Cofre Secreto (__98__)', 'Relatório da Audiometria: os 2 dígitos centrais da cifra do Cofre Secreto são 98 (ano 1998).');
+    openDocument('CABINE DE AUDIOMETRIA — 1998', 'FRAGMENTO II DO COFRE', text, () => {
+      markSecretClue('clock', 'FRAGMENTO II DO COFRE (98)');
+      showSubtitle('LUCAS', 'Mais um pedaço da cifra do Cofre Secreto: os dígitos centrais são "98"! Falta só o último par!', 6.2);
+    });
+    return;
+  }
+  if (id === 'lab_decoy_btn') {
+    audio.playClick(920);
+    audio.playSfx('metal_tap', 0.92);
+    alertStalker(-6.8, -15.0, 1.0);
+    showToast('PULSO ACÚSTICO DISPARADO NA SALA DE DANIEL!');
+    showSubtitle('LUCAS', 'Disparei um pulso de isca pelos alto-falantes da Sala de Daniel — se houver algo rondando, vai investigar lá!', 5.4);
+    return;
+  }
+  if (id === 'door_lab_arch') {
+    if (p.labArchOpen) return;
+    if (!p.cardValidated) {
+      audio.playErrorBuzz();
+      showSubtitle('LUCAS', p.hasBlockedCard ? 'Leitor recusou o cartão (BLOQUEADO)! Passe no Terminal de Validação aqui na mesa da Cabine de Audiometria primeiro!' : 'Leitor de cartão magnético para o Arquivo Analógico. Preciso do Cartão do Daniel validado.', 6.2);
+      return;
+    }
+    p.labArchOpen = true;
+    p.archiveUnlocked = true;
+    syncComplexVisualState();
+    audio.playSfx('key_unlock', 0.85);
+    setTimeout(() => audio.playDoorOpen(), 220);
+    updateObjectiveUI();
+    showToast('ARQUIVO ANALÓGICO DESTRANCADO!');
+    showSubtitle('LUCAS', 'O cartão validado abriu o Arquivo Analógico! Agora preciso achar a Fita VHS #04 sobre a mesa central.', 6.0);
+    return;
+  }
   if (id === 'archive_door_lock') {
     if (p.archiveUnlocked) return;
-    if (!p.hasArchiveKey) {
+    if (!p.cardValidated) {
       audio.playErrorBuzz();
-      showSubtitle('LUCAS', 'A porta do Arquivo Analógico está trancada a chave. Deve estar na Sala de Descanso do Daniel.', 5.4);
+      showSubtitle('LUCAS', p.hasBlockedCard ? 'Cartão recusado (BLOQUEADO)! Preciso revalidar na Cabine de Audiometria pela Enfermaria antes de entrar no Arquivo.' : 'A porta do Arquivo exige Cartão Magnético validado (Cofre do Daniel -> Cabine de Audiometria).', 6.2);
       return;
     }
     p.archiveUnlocked = true;
-    doorTargets.arch = 1.42; // Porta do Arquivo gira abrindo na dobradiça!
-    worldTargets.archive_door_lock.visible = false;
+    p.labArchOpen = true;
+    syncComplexVisualState();
     audio.playSfx('key_unlock', 0.85);
-    setTimeout(() => audio.playDoorOpen(), 240);
+    setTimeout(() => audio.playDoorOpen(), 220);
     updateObjectiveUI();
-    showToast('ARQUIVO ANALÓGICO ABERTO');
-    showSubtitle('LUCAS', 'Entrei no Arquivo. O monitor verde está ligado, mas sem fita — vou vasculhar as estantes.', 6.0);
+    showToast('ARQUIVO ANALÓGICO ABERTO!');
+    showSubtitle('LUCAS', 'O cartão validado destrancou o Arquivo! Vou pegar a Fita VHS #04 ali na mesa central.', 5.8);
+    return;
+  }
+  if (id === 'door_lab_west') {
+    openSimpleDoor('labWestOpen', 'labWest', 'door_lab_west', 1.42, 'CORREDOR NORTE-OESTE ABERTO', 'Um corredor técnico longo contornando até a entrada oeste da Sala das Máquinas.');
     return;
   }
 
-  // --- ATO 3: ARQUIVO ANALÓGICO (DOSSIÊ -> FITA VHS #04 -> VCR + ESTANTES/MÓVEIS) ---
+  // =========================================================================
+  // PASSO 6: ARQUIVO ANALÓGICO (FITA VHS #04 + FRAGMENTO III: 48!) -> SALA CFTV (ASSISTIR!)
+  // =========================================================================
   if (id === 'archive_dossier') {
+    p.vaultClue3 = true;
     const text =
-      'RELATÓRIO INTERNO #1998-B (CONFIDENCIAL — DIRETORIA)\n\n' +
-      'Após o estudo de Vic Tandy em Coventry (1998), instalamos uma turbina de ressonância no Bloco C para testes de infrassom em 18.98 Hz.\n\n' +
-      'AVISO: Três operadores relataram que a frequência não gera apenas vultos periféricos — ela parece ATRAIR uma presença física que acompanha os passos no escuro.\n\n' +
-      'Projeto selado sob ordem de H. Mendes (Sr. Henrique). A gravação principal (FITA VHS #04) foi ocultada na caixa da estante OESTE.';
-    addCaseNote('Pasta Confidencial (1998-B)', 'Sr. Henrique selou o projeto de 18.98 Hz porque a frequência atrai uma presença física. A Fita VHS #04 está na caixa da estante oeste.');
-    openDocument('ARQUIVO — SIGILOSO', 'DOSSIÊ 1998-B', text, () => {
-      markSecretClue('dossier', 'DOSSIÊ 1998-B');
-      if (!p.readArchiveDossier) {
-        p.readArchiveDossier = true;
-        updateObjectiveUI();
-        if (!p.hasVhsTape) {
-          showSubtitle('LUCAS', 'O Sr. Henrique sabia de tudo desde 1998! O relatório diz que a Fita #04 tá escondida na estante oeste.', 6.2);
-        }
-      }
+      'DOSSIÊ INTERNO #1998-B (CONFIDENCIAL — DIRETORIA)\n\n' +
+      'Após o estudo de Vic Tandy em Coventry (1998), instalamos a turbina de 18.98 Hz no Bloco C. O zumbido não gera apenas vultos — ele atrai uma presença física.\n\n' +
+      'REGISTRO FINAL DA SALA ZERO (FRAGMENTO III/III):\n' +
+      '"Todos os relógios param às 01:48. Feche o ciclo de 6 dígitos do Cofre Secreto atrás da turbina com o minuto travado: [ _ _ _ _ 4 8 ].\nCombine: [Frequência inteira] + [Ano] + [Minuto]."';
+    addCaseNote('Fragmento III do Cofre Secreto (____48)', 'Dossiê 1998-B: os 2 últimos dígitos da cifra do Cofre Secreto são 48. Combine os 3 fragmentos (Enfermaria + Audiometria + Arquivo)!');
+    openDocument('ARQUIVO — DOSSIÊ 1998-B', 'FRAGMENTO III DO COFRE', text, () => {
+      markSecretClue('dossier', 'FRAGMENTO III DO COFRE (48)');
+      p.readArchiveDossier = true;
+      showSubtitle('LUCAS', 'Completei os 3 fragmentos da cifra secreta: Frequência inteira (18) + Ano (98) + Minuto (48)! Posso abrir o Cofre Secreto atrás da Sala das Máquinas!', 7.0);
     });
     return;
   }
-
-  if (id === 'archive_old_tapes') {
-    audio.playSfx('paper_rustle', 0.65);
-    showSubtitle('LUCAS', 'Fitas comuns de manutenção de 1996 e 1997... nada disso serve agora. Preciso da Fita VHS #04.', 4.8);
-    return;
-  }
-
-  if (id === 'archive_chair') {
-    audio.playSfx('metal_tap', 0.45);
-    showSubtitle('LUCAS', 'A cadeira tá virada pro monitor verde — o Daniel assistiu alguma coisa aqui antes de sair. Nada útil nela.', 5.0);
-    return;
-  }
-
-  if (id === 'archive_mach_door') {
-    if (p.vhsWatched) {
-      showSubtitle('LUCAS', 'A trava magnética abriu. A Sala das Máquinas tá logo adiante.', 4.0);
-      return;
-    }
-    audio.playErrorBuzz();
-    showSubtitle('LUCAS', 'Porta blindada com trava magnética ligada ao terminal do videocassete. Não dá pra abrir na força agora.', 5.2);
-    return;
-  }
-
   if (id === 'archive_vhs_box') {
     if (p.hasVhsTape) return;
     p.hasVhsTape = true;
-    p.readArchiveDossier = true;
-    if (arTapeBoxMesh) arTapeBoxMesh.visible = false;
-    worldTargets.archive_vhs_box.visible = false;
-    audio.playSfx('paper_rustle', 0.8);
+    syncComplexVisualState();
+    audio.playSfx('paper_rustle', 0.85);
+    addCaseNote('Passo 6a: Fita VHS #04', 'Peguei a Fita VHS #04 no Arquivo! O único videocassete funcionando fica na Sala de Monitoramento CFTV ao leste.');
     updateObjectiveUI();
     showToast('OBTIDO: FITA VHS #04');
-    showSubtitle('LUCAS', 'Achei! "FITA #04 — SIGILOSO". Vou colocar no videocassete ao lado do monitor verde.', 5.4);
+    showSubtitle('LUCAS', 'Achei a "FITA VHS #04 — SIGILOSO"! Agora vou atravessar a porta leste até a Sala de Monitoramento CFTV pra assistir no videocassete!', 6.4);
     return;
   }
-
-  if (id === 'archive_crt') {
+  if (id === 'hide_ar_shelf') {
+    enterHideSpot(HIDE_SPOTS.hide_ar_shelf);
+    showSubtitle('LUCAS', 'Agachado atrás das estantes pesadas do Arquivo...', 4.2);
+    return;
+  }
+  if (id === 'door_arch_cftv') {
+    openSimpleDoor('archCftvOpen', 'archCftv', 'door_arch_cftv', -1.42, 'SALA CFTV ABERTA', 'Corredor curto levando direto à Sala de Monitoramento CFTV!');
+    return;
+  }
+  if (id === 'cftv_vcr') {
     if (!p.hasVhsTape) {
       audio.playErrorBuzz();
-      showSubtitle('LUCAS', 'O monitor mostra "SEM FITA". Preciso encontrar a Fita VHS #04 nas estantes.', 5.2);
+      showSubtitle('LUCAS', 'O videocassete da CFTV mostra "SEM FITA". Preciso pegar a Fita VHS #04 na mesa do Arquivo Analógico ao oeste.', 5.8);
       return;
     }
     if (p.vhsWatched) {
-      showSubtitle('LUCAS', 'Já assisti à fita. A porta da Sala das Máquinas está aberta lá atrás.', 4.5);
+      showSubtitle('LUCAS', 'Já assisti à Fita #04! A Subestação ao norte abriu — preciso do Volante da Válvula na Oficina Leste.', 5.4);
       return;
     }
     audio.playSfx('vhs_insert', 0.9);
@@ -5183,88 +5582,220 @@ function interactWith(t) {
         state.mode = 'playing';
         ui.hud.classList.remove('hidden');
         p.vhsWatched = true;
-        doorTargets.mach = 1.42; // Porta blindada da Sala das Máquinas gira abrindo na dobradiça!
-        worldTargets.archive_mach_door.visible = false;
+        p.cftvSubOpen = true;
         state.freqDiscovered = true;
-        state.tension = 0.82;
-        audio.playSfx('breaker_clank', 0.78);
-        setTimeout(() => audio.playDoorOpen(), 320);
-        audio.playMusicTrack('machines', 0.22);
-        addCaseNote('Fita VHS #04 (A Verdade)', '18.98 Hz atrai a Entidade! Daniel entrou na Sala das Máquinas para cortar os 2 disjuntores de fase da turbina.');
+        state.tension = 0.78;
+        syncComplexVisualState();
+        audio.playSfx('breaker_clank', 0.85);
+        setTimeout(() => audio.playDoorOpen(), 300);
+        audio.playMusicTrack('machines', 0.20);
+        addCaseNote('Passo 6b: Fita VHS #04 Assistida', '18.98 Hz atrai a Entidade! A Subestação destrancou ao norte — busque o Volante da Válvula na Oficina Leste (ao sul da CFTV) e feche a válvula na Subestação!');
         updateObjectiveUI();
-        showToast('SALA DAS MÁQUINAS ABERTA');
+        showToast('SUBESTAÇÃO DESTRANCADA — BUSQUE O VOLANTE NA OFICINA!');
       });
     }, 650);
     return;
   }
+  if (id === 'door_cftv_office') {
+    openSimpleDoor('cftvOfficeOpen', 'cftvOffice', 'door_cftv_office', 1.42, 'CORREDOR DA OFICINA ABERTO', 'Corredor de ligação descendo direto para a Oficina de Manutenção Leste!');
+    return;
+  }
+  if (id === 'door_cftv_sub') {
+    if (p.cftvSubOpen) return;
+    if (!p.vhsWatched) {
+      audio.playErrorBuzz();
+      showSubtitle('LUCAS', 'Porta da Subestação travada eletronicamente ao terminal CFTV. Preciso assistir à Fita VHS #04 no videocassete primeiro!', 6.0);
+      return;
+    }
+    openSimpleDoor('cftvSubOpen', 'cftvSub', 'door_cftv_sub', 1.42, 'SUBESTAÇÃO ELÉTRICA ABERTA', 'Acesso liberado para a Subestação Elétrica!');
+    return;
+  }
 
-  // --- ATO 4: SALA DAS MÁQUINAS (CORTAR DISJUNTORES A & B + TURBINA & TUBULAÇÃO) ---
+  // =========================================================================
+  // PASSO 7: OFICINA LESTE (VOLANTE + CHAVE CARRO) -> SUBESTAÇÃO (VÁLVULA DE PRESSÃO!)
+  // =========================================================================
+  if (id === 'door_es_office') {
+    openSimpleDoor('esOfficeOpen', 'esOffice', 'door_es_office', 1.42, 'OFICINA LESTE ABERTA', 'Entrei na Oficina de Manutenção Leste!');
+    return;
+  }
+  if (id === 'door_office_north') {
+    openSimpleDoor('officeNorthOpen', 'officeNorth', 'door_office_north', 1.42, 'CORREDOR CFTV ABERTO', 'Corredor norte ligando a Oficina diretamente à Sala CFTV!');
+    return;
+  }
+  if (id === 'office_valve_wheel') {
+    if (p.hasValveWheel) return;
+    p.hasValveWheel = true;
+    syncComplexVisualState();
+    audio.playSfx('metal_tap', 0.85);
+    addCaseNote('Passo 7a: Volante da Válvula', 'Peguei o Volante metálico vermelho na bancada da Oficina Leste! Agora posso encaixá-lo na Válvula de Pressão da Subestação para destrancar a Sala das Máquinas.');
+    updateObjectiveUI();
+    showToast('OBTIDO: VOLANTE DA VÁLVULA');
+    showSubtitle('LUCAS', 'Achei o Volante da Válvula na bancada da Oficina! Agora vou subir pela Sala CFTV até a Subestação e despressurizar a Sala das Máquinas!', 6.4);
+    return;
+  }
+  if (id === 'office_toolbox') {
+    audio.playSfx('metal_tap', 0.55);
+    showSubtitle('LUCAS', 'Caixa de ferramentas da oficina cheia de porcas e graxa. O que eu preciso aqui é o Volante da Válvula e a chave no quadro.', 5.0);
+    return;
+  }
+  if (id === 'serv_patio_key') {
+    if (p.hasCarKey) return;
+    p.hasCarKey = true;
+    syncComplexVisualState();
+    audio.playSfx('key_unlock', 0.85);
+    const text =
+      'BILHETE PRESO AO CHAVEIRO DO CARRO (DANIEL)\n\n' +
+      '"Meu carro está ligado com o pisca-alerta no Pátio.\n\n' +
+      'ROTA DE FUGA ALTERNATIVA: se não quiser enfrentar a Sala das Máquinas, puxe o RELÉ DO PORTÃO DO PÁTIO na parede leste da Subestação Elétrica e volte correndo até o meu carro no Pátio!"';
+    addCaseNote('Rota Alternativa: Chave do Carro', 'Peguei a chave do carro de Daniel na Oficina! Posso acionar o Relé do Portão na Subestação e fugir de carro pelo Pátio (Final E).');
+    renderInventoryBar();
+    saveCheckpoint();
+    openDocument('OFICINA LESTE', 'CHAVE DO CARRO DE DANIEL', text, () => {
+      showToast('OBTIDO: CHAVE DO CARRO (ROTA DE FUGA #2)');
+      showSubtitle('LUCAS', 'A chave do carro do Daniel! Se eu puxar o Relé do Portão na Subestação, consigo escapar vivo pelo pátio!', 6.0);
+    });
+    return;
+  }
+  if (id === 'sub_pressure_valve') {
+    if (p.valveClosed) {
+      audio.playSfx('metal_tap', 0.55);
+      showSubtitle('LUCAS', 'A tubulação já está despressurizada! As 3 entradas da Sala das Máquinas estão livres.', 4.8);
+      return;
+    }
+    if (!p.hasValveWheel) {
+      audio.playErrorBuzz();
+      showSubtitle('LUCAS', 'O eixo da Válvula de Pressão está sem o volante! Daniel escondeu o volante na bancada da Oficina Leste!', 6.0);
+      return;
+    }
+    p.valveClosed = true;
+    p.archMachCorOpen = true;
+    p.subNorthOpen = true;
+    p.machSouthOpen = true;
+    p.machEastOpen = true;
+    p.machWestOpen = true;
+    syncComplexVisualState();
+    audio.playSfx('breaker_clank', 0.94);
+    audio.triggerHaptics([80, 40, 140], 100);
+    triggerFlash(0.32);
+    state.cameraShake = 0.28;
+    setTimeout(() => audio.playDoorOpen(), 280);
+    addCaseNote('Passo 7b: Sala das Máquinas Despressurizada!', 'Fechei a Válvula de Pressão com o Volante! Todas as 3 portas blindadas da Sala das Máquinas (Norte-Leste, Sul e Oeste) foram liberadas!');
+    updateObjectiveUI();
+    showToast('PRESSÃO ZERADA — SALA DAS MÁQUINAS ABERTA!');
+    showSubtitle('LUCAS', 'A pressão caiu! As três portas blindadas da Sala das Máquinas destravaram — posso entrar logo aqui pelo corredor norte da Subestação!', 6.6);
+    return;
+  }
+  if (id === 'sub_power_switch') {
+    p.corridorPowerOff = !p.corridorPowerOff;
+    syncComplexVisualState();
+    audio.playSfx('breaker_clank', 0.88);
+    showToast(p.corridorPowerOff ? 'LUZ DO CORREDOR B CORTADA' : 'LUZ DO CORREDOR B RELIGADA');
+    showSubtitle('LUCAS', p.corridorPowerOff ? 'Cortei as fluorescentes do Corredor Central B.' : 'Religuei a iluminação do Corredor Central B.', 4.4);
+    saveCheckpoint();
+    return;
+  }
+  if (id === 'serv_gate_relay') {
+    if (p.patioGateUnlocked) {
+      audio.playSfx('metal_tap', 0.5);
+      showSubtitle('LUCAS', 'O relé do portão da rua já está liberado!', 4.2);
+      return;
+    }
+    p.patioGateUnlocked = true;
+    syncComplexVisualState();
+    audio.playSfx('breaker_clank', 0.94);
+    audio.triggerHaptics([90, 40, 150], 100);
+    triggerFlash(0.32);
+    state.cameraShake = 0.28;
+    alertStalker(player.pos.x, player.pos.z, 1.0);
+    addCaseNote('Portão da Rua Liberado', 'Acionei o Relé na Subestação — o Portão da Rua no Pátio está aberto para fugir com o carro de Daniel (Final E)!');
+    saveCheckpoint();
+    showToast('PORTÃO DO PÁTIO DESTRAVADO!');
+    showSubtitle('LUCAS', 'O portão da rua lá fora destravou! Se eu estiver com a chave do carro do Daniel, posso voltar pro Pátio e fugir agora!', 6.4);
+    return;
+  }
+  if (id === 'hide_sub_locker') {
+    enterHideSpot(HIDE_SPOTS.hide_sub_locker);
+    showSubtitle('LUCAS', 'Escondido no armário da Subestação... respiração baixa.', 4.0);
+    return;
+  }
+  if (id === 'door_sub_north' || id === 'archive_mach_door' || id === 'door_mach_south' || id === 'door_mach_west' || id === 'door_mach_east') {
+    if (!p.valveClosed) {
+      audio.playErrorBuzz();
+      showSubtitle('LUCAS', 'Porta blindada travada sob alta pressão! Preciso pegar o Volante na Oficina Leste e fechar a Válvula de Pressão na Subestação primeiro!', 6.2);
+      return;
+    }
+    p.archMachCorOpen = true;
+    p.subNorthOpen = true;
+    p.machSouthOpen = true;
+    p.machWestOpen = true;
+    p.machEastOpen = true;
+    syncComplexVisualState();
+    audio.playDoorOpen();
+    saveCheckpoint();
+    showToast('ACESSO À SALA DAS MÁQUINAS ABERTO');
+    return;
+  }
+
+  // =========================================================================
+  // PASSO 8: SALA DAS MÁQUINAS (DISJUNTORES A & B + CONSOLE FINAL)
+  // =========================================================================
   if (id === 'sm_turbine') {
     audio.playSfx('metal_tap', 0.7);
     if (p.breakerA && p.breakerB) {
-      showSubtitle('LUCAS', 'A turbina gigante finalmente parou em 0.00 Hz... mas o silêncio aqui dentro parece ainda mais pesado.', 5.6);
+      showSubtitle('LUCAS', 'A turbina gigante parou em 0.00 Hz... o zumbido constante finalmente cessou, mas o silêncio dá ainda mais arrepio.', 5.8);
     } else {
-      showSubtitle('LUCAS', 'É essa turbina que tá gerando os 18.98 Hz! O ar vibra tão forte que dá náusea. Preciso cortar os dois disjuntores nas paredes laterais.', 6.2);
+      showSubtitle('LUCAS', 'É essa turbina colossal que gera os 18.98 Hz constantes pelo prédio inteiro! Preciso cortar os Disjuntores A (oeste) e B (leste)!', 6.2);
     }
     return;
   }
-
-  if (id === 'sm_pipes') {
-    audio.playSfx('metal_tap', 0.62);
-    showSubtitle('LUCAS', 'Tubulação de aço gelada vibrando inteira... não tem nenhuma válvula útil aqui, só nos disjuntores.', 5.0);
-    return;
-  }
-
   if (id === 'sm_breaker_a') {
     if (p.breakerA) {
-      showSubtitle('LUCAS', 'Disjuntor A já está desligado.', 3.2);
+      showSubtitle('LUCAS', 'Disjuntor A já está cortado.', 3.2);
       return;
     }
     p.breakerA = true;
-    audio.playSfx('breaker_clank', 0.92);
+    syncComplexVisualState();
+    audio.playSfx('breaker_clank', 0.94);
     alertStalker(player.pos.x, player.pos.z, 1.0);
     audio.playStinger();
     triggerFlash(0.45);
     state.cameraShake = 0.35;
-    setMeshGreen(smBreakerALever);
-    if (smBreakerALever) smBreakerALever.rotation.z = 0.5;
-    figure.visible = true;
-    setFigureFace('horror'); // Expressão 3: Rosto Distorcido no clímax!
-    state.figureLookAwayTimer = 0;
-    figure.position.set(2.4, 0.0, -36.4);
+    if (settings.monster === 'on') {
+      figure.visible = true;
+      setFigureFace('horror');
+      figure.position.set(3.2, 0.0, -50.2);
+    }
     lMachRed.intensity = 1.0;
     setTimeout(() => { lMachRed.intensity = 5.5; }, 550);
     checkMachineBreakers();
     return;
   }
-
   if (id === 'sm_breaker_b') {
     if (p.breakerB) {
-      showSubtitle('LUCAS', 'Disjuntor B já está desligado.', 3.2);
+      showSubtitle('LUCAS', 'Disjuntor B já está cortado.', 3.2);
       return;
     }
     p.breakerB = true;
-    audio.playSfx('breaker_clank', 0.92);
+    syncComplexVisualState();
+    audio.playSfx('breaker_clank', 0.94);
     alertStalker(player.pos.x, player.pos.z, 1.0);
     audio.playStinger();
     triggerFlash(0.45);
     state.cameraShake = 0.35;
-    setMeshGreen(smBreakerBLever);
-    if (smBreakerBLever) smBreakerBLever.rotation.z = -0.5;
-    figure.visible = true;
-    setFigureFace('horror');
-    state.figureLookAwayTimer = 0;
-    figure.position.set(-1.7, 0.0, -35.8);
+    if (settings.monster === 'on') {
+      figure.visible = true;
+      setFigureFace('horror');
+      figure.position.set(-3.2, 0.0, -50.2);
+    }
     lMachRed.intensity = 1.0;
     setTimeout(() => { lMachRed.intensity = 5.5; }, 550);
     checkMachineBreakers();
     return;
   }
-
   if (id === 'final_console') {
     if (!p.breakerA || !p.breakerB) {
       audio.playErrorBuzz();
-      showSubtitle('LUCAS', 'O console está travado em alta tensão! Preciso desligar os 2 disjuntores de fase nas paredes laterais primeiro!', 5.6);
+      showSubtitle('LUCAS', 'O console está em sobrecarga! Preciso desligar os 2 disjuntores de fase nas paredes laterais da Sala das Máquinas primeiro!', 5.8);
       return;
     }
     state.phoneRinging = false;
@@ -5278,6 +5809,225 @@ function interactWith(t) {
     } else {
       openChoiceScreen();
     }
+    return;
+  }
+
+  // =========================================================================
+  // SALA SECRETA: COFRE ACÚSTICO 1998 ("SALA ZERO") — PUZZLE DIFÍCIL (189848)!
+  // =========================================================================
+  if (id === 'vault_keypad') {
+    if (p.vaultUnlocked) return;
+    const f1 = p.vaultClue1 ? '18' : '__';
+    const f2 = p.vaultClue2 ? '98' : '__';
+    const f3 = p.vaultClue3 ? '48' : '__';
+    const hint = `Cifra de 6 dígitos [Frequência + Ano + Minuto]: ${f1} ${f2} ${f3} (Enfermaria + Audiometria + Arquivo)`;
+    openKeypad('COFRE SECRETO 1998 — SALA ZERO', 'CIFRA MESTRA (6 DÍGITOS)', hint, '189848', () => {
+      p.vaultUnlocked = true;
+      syncComplexVisualState();
+      audio.playSfx('breaker_clank', 0.96);
+      setTimeout(() => audio.playDoorOpen(), 320);
+      triggerFlash(0.42);
+      state.cameraShake = 0.30;
+      addCaseNote('SALA SECRETA ABERTA: COFRE 1998', 'Decifrei a cifra 189848 e abri a porta blindada atrás da turbina! Existe uma câmara oculta chamada "Sala Zero".');
+      saveCheckpoint();
+      showToast('COFRE SECRETO 1998 DESTRANCADO!!');
+      showSubtitle('LUCAS', 'A porta do cofre atrás da turbina abriu!! O que o Sr. Henrique escondeu nessa Sala Zero desde 1998?!', 6.8);
+    });
+    return;
+  }
+
+  if (id === 'vault_master_tape') {
+    if (!p.vaultMasterTaken) {
+      p.vaultMasterTaken = true;
+      syncComplexVisualState();
+      markSecretClue('rod', 'DIAPASÃO / OSCILADOR');
+      markSecretClue('wallFan', 'FRAGMENTO I');
+      markSecretClue('clock', 'FRAGMENTO II');
+      markSecretClue('dossier', 'FRAGMENTO III');
+      markSecretClue('mug', 'PROVA MESTRA DA SALA ZERO');
+      audio.playSfx('vhs_insert', 0.9);
+      triggerFlash(0.38);
+      const text =
+        'GRAVAÇÃO MATRIZ ZERO — COFRE ACÚSTICO 1998\n\n' +
+        'Este oscilador original de 1998 alimenta a turbina inteira do Bloco C em 18.98 Hz. A gravação prova que o Sr. Henrique mantinha o experimento ilegalmente para estudar o colapso perceptivo em vigias noturnos.\n\n' +
+        'VOCÊ OBTÉM A PROVA DEFINITIVA: o FINAL C SECRETO ("O DESTINO DE DANIEL") agora está 100% desbloqueado no Console da Sala das Máquinas!';
+      addCaseNote('PROVA MESTRA: Fita Zero (1998)', 'Coletada dentro do Cofre Secreto atrás da Sala das Máquinas! Desbloqueia imediatamente o FINAL C SECRETO.');
+      openDocument('COFRE SECRETO 1998 — SALA ZERO', 'FITA MATRIZ ZERO', text, () => {
+        showToast('FINAL C SECRETO DESBLOQUEADO!');
+        showSubtitle('LUCAS', 'Essa fita matriz prova TUDO sobre o Projeto Coventry e o Sr. Henrique! Agora posso desbloquear o Final Secreto no console!', 6.8);
+      });
+    } else {
+      showSubtitle('LUCAS', 'Já recolhi a Fita Matriz Zero do oscilador original de 1998.', 4.6);
+    }
+    return;
+  }
+
+  if (id === 'vault_daniel_bag') {
+    const text =
+      'MOCHILA DE SOBREVIVÊNCIA DE DANIEL\n\n' +
+      'Dentro há um relógio de pulso parado exatamente em 01:48, lanternas sobressalentes e um bilhete rabiscado às pressas:\n\n' +
+      '"Consegui decifrar 18-98-48 e entrar no Cofre Zero. O Henrique achou que eu não ia descobrir. Se você chegou até aqui, Lucas, leve a Fita Matriz do pedestal e desligue a turbina!"';
+    openDocument('COFRE SECRETO 1998', 'MOCHILA DE DANIEL', text, () => {
+      showSubtitle('LUCAS', 'O Daniel esteve aqui dentro do cofre antes de mim! Ele descobriu a cifra 189848 e deixou a prova no pedestal!', 6.2);
+    });
+    return;
+  }
+
+  if (id === 'vault_monitor') {
+    audio.playClick(740);
+    showSubtitle('LUCAS', 'O monitor panorâmico do Cofre mostra todas as salas do Bloco C pulsando em 18.98 Hz — era daqui que monitoravam tudo em segredo!', 6.2);
+    return;
+  }
+
+  // =========================================================================
+  // PUZZLE SECRETO DE 5 PASSOS -> 2 CÂMARAS CAMUFLADAS NA PAREDE (SEM PORTA!)
+  // =========================================================================
+  if (id === 'sec_step2_sink') {
+    if (p.secStep2) {
+      audio.playSfx('metal_tap', 0.5);
+      showSubtitle('LUCAS', 'Já girei o registro oculto sob a pia. O próximo mecanismo fica no armário de remédios da Enfermaria.', 5.0);
+      return;
+    }
+    if (!p.secStep1) {
+      audio.playSfx('metal_tap', 0.45);
+      showSubtitle('LUCAS', 'Pias secas e enferrujadas... o registro embaixo parece travado. Não vejo motivo pra mexer nisso agora.', 4.8);
+      return;
+    }
+    if (!p.hasScrewdriver) {
+      audio.playErrorBuzz();
+      showSubtitle('LUCAS', 'O registro oculto sob a pia precisa de uma chave de fenda para destravar! Acho que tem uma na caixa de ferramentas vermelha do Hall.', 5.8);
+      return;
+    }
+    p.secStep2 = true;
+    audio.playSfx('breaker_clank', 0.84);
+    state.cameraShake = 0.16;
+    addCaseNote('Segredo 2/5: Registro do Vestiário', 'Destravei o registro sob as pias com a chave de fenda. Um trinco ecoou na alvenaria! Pista gravada no cano: "Fundo falso do Armário de Remédios da Enfermaria".');
+    saveCheckpoint();
+    showToast('MECANISMO OCULTO 2/5 ATIVADO!');
+    showSubtitle('LUCAS', 'Girei o registro e ouvi um trinco pesado dentro das paredes! No cano tá riscado: "ARMÁRIO DE REMÉDIOS — ENFERMARIA"!', 6.4);
+    return;
+  }
+
+  if (id === 'sec_step3_medcab') {
+    if (p.secStep3) {
+      audio.playSfx('metal_tap', 0.5);
+      showSubtitle('LUCAS', 'Já acionei o relé escondido atrás dos frascos. Ouvi algo destravando na Cadeira de Testes da Cabine de Audiometria!', 5.2);
+      return;
+    }
+    if (!p.secStep2) {
+      audio.playSfx('metal_tap', 0.45);
+      showSubtitle('LUCAS', 'Só frascos vazios de sedativo de 1998 no armário da Enfermaria. Nada útil à primeira vista.', 4.6);
+      return;
+    }
+    p.secStep3 = true;
+    audio.playSfx('breaker_clank', 0.88);
+    triggerFlash(0.24);
+    state.cameraShake = 0.18;
+    addCaseNote('Segredo 3/5: Relé da Enfermaria', 'Atrás do fundo falso do armário de remédios havia um relé invertido! Acionei e um estalo veio da Cadeira de Testes atrás do vidro na Cabine de Audiometria.');
+    saveCheckpoint();
+    showToast('MECANISMO OCULTO 3/5 ATIVADO!');
+    showSubtitle('LUCAS', 'Um relé escondido no fundo falso do armário de remédios! Acionei — e algo estalou lá na Cadeira de Testes da Cabine de Audiometria!', 6.6);
+    return;
+  }
+
+  if (id === 'sec_step4_chair') {
+    if (p.secStep4) {
+      audio.playSfx('metal_tap', 0.5);
+      showSubtitle('LUCAS', 'O seletor debaixo da cadeira já foi virado — a parede falsa oeste no começo do Corredor Central B abriu!', 5.4);
+      return;
+    }
+    if (!p.secStep3) {
+      audio.playSfx('metal_tap', 0.45);
+      showSubtitle('LUCAS', 'Uma cadeira de testes com cintos de couro atrás do vidro espelhado... dá arrepio só de olhar.', 4.8);
+      return;
+    }
+    p.secStep4 = true;
+    p.secWallAOpen = true;
+    syncComplexVisualState();
+    audio.playSfx('breaker_clank', 0.96);
+    audio.playStinger();
+    triggerFlash(0.35);
+    state.cameraShake = 0.34;
+    addCaseNote('Segredo 4/5: PAREDE FALSA I ABERTA!', 'Girei o seletor escondido embaixo da Cadeira de Testes! Um trecho inteiro da parede OESTE no início do Corredor Central B deslizou revelando uma Câmara Oculta sem porta!');
+    saveCheckpoint();
+    showToast('PAREDE FALSA I DESLIZOU NO CORREDOR CENTRAL B!');
+    showSubtitle('LUCAS', 'Um estrondo de concreto lá no Corredor Central B!! A parede oeste perto da entrada abriu — havia uma sala emparedada ali esse tempo todo!!', 7.0);
+    return;
+  }
+
+  if (id === 'sec_cam1_mural') {
+    const text =
+      'MURAL DOS VIGIAS APAGADOS — PROJETO BLOCO C (1995–1998)\n\n' +
+      'Seis fichas funcionais pregadas na parede da sala emparedada. Todas terminam com o mesmo carimbo vermelho: "CONTATO ÀS 01:48 — MEMÓRIA REINICIADA".\n\n' +
+      'FICHA #05: DANIEL FERREIRA — TURNO ATUAL.\n' +
+      'FICHA #06: LUCAS MENDES — FOTO DATADA DE 14 NOV 1995 (HÁ 3 ANOS!!).\n\n' +
+      'ANOTAÇÃO NO CANTO: "A segunda parede falsa no fundo leste do Corredor B só abre inserindo o PINO ESTRUTURAL no Rack de Servidores da Sala CFTV."';
+    addCaseNote('Câmara Oculta I: Fichas de 1995', 'Choque: minha própria foto está na Ficha #06 datada de 1995 ("Ciclo 06 — Memória Reiniciada")! Para abrir a 2ª parede falsa, leve o Pino Estrutural até o Rack da Sala CFTV.');
+    openDocument('CÂMARA OCULTA I — EMPAREDADA', 'MURAL DOS 6 VIGIAS', text, () => {
+      audio.playStinger();
+      showSubtitle('LUCAS', 'Essa... essa foto na Ficha #06 sou EU em 1995?! Eu já trabalhei aqui antes?! Preciso levar esse Pino Estrutural até o Rack da Sala CFTV!', 7.4);
+    });
+    return;
+  }
+
+  if (id === 'sec_cam1_key') {
+    if (p.hasResKey) return;
+    p.hasResKey = true;
+    syncComplexVisualState();
+    audio.playSfx('key_unlock', 0.88);
+    renderInventoryBar();
+    addCaseNote('Pino de Ressonância Estrutural', 'Recolhido na Câmara Oculta I. Encaixa no Rack de Servidores oculto na Sala CFTV para abrir a 2ª parede falsa (Passo 5/5).');
+    saveCheckpoint();
+    showToast('OBTIDO: PINO ESTRUTURAL (SEGREDO 4/5)');
+    showSubtitle('LUCAS', 'Peguei o Pino de Ressonância Estrutural! O mural diz pra encaixar no Rack de Servidores da Sala CFTV!', 6.0);
+    return;
+  }
+
+  if (id === 'sec_step5_rack') {
+    if (p.secWallBOpen) {
+      audio.playSfx('metal_tap', 0.5);
+      showSubtitle('LUCAS', 'O Pino Estrutural já está travado no rack — a segunda parede falsa no lado leste do Corredor Central B abriu!', 5.6);
+      return;
+    }
+    if (!p.hasResKey) {
+      audio.playSfx('metal_tap', 0.5);
+      showSubtitle('LUCAS', 'Rack metálico de servidores da CFTV. Há um encaixe hexagonal vazio na lateral, mas não tenho nada que caiba aqui.', 5.4);
+      return;
+    }
+    p.secWallBOpen = true;
+    syncComplexVisualState();
+    renderInventoryBar();
+    audio.playSfx('breaker_clank', 0.98);
+    audio.playStinger();
+    triggerFlash(0.45);
+    state.cameraShake = 0.38;
+    addCaseNote('Segredo 5/5: PAREDE FALSA II ABERTA!', 'Encaixei o Pino Estrutural no Rack da CFTV! A segunda parede falsa no lado LESTE do Corredor Central B (próximo ao Arquivo) deslizou revelando o ARQUIVO ZERO — TURNO #07!');
+    saveCheckpoint();
+    showToast('SEGREDO 5/5 CONCLUÍDO — PAREDE FALSA II ABERTA NO CORREDOR B!');
+    showSubtitle('LUCAS', 'A segunda parede oculta no lado leste do Corredor Central B acabou de deslizar!! Preciso voltar lá e descobrir o que esconderam!', 7.0);
+    return;
+  }
+
+  if (id === 'sec_cam2_truth') {
+    p.secTruthFound = true;
+    p.vaultMasterTaken = true; // Garante desbloqueio do Final C + Revelação Suprema!
+    audio.playStinger();
+    triggerFlash(0.42);
+    const text =
+      'ARQUIVO ZERO — FITA "LUCAS — TURNO #07" (NÃO MOSTRAR AO OPERADOR)\n\n' +
+      '[VOZ DO SR. HENRIQUE — GRAVAÇÃO PRIVADA]:\n' +
+      '"Se você abriu esta parede, Lucas, então a limpeza de memória falhou outra vez. Ouça bem antes de tocar nos disjuntores:\n\n' +
+      'A turbina de 18.98 Hz NUNCA foi construída para atrair a Entidade. Ela foi construída em 1995 para MANTER A FENDA SELADA DENTRO DO BLOCO C. Toda vez que um vigia desliga a turbina achando que está se salvando, o campo cai por um segundo às 01:48 — e nós precisamos apagar a noite inteira e recomeçar o turno."\n\n' +
+      '[ALERTA PISCANTE NO MONITOR — 02:14]:\n' +
+      '>>> ERRO CRÍTICO NO TURNO #07: O RELÓGIO PAROU ÀS 01:48 ANTES DA TURBINA SER DESLIGADA.\n' +
+      '>>> SE O SELO JÁ CAIU ANTES DE VOCÊ CHEGAR... O QUE ESTAVA NO ACOSTAMENTO DA ESTRADA — E O QUE ESTÁ TE ESPERANDO LÁ FORA NO PÁTIO AGORA? <<<';
+    addCaseNote('A GRANDE REVELAÇÃO (TURNO #07 — EM ABERTO)', '18.98 Hz era o SELO que prendia aquilo aqui dentro, não a isca! E no Turno #07 o selo rompeu ANTES da turbina parar... o que saiu pro lado de fora?!');
+    saveCheckpoint();
+    openDocument('CÂMARA OCULTA II — ARQUIVO ZERO', 'REVELAÇÃO: TURNO #07', text, () => {
+      showToast('REVELAÇÃO SUPREMA DESCOBERTA (HISTÓRIA EM ABERTO!)');
+      showSubtitle('LUCAS', 'A turbina de 18.98 Hz era o SELO pra prender aquilo aqui dentro?! E se o selo já rompeu às 01:48 antes de eu chegar... o que saiu pro lado de fora?!', 8.2);
+    });
+    return;
   }
 }
 
@@ -5287,7 +6037,7 @@ function openChoiceScreen() {
   if (ui.panicVignette) ui.panicVignette.style.opacity = '0';
   const clues = countSecretClues();
   if (ui.choiceCBtn) {
-    ui.choiceCBtn.classList.toggle('hidden', clues < 4);
+    ui.choiceCBtn.classList.toggle('hidden', !(clues >= 4 || state.puzzles.vaultMasterTaken));
   }
   ui.choiceScreen.classList.remove('hidden');
 }
@@ -5302,10 +6052,10 @@ function checkMachineBreakers() {
     state.phoneRinging = true;
     audio.startRingLoop();
     showToast('TURBINA PARANDO (0.00 Hz) — CELULAR TOCANDO!');
-    showSubtitle('LUCAS', 'Os dois disjuntores caíram... a turbina parou, mas... meu celular está tocando no console?!', 6.2);
+    showSubtitle('LUCAS', 'Os dois disjuntores caíram... a turbina parou em 0.00 Hz, o zumbido sumiu e meu celular está tocando no console?!', 6.4);
   } else {
-    showToast('1/2 DISJUNTORES DESLIGADOS — ALGO ENTROU NA SALA!');
-    showSubtitle('LUCAS', 'A vibração de 18.98 Hz atraiu aquilo pra dentro! Não encare por muito tempo — corra pro outro disjuntor!', 6.0);
+    showToast('1/2 DISJUNTORES CORTADOS — FALTA O OUTRO LADO!');
+    showSubtitle('LUCAS', 'A vibração diminuiu pela metade! Preciso correr pro outro disjuntor do lado oposto da sala!', 5.8);
   }
 }
 
@@ -5327,7 +6077,7 @@ function finishGame(ending) {
   audio.playBriefingChord();
 
   const clues = countSecretClues();
-  const clueHint = clues >= 4 ? `Você coletou ${clues}/5 indícios secretos.` : `Indícios secretos coletados: ${clues}/5 (encontre 4 ou mais para desbloquear o Final C).`;
+  const clueHint = clues >= 4 ? `Você coletou ${clues}/5 indícios secretos.` : `Indícios secretos coletados: ${clues}/5 (encontre 4 ou abra o Cofre Secreto 1998 para o Final C).`;
 
   if (ending === 'A') {
     audio.setDreadFrequency(0.35);
@@ -5340,11 +6090,11 @@ function finishGame(ending) {
   } else if (ending === 'C') {
     audio.setDreadFrequency(0.0);
     triggerFlash(0.45);
-    ui.endingTag.textContent = `FINAL C SECRETO — ARQUIVO COMPLETO (${clues}/5 INDÍCIOS)`;
+    ui.endingTag.textContent = `FINAL C SECRETO — COFRE 1998 (${clues}/5 INDÍCIOS)`;
     ui.endingTitle.textContent = 'O DESTINO DE DANIEL';
     ui.endingText.textContent =
-      'Ao cruzar o diapasão, o relógio travado em 01:48, o café ainda morno e o Dossiê 1998-B, você encontra a gravação oculta na memória do celular. Daniel não morreu: ele percebeu que o Sr. Henrique chamava sempre um novo técnico às 01:48 para testar o limite humano na sala. Daniel deixou as pistas abertas, escapou pela saída de serviço minutos antes de você chegar e levou a cópia original do dossiê para a imprensa. Na manhã seguinte, o Bloco C foi lacrado definitivamente — e a turbina nunca mais girou.';
-    ui.endingMeta.textContent = 'Parabéns! Você desbloqueou o Final C Secreto investigando os indícios ocultos do Bloco C.';
+      'Com a Fita Matriz Zero e os fragmentos secretos do Cofre 1998, você expõe toda a verdade sobre o Projeto Coventry. Daniel não morreu: ele decifrou a cifra 189848 antes de você, deixou as pistas para trás e escapou com uma cópia do dossiê para a imprensa. Na manhã seguinte, o Bloco C e a Sala Zero foram lacrados para sempre — e a turbina nunca mais girou.';
+    ui.endingMeta.textContent = 'Parabéns! Você desbloqueou o Final C Secreto descobrindo os segredos do Bloco C e do Cofre 1998.';
   } else if (ending === 'D') {
     audio.setDreadFrequency(0.45);
     audio.playStinger();
@@ -5353,15 +6103,15 @@ function finishGame(ending) {
     ui.endingTitle.textContent = 'O PRÓXIMO VIGIA';
     ui.endingText.textContent =
       'A Deriva de Fase atingiu o colapso total. Seus olhos pararam de distinguir a parede do vulto cinza, e os ecos dos seus próprios passos preencheram o corredor em 18.98 Hz. Na noite seguinte, exatamente às 01:48, um celular toca sobre um criado-mudo do outro lado da cidade — e a voz abafada na linha pedindo ajuda para o próximo técnico é a sua.';
-    ui.endingMeta.textContent = 'Dica: use o Rádio em Antifase (-18.98 Hz), o Duto Agachado e os 4 Esconderijos (sem repetir o mesmo) para sobreviver!';
+    ui.endingMeta.textContent = 'Dica: use o Rádio em Antifase (-18.98 Hz) e os 7 Esconderijos espalhados pelo Bloco C para sobreviver!';
   } else if (ending === 'E') {
     audio.setDreadFrequency(0.0);
     triggerFlash(0.45);
     ui.endingTag.textContent = 'FINAL E — ROTA DE FUGA PELO PÁTIO';
     ui.endingTitle.textContent = 'FUGA NA CHUVA';
     ui.endingText.textContent =
-      'Você disparou pelo Corredor de Serviço, atravessou o portão destravado sob a tempestade e deu partida no carro de Daniel. Pelo retrovisor, uma silhueta de dois metros ficou imóvel sob a luz amarela do Anexo 4 enquanto a sirene de 18.98 Hz sumia atrás da chuva. Você escapou vivo — mas o mistério dentro da Sala das Máquinas ainda pulsa no escuro.';
-    ui.endingMeta.textContent = `Rota tática alternativa concluída! ${clueHint} Experimente também descer até a Sala das Máquinas para os Finais A, B e C.`;
+      'Você disparou pelo complexo, atravessou o portão destravado sob a tempestade e deu partida no carro de Daniel. Pelo retrovisor, uma silhueta de dois metros ficou imóvel sob os postes do Bloco C enquanto a ressonância de 18.98 Hz sumia atrás da chuva. Você escapou vivo — mas o segredo do Cofre 1998 ainda pulsa no escuro.';
+    ui.endingMeta.textContent = `Rota tática alternativa concluída! ${clueHint} Experimente também descer até a Sala das Máquinas e abrir o Cofre Secreto 1998!`;
   } else {
     audio.setDreadFrequency(0.0);
     audio.playStinger();
@@ -5369,13 +6119,13 @@ function finishGame(ending) {
     ui.endingTag.textContent = 'FINAL B — A VERDADE DO BLOCO C';
     ui.endingTitle.textContent = 'SENSAÇÃO DE PRESENÇA';
     ui.endingText.textContent =
-      'No silêncio absoluto de 0.00 Hz, você encarou a Presença e atendeu a chamada. A figura ao lado da turbina parou de tremer. Do outro lado da linha havia apenas a sua própria voz repetida com 1 segundo de atraso. A sala ficou vazia — e na capa do livro de ocorrências que você carregou desde o Anexo 4, o nome do vigia nunca foi Daniel. Sempre foi Lucas.';
+      'No silêncio absoluto de 0.00 Hz, você encarou a Presença e atendeu a chamada. A figura ao lado da turbina parou de tremer. Do outro lado da linha havia apenas a sua própria voz repetida com 1 segundo de atraso. A sala ficou vazia — e na capa do livro de ocorrências que você carregou desde o Hall, o nome do vigia nunca foi Daniel. Sempre foi Lucas.';
     ui.endingMeta.textContent = `${clueHint} Existem 5 finais possíveis (A, B, C, D e E).`;
   }
 }
 
 // ======================================================
-// 14. RESET, SAVE/RESTORE & EVENTOS DE MENU
+// 14. RESET, SAVE/RESTORE & EVENTOS DE MENU (V5.0: INÍCIO SAINDO DO CARRO NA CHUVA!)
 // ======================================================
 function enterBuildingGameplay(saved = null) {
   cancelAutoWalk();
@@ -5411,7 +6161,7 @@ function enterBuildingGameplay(saved = null) {
   antiPhase.cooldown = 0;
   stalker.active = false;
   stalker.mode = 'DORMANT';
-  stalker.node = 'cb_end';
+  stalker.node = 'cb_n';
   stalker.moveCooldown = 4.5;
   stalker.recoilTimer = 0;
   stalker.mimicCooldown = 18.0;
@@ -5424,6 +6174,7 @@ function enterBuildingGameplay(saved = null) {
   if (ui.hud) ui.hud.classList.remove('hiding-active', 'antiphase-active');
   if (ui.hideOverlay) ui.hideOverlay.classList.add('hidden');
   if (ui.hideHudBar) ui.hideHudBar.classList.add('hidden');
+  if (ui.mapModal) ui.mapModal.classList.add('hidden');
   if (ui.touchControls) ui.touchControls.classList.remove('hidden');
   if (ui.crosshair) ui.crosshair.classList.remove('hidden');
   floorTapMarker.visible = false;
@@ -5431,116 +6182,49 @@ function enterBuildingGameplay(saved = null) {
 
   state.unlockedNotes = saved && Array.isArray(saved.unlockedNotes) ? [...saved.unlockedNotes] : [];
   Object.keys(state.puzzles).forEach((k) => {
-    state.puzzles[k] = saved && saved.puzzles ? !!saved.puzzles[k] : false;
+    if (k === 'fusesInstalled') {
+      state.puzzles[k] = saved && saved.puzzles ? Number(saved.puzzles[k] || 0) : 0;
+    } else {
+      state.puzzles[k] = saved && saved.puzzles ? !!saved.puzzles[k] : false;
+    }
   });
   Object.keys(state.secretClues).forEach((k) => {
     state.secretClues[k] = saved && saved.secretClues ? !!saved.secretClues[k] : false;
   });
 
-  const p = state.puzzles;
-  fuseMesh.visible = !p.hasFuse;
-  worldTargets.anexo_breaker.userData.label = p.fuseInstalled ? 'QUADRO ENERGIZADO (OK)' : 'QUADRO DE DISJUNTORES (SEM FUSÍVEL)';
-  worldTargets.daniel_locker.userData.label = p.checkedLockerAfterRadio ? 'ARMÁRIO DE DANIEL (ESCONDER)' : 'ARMÁRIO DE VESTIÁRIO (DANIEL)';
-  worldTargets.anexo_locked_door.visible = !p.corridorUnlocked;
-  worldTargets.archive_door_lock.visible = !p.archiveUnlocked;
-  worldTargets.archive_vhs_box.visible = !p.hasVhsTape;
-  worldTargets.archive_mach_door.visible = !p.vhsWatched;
-  worldTargets.vent_grate.visible = !p.ventOpen;
-  worldTargets.serv_door_a4.visible = !p.servA4Open;
-  worldTargets.serv_door_cb.visible = !p.servCBOpen;
-  worldTargets.serv_door_sm.visible = !p.servSMOpen;
-  carKeyMesh.visible = !p.hasCarKey;
-  worldTargets.serv_patio_key.visible = !p.hasCarKey;
-  worldTargets.serv_gate_relay.userData.label = p.patioGateUnlocked ? 'RELÉ DO PORTÃO (LIBERADO)' : 'RELÉ DO PORTÃO DO PÁTIO (TRAVADO)';
-  worldTargets.patio_street_gate.userData.label = p.patioGateUnlocked ? 'PORTÃO DA RUA (LIBERADO)' : 'PORTÃO DA RUA (TRAVADO)';
-  worldTargets.anexo_exit_door.visible = !p.exitDoorOpen;
-  worldTargets.door_patio_west.visible = !p.patioWestOpen;
-  worldTargets.door_vest_daniel.visible = !p.vestDanielOpen;
-  worldTargets.door_sub_cb.visible = !p.subCBOpen;
-  worldTargets.door_sub_serv.visible = !p.subServOpen;
-  worldTargets.door_dan_lab.visible = !p.danLabOpen;
-  worldTargets.door_lab_arch.visible = !p.labArchOpen;
-  worldTargets.door_west_sm.visible = !p.westSMOpen;
-  worldTargets.sub_power_switch.userData.label = p.corridorPowerOff ? 'RELIGAR LUZ DO CORREDOR B' : 'CORTAR LUZ DO CORREDOR B';
-  setMeshTint(patioRelayLedMesh, p.patioGateUnlocked ? 0x42e868 : 0xf2281e, p.patioGateUnlocked ? 0x28b84c : 0xd42218);
-  setMeshTint(patioGateLedMesh, p.patioGateUnlocked ? 0x42e868 : 0xf2281e, p.patioGateUnlocked ? 0x28b84c : 0xd42218);
-  setMeshTint(exitDoorLedMesh, 0x42e868, 0x28b84c);
-  setMeshTint(subPowerLedMesh, p.corridorPowerOff ? 0xf2281e : 0x42e868, p.corridorPowerOff ? 0xd42218 : 0x28b84c);
+  syncComplexVisualState();
   updateAntiPhaseBtnUI();
-  if (ventGrateMesh) ventGrateMesh.visible = !p.ventOpen;
-  if (arTapeBoxMesh) arTapeBoxMesh.visible = !p.hasVhsTape;
-
-  setMeshTint(breakerLedMesh, p.fuseInstalled ? 0x42e868 : 0xf2281e, p.fuseInstalled ? 0x28b84c : 0xd42218);
-  setMeshTint(keypadLedMesh, p.corridorUnlocked ? 0x42e868 : 0xf2281e, p.corridorUnlocked ? 0x28b84c : 0xd42218);
-  setMeshTint(safeLedMesh, p.hasArchiveKey ? 0x42e868 : 0xf2b838, p.hasArchiveKey ? 0x28b84c : 0xb88418);
-  setMeshTint(smBreakerALever, p.breakerA ? 0x42e868 : 0xf2281e, p.breakerA ? 0x28b84c : 0xd42218);
-  setMeshTint(smBreakerBLever, p.breakerB ? 0x42e868 : 0xf2281e, p.breakerB ? 0x28b84c : 0xd42218);
-  if (smBreakerALever) {
-    smBreakerALever.rotation.copy(smBreakerARestRot);
-    if (p.breakerA) smBreakerALever.rotation.z = 0.5;
-  }
-  if (smBreakerBLever) {
-    smBreakerBLever.rotation.copy(smBreakerBRestRot);
-    if (p.breakerB) smBreakerBLever.rotation.z = -0.5;
-  }
   giantFanPivot.rotation.z = 0;
-
-  // Portas começam fechadas ou já abertas se restauradas do checkpoint!
-  doorTargets.a4 = p.corridorUnlocked ? 1.42 : 0;
-  doorTargets.arch = p.archiveUnlocked ? 1.42 : 0;
-  doorTargets.mach = p.vhsWatched ? 1.42 : 0;
-  doorTargets.servA4 = p.servA4Open ? -1.42 : 0;
-  doorTargets.servCB = p.servCBOpen ? -1.42 : 0;
-  doorTargets.servSM = p.servSMOpen ? 1.42 : 0;
-  doorTargets.exit = p.exitDoorOpen ? 1.48 : 0;
-  doorTargets.patioWest = p.patioWestOpen ? 1.42 : 0;
-  doorTargets.vestDaniel = p.vestDanielOpen ? 1.42 : 0;
-  doorTargets.subCB = p.subCBOpen ? -1.42 : 0;
-  doorTargets.subServ = p.subServOpen ? -1.42 : 0;
-  doorTargets.danLab = p.danLabOpen ? 1.42 : 0;
-  doorTargets.labArch = p.labArchOpen ? 1.42 : 0;
-  doorTargets.westSM = p.westSMOpen ? 1.42 : 0;
-  if (doorA4Leaf) doorA4Leaf.rotation.y = doorTargets.a4;
-  if (doorArchLeaf) doorArchLeaf.rotation.y = doorTargets.arch;
-  if (doorMachLeaf) doorMachLeaf.rotation.y = doorTargets.mach;
-  if (doorServA4Leaf) doorServA4Leaf.rotation.y = doorTargets.servA4;
-  if (doorServCBLeaf) doorServCBLeaf.rotation.y = doorTargets.servCB;
-  if (doorServSMLeaf) doorServSMLeaf.rotation.y = doorTargets.servSM;
-  if (doorExitLeaf) doorExitLeaf.rotation.y = doorTargets.exit;
-  if (doorPatioWestLeaf) doorPatioWestLeaf.rotation.y = doorTargets.patioWest;
-  if (doorVestDanielLeaf) doorVestDanielLeaf.rotation.y = doorTargets.vestDaniel;
-  if (doorSubCBLeaf) doorSubCBLeaf.rotation.y = doorTargets.subCB;
-  if (doorSubServLeaf) doorSubServLeaf.rotation.y = doorTargets.subServ;
-  if (doorDanLabLeaf) doorDanLabLeaf.rotation.y = doorTargets.danLab;
-  if (doorLabArchLeaf) doorLabArchLeaf.rotation.y = doorTargets.labArch;
-  if (doorWestSMLeaf) doorWestSMLeaf.rotation.y = doorTargets.westSM;
+  Object.keys(doorLeaves).forEach((k) => {
+    if (doorLeaves[k]) doorLeaves[k].rotation.y = doorTargets[k] || 0;
+  });
+  if (secWallAPanel) secWallAPanel.position.z = state.puzzles.secWallAOpen ? -7.70 : -6.40;
+  if (secWallBPanel) secWallBPanel.position.z = state.puzzles.secWallBOpen ? -19.90 : -18.60;
 
   audio.stopBusyToneLoop();
   audio.stopCarEngineLoop();
   audio.stopRadioStatic();
 
   if (state.unlockedNotes.length === 0) {
-    addCaseNote('Ligação às 01:48', 'Sr. Henrique ligou dizendo que Daniel sumiu após relatar um zumbido estranho no Anexo 4. A linha caiu antes de terminar.');
+    addCaseNote('Ligação às 01:48', 'Sr. Henrique ligou dizendo que Daniel sumiu no Bloco C após ouvir um zumbido constante. A linha caiu antes de terminar.');
   }
 
   if (saved && Array.isArray(saved.pos) && isWalkable(saved.pos[0], saved.pos[1], true)) {
-    const restoreCrouch = isInVentDuct(saved.pos[0], saved.pos[1]);
-    state.crouched = restoreCrouch;
-    state.eyeHeight = restoreCrouch ? 0.90 : 1.52;
-    updateCrouchUI();
-    player.pos.set(saved.pos[0], state.eyeHeight, saved.pos[1]);
-    player.yaw = typeof saved.yaw === 'number' ? saved.yaw : -0.45;
+    player.pos.set(saved.pos[0], 1.52, saved.pos[1]);
+    player.yaw = typeof saved.yaw === 'number' ? saved.yaw : 0.05;
   } else {
-    player.pos.set(-0.6, 1.52, 1.85);
-    player.yaw = -0.45;
+    // V5.0: Começa SAINDO DO CARRO DE LUCAS no Pátio Externo sob a chuva, olhando para o Bloco C e o carro de Daniel!
+    player.pos.set(-2.4, 1.52, 10.2);
+    player.yaw = 0.05;
   }
-  player.pitch = -0.06;
+  player.pitch = -0.05;
   playerHandGroup.visible = true;
   torchPrevYaw = player.yaw;
   torchPrevPitch = player.pitch;
   syncFlashlightVisuals(1.0);
   figure.visible = false;
 
+  const p = state.puzzles;
   if (p.breakerA && p.breakerB) {
     state.targetHz = 0.0;
     state.displayHz = 0.0;
@@ -5558,17 +6242,17 @@ function enterBuildingGameplay(saved = null) {
 
   const trackKey = p.vhsWatched ? 'machines' : p.corridorUnlocked ? 'corridor' : 'bedroom';
   audio.playMusicTrack(trackKey, 0.16);
-  audio.setRainVolume(0.14);
-  audio.setDreadFrequency(0.0);
+  audio.setRainVolume(player.pos.z > 4.0 ? 0.44 : 0.14);
+  audio.setDreadFrequency(p.breakerA && p.breakerB ? 0.0 : 0.24);
   audio.startRodHum();
-  audio.setRodHumVolume(player.pos.z > -3.2 ? 0.28 : 0.0001);
+  audio.setRodHumVolume(0.0001);
 
   if (saved) {
-    showToast(`CHECKPOINT RESTAURADO — ATO ${state.chapter}/4`);
-    showSubtitle('LUCAS', 'Voltando exatamente de onde parei. Vamos continuar investigando o Bloco C.', 4.8);
+    showToast(`CHECKPOINT RESTAURADO — PASSO ${state.chapter}/8`);
+    showSubtitle('LUCAS', 'Voltando exatamente de onde parei. Vamos seguir os objetivos no Bloco C.', 4.8);
   } else {
-    setTimeout(() => audio.playSfx('door_close', 0.72), 450);
-    showSubtitle('LUCAS', 'A porta fechou atrás de mim... Que zumbido metálico é esse vindo daquela haste tremendo na mesa? Use o joystick à esquerda e arraste à direita.', 6.8);
+    setTimeout(() => audio.playSfx('door_close', 0.78), 320);
+    showSubtitle('LUCAS', 'Saí do carro sob essa tempestade... Dá pra sentir um zumbido estranho no ar até aqui fora! O carro do Daniel tá ali na direita, mas a porta do Bloco C tá trancada — vou na Guarita à esquerda pegar a chave!', 7.4);
   }
 }
 
@@ -5580,7 +6264,7 @@ if (ui.hudMuteBtn) {
 }
 
 // ======================================================
-// 14B. SISTEMA DE CONFIGURAÇÕES (QUALIDADE PS1, HUD, CONTROLES & ÁUDIO — SALVO EM LOCALSTORAGE!)
+// 14B. SISTEMA DE CONFIGURAÇÕES (QUALIDADE PS1, HUD, CONTROLES, MONSTRO & MODO GOD DEV!)
 // ======================================================
 const SETTINGS_KEY = 'hz1898_settings_v1';
 const QUALITY_SCALES = { ps1: 0.28, med: 0.36, high: 0.55, ultra: 0.80 };
@@ -5598,6 +6282,7 @@ const settings = {
   hudOpacity: 82,
   sensitivity: 100,
   monster: 'off',
+  godMode: 'off',
   volume: 75,
 };
 
@@ -5673,6 +6358,7 @@ function applySettings() {
   syncOptionPills(ui.optHudScale, settings.hudScale);
   syncOptionPills(ui.optTouch, settings.touchMode);
   syncOptionPills(ui.optMonster, settings.monster);
+  syncOptionPills(ui.optGodMode, settings.godMode);
   if (ui.optBrightness) ui.optBrightness.value = String(settings.brightness);
   if (ui.optBrightnessVal) ui.optBrightnessVal.textContent = `${settings.brightness}%`;
   if (ui.optFov) ui.optFov.value = String(settings.fov);
@@ -5718,6 +6404,7 @@ function returnToTitleMenu() {
   state.mode = 'title';
   state.inBuilding = false;
   if (ui.settingsModal) ui.settingsModal.classList.add('hidden');
+  if (ui.mapModal) ui.mapModal.classList.add('hidden');
   if (ui.hud) ui.hud.classList.add('hidden');
   if (ui.titleScreen) ui.titleScreen.classList.remove('hidden');
   refreshTitleContinueBtn();
@@ -5744,6 +6431,7 @@ bindPillGroup(ui.optHud, 'hudStyle');
 bindPillGroup(ui.optHudScale, 'hudScale');
 bindPillGroup(ui.optTouch, 'touchMode');
 bindPillGroup(ui.optMonster, 'monster');
+bindPillGroup(ui.optGodMode, 'godMode');
 
 if (ui.optBrightness) ui.optBrightness.addEventListener('input', () => { settings.brightness = Number(ui.optBrightness.value); saveSettings(); applySettings(); });
 if (ui.optFov) ui.optFov.addEventListener('input', () => { settings.fov = Number(ui.optFov.value); saveSettings(); applySettings(); });
@@ -5849,13 +6537,13 @@ function animate(now) {
     flashlight.intensity = 4.6;
     flashlightFill.intensity = 0;
     torchBeamCone.visible = false;
-    const glideZ = -4.8 - ((t * 0.36) % 7.2);
-    camera.position.set(Math.sin(t * 0.35) * 0.16, 1.48 + Math.sin(t * 0.9) * 0.018, glideZ);
-    camera.lookAt(Math.sin(t * 0.25) * 0.12, 1.38, glideZ - 7.0);
+    const glideZ = -6.0 - ((t * 0.42) % 10.5);
+    camera.position.set(Math.sin(t * 0.35) * 0.16, 1.52 + Math.sin(t * 0.9) * 0.018, glideZ);
+    camera.lookAt(Math.sin(t * 0.25) * 0.12, 1.40, glideZ - 8.0);
     lCorr2.intensity = Math.sin(now * 0.018) > 0.92 ? 0.25 : 1.55;
-    // Silhueta distante no fundo escuro do corredor (aparece e some com a estática!)
+    // Silhueta distante no fundo escuro do corredor de 20m (aparece e some com a estática!)
     figure.visible = Math.sin(t * 0.42) > -0.35;
-    figure.position.set(0.0, 0.0, -17.2);
+    figure.position.set(0.0, 0.0, -21.8);
     figure.lookAt(camera.position.x, 0, camera.position.z);
     setFigureFace('blank');
     if (dustPoints.visible) {
@@ -6028,7 +6716,8 @@ function animate(now) {
   if (keys.KeyA || keys.ArrowLeft) moveX -= 1;
   if (keys.KeyD || keys.ArrowRight) moveX += 1;
 
-  const speed = state.crouched ? 1.65 : 2.95;
+  const isGod = settings.godMode === 'on';
+  const speed = (state.crouched ? 1.65 : 2.95) * (isGod ? 1.55 : 1.0);
   forward.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
   right.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
 
@@ -6042,15 +6731,15 @@ function animate(now) {
 
     const nextX = player.pos.x + stepX;
     const nextZ = player.pos.z + stepZ;
-    const movedX = isWalkable(nextX, player.pos.z);
-    if (movedX) player.pos.x = nextX;
-    const movedZ = isWalkable(player.pos.x, nextZ);
-    if (movedZ) player.pos.z = nextZ;
-
-    // Se tentou entrar no duto aberto estando em pé, avisa para agachar!
-    if (!movedZ && state.puzzles.ventOpen && !state.crouched && state.ductHintCooldown <= 0 && isWalkable(player.pos.x, nextZ, true)) {
-      state.ductHintCooldown = 2.6;
-      showToast('AGACHE (BOTÃO AGACHAR / C) PARA ENTRAR NO DUTO');
+    if (isGod) {
+      // MODO GOD (DEV): atravessa apenas paredes verticais mantendo altura fixa no piso!
+      player.pos.x = Math.max(-20.0, Math.min(20.0, nextX));
+      player.pos.z = Math.max(-64.0, Math.min(18.0, nextZ));
+    } else {
+      const movedX = isWalkable(nextX, player.pos.z);
+      if (movedX) player.pos.x = nextX;
+      const movedZ = isWalkable(player.pos.x, nextZ);
+      if (movedZ) player.pos.z = nextZ;
     }
 
     const stepGap = state.crouched ? 620 : 450;
@@ -6144,8 +6833,8 @@ function animate(now) {
     if (state.floorTapTimer <= 0) floorTapMarker.visible = false;
   }
 
-  // Susto cinematográfico no Corredor B (só dispara se o Monstro estiver ATIVADO nas Opções!)
-  if (settings.monster === 'on' && state.puzzles.corridorUnlocked && !state.corridorScareDone && player.pos.z < -9.2 && Math.abs(player.pos.x) < 1.5) {
+  // Susto cinematográfico no Corredor Central B (só dispara se o Monstro estiver ATIVADO nas Opções!)
+  if (settings.monster === 'on' && state.puzzles.corridorUnlocked && !state.corridorScareDone && player.pos.z < -10.5 && Math.abs(player.pos.x) < 1.6) {
     state.corridorScareDone = true;
     state.tension = 0.72;
     lCorr2.intensity = 0.0;
@@ -6153,7 +6842,7 @@ function animate(now) {
     triggerFlash(0.32);
     state.cameraShake = 0.24;
     figure.visible = false;
-    setTimeout(() => { lCorr2.intensity = state.puzzles.corridorPowerOff ? 0.0 : 1.15; }, 650);
+    setTimeout(() => { lCorr2.intensity = state.puzzles.corridorPowerOff ? 0.0 : 1.35; }, 650);
     showSubtitle('LUCAS', 'Quem estava parado ali no meio do corredor?! A luz piscou e sumiu!', 5.2);
   }
 
@@ -6163,35 +6852,35 @@ function animate(now) {
     lCorr2.intensity = 0.0;
     lCorr3.intensity = 0.0;
   } else {
-    lCorr1.intensity = 1.25;
-    lCorr3.intensity = 0.45;
+    lCorr1.intensity = 1.45;
+    lCorr3.intensity = 0.95;
     if (state.corridorScareDone || state.puzzles.corridorUnlocked) {
-      lCorr2.intensity = Math.sin(now * 0.03) > 0.92 ? 0.18 : 1.15;
+      lCorr2.intensity = Math.sin(now * 0.03) > 0.92 ? 0.22 : 1.35;
     } else {
-      lCorr2.intensity = 1.15;
+      lCorr2.intensity = 1.35;
     }
   }
 
-  // Pátio Externo: pisca-alerta do carro do Daniel + chuva 3D + som de chuva mais alto ao sair na tempestade!
-  lPatioHazard.intensity = (Math.floor(now / 460) % 2 === 0) ? 2.8 : 0.25;
+  // Pátio Externo: pisca-alerta do carro do Daniel + chuva 3D + som de chuva mais alto ao ar livre!
+  lPatioHazard.intensity = (Math.floor(now / 460) % 2 === 0) ? 3.2 : 0.25;
   if (patioRainPoints.visible) {
     const pArr = patioRainGeo.attributes.position.array;
     for (let i = 0; i < PATIO_RAIN_COUNT; i++) {
-      pArr[i * 3 + 1] -= dt * 7.8;
-      if (pArr[i * 3 + 1] < 0.05) pArr[i * 3 + 1] = 4.6 + Math.random() * 0.6;
+      pArr[i * 3 + 1] -= dt * 8.2;
+      if (pArr[i * 3 + 1] < 0.05) pArr[i * 3 + 1] = 4.8 + Math.random() * 0.6;
     }
     patioRainGeo.attributes.position.needsUpdate = true;
   }
-  audio.setRainVolume(player.pos.z > 3.1 ? 0.46 : 0.14);
+  audio.setRainVolume(player.pos.z > 4.0 ? 0.46 : 0.14);
 
-  // Haste metálica / diapasão vibrando no Anexo 4 com SOM ESPACIAL REAL por proximidade!
+  // Haste metálica / diapasão vibrando na mesa do Hall com SOM ESPACIAL REAL por proximidade!
   if (foilBladeMesh) {
     const vibAmp = state.puzzles.breakerA && state.puzzles.breakerB ? 0.0 : 0.075;
     foilBladeMesh.rotation.z = Math.sin(now * 0.08) * vibAmp;
   }
-  if (player.pos.z > -3.2 && player.pos.z < 3.2 && player.pos.x > -3.2 && player.pos.x < 3.2 && !(state.puzzles.breakerA && state.puzzles.breakerB)) {
-    const dRod = Math.hypot(player.pos.x - 2.35, player.pos.z - 0.0);
-    const rodVol = Math.max(0.18, Math.min(0.68, 0.72 - dRod * 0.13));
+  if (player.pos.z > -4.0 && player.pos.z < 4.0 && player.pos.x > -5.0 && player.pos.x < 5.0 && !(state.puzzles.breakerA && state.puzzles.breakerB)) {
+    const dRod = Math.hypot(player.pos.x - 3.65, player.pos.z - 0.40);
+    const rodVol = Math.max(0.14, Math.min(0.68, 0.72 - dRod * 0.12));
     audio.setRodHumVolume(rodVol);
   } else {
     audio.setRodHumVolume(0.0001);
@@ -6201,24 +6890,22 @@ function animate(now) {
     giantFanPivot.rotation.z += fanSpeed;
   }
 
-  // Animação suave de TODAS as 14 portas hinged do complexo V4.0!
+  // Animação suave de TODAS as 24 portas hinged + 2 Painéis de Parede Falsa deslizantes do Mega Complexo V5.0!
   const doorEase = Math.min(1, dt * 3.2);
-  if (doorA4Leaf) doorA4Leaf.rotation.y += (doorTargets.a4 - doorA4Leaf.rotation.y) * doorEase;
-  if (doorArchLeaf) doorArchLeaf.rotation.y += (doorTargets.arch - doorArchLeaf.rotation.y) * doorEase;
-  if (doorMachLeaf) doorMachLeaf.rotation.y += (doorTargets.mach - doorMachLeaf.rotation.y) * doorEase;
-  if (doorServA4Leaf) doorServA4Leaf.rotation.y += (doorTargets.servA4 - doorServA4Leaf.rotation.y) * doorEase;
-  if (doorServCBLeaf) doorServCBLeaf.rotation.y += (doorTargets.servCB - doorServCBLeaf.rotation.y) * doorEase;
-  if (doorServSMLeaf) doorServSMLeaf.rotation.y += (doorTargets.servSM - doorServSMLeaf.rotation.y) * doorEase;
-  if (doorExitLeaf) doorExitLeaf.rotation.y += (doorTargets.exit - doorExitLeaf.rotation.y) * doorEase;
-  if (doorPatioWestLeaf) doorPatioWestLeaf.rotation.y += (doorTargets.patioWest - doorPatioWestLeaf.rotation.y) * doorEase;
-  if (doorVestDanielLeaf) doorVestDanielLeaf.rotation.y += (doorTargets.vestDaniel - doorVestDanielLeaf.rotation.y) * doorEase;
-  if (doorSubCBLeaf) doorSubCBLeaf.rotation.y += (doorTargets.subCB - doorSubCBLeaf.rotation.y) * doorEase;
-  if (doorSubServLeaf) doorSubServLeaf.rotation.y += (doorTargets.subServ - doorSubServLeaf.rotation.y) * doorEase;
-  if (doorDanLabLeaf) doorDanLabLeaf.rotation.y += (doorTargets.danLab - doorDanLabLeaf.rotation.y) * doorEase;
-  if (doorLabArchLeaf) doorLabArchLeaf.rotation.y += (doorTargets.labArch - doorLabArchLeaf.rotation.y) * doorEase;
-  if (doorWestSMLeaf) doorWestSMLeaf.rotation.y += (doorTargets.westSM - doorWestSMLeaf.rotation.y) * doorEase;
+  for (const k in doorLeaves) {
+    const leaf = doorLeaves[k];
+    if (leaf) leaf.rotation.y += ((doorTargets[k] || 0) - leaf.rotation.y) * doorEase;
+  }
+  if (secWallAPanel) {
+    const tZ = state.puzzles.secWallAOpen ? -7.70 : -6.40;
+    secWallAPanel.position.z += (tZ - secWallAPanel.position.z) * Math.min(1, dt * 2.0);
+  }
+  if (secWallBPanel) {
+    const tZ = state.puzzles.secWallBOpen ? -19.90 : -18.60;
+    secWallBPanel.position.z += (tZ - secWallBPanel.position.z) * Math.min(1, dt * 2.0);
+  }
 
-  if (state.phoneRinging && state.chapter === 4) {
+  if (state.phoneRinging && state.chapter === 8) {
     consolePhoneAnchor.position.x = 0.45 + Math.sin(now * 0.09) * 0.015;
   } else {
     consolePhoneAnchor.position.x = 0.45;
@@ -6264,17 +6951,25 @@ function animate(now) {
   if (state.gaslightTimer > 0) state.gaslightTimer = Math.max(0, state.gaslightTimer - dt);
   updateAntiPhaseHUD(dt, now);
 
-  // Frequência 18.98 Hz + IA Contra-Vigilante nos 23 nós do circuito 360°!
+  // V5.0: RESSONÂNCIA CONSTANTE DE 18.98 Hz (presente desde o Pátio na chuva, intensificando até a Sala das Máquinas e zerando em 0.00 Hz ao parar a turbina!)
   const lookingAtFig = figure.visible && isFigureInCenterView();
   const stalkerProx = updateStalkerAI(dt, now, lookingAtFig);
-  let dreadIntensity = stalkerProx * 0.78;
+  const turbineStopped = state.puzzles.breakerA && state.puzzles.breakerB;
+  const baseResonance = turbineStopped
+    ? 0.0
+    : player.pos.z <= -42.0
+    ? 0.80
+    : player.pos.z <= -19.5
+    ? 0.50
+    : player.pos.z <= 4.0
+    ? 0.36
+    : 0.22;
+  let dreadIntensity = Math.max(baseResonance, stalkerProx * 0.78);
   if (lookingAtFig) {
     const dist = figure.position.distanceTo(player.pos);
     dreadIntensity = Math.max(dreadIntensity, Math.min(1.0, (9.5 - dist) / 6.5));
-  } else if (state.puzzles.vhsWatched && player.pos.z < -30.5 && player.pos.x < 4.5 && !(state.puzzles.breakerA && state.puzzles.breakerB)) {
-    dreadIntensity = Math.max(dreadIntensity, 0.72);
   }
-  if (state.vacuumTimer > 0) dreadIntensity = 0.0;
+  if (state.vacuumTimer > 0 || turbineStopped) dreadIntensity = 0.0;
 
   // V3.2 Piscar eletromagnético da lanterna sob 18.98 Hz / proximidade da Presença / bateria baixa!
   let torchFlicker = 1.0;
@@ -6294,10 +6989,11 @@ function animate(now) {
   const fDistNow = figure.visible ? figure.position.distanceTo(player.pos) : 99;
   const underHighResonance =
     !state.hiding &&
+    settings.godMode !== 'on' &&
     state.vacuumTimer <= 0 &&
     figure.visible &&
     stalker.mode !== 'RECOIL' &&
-    ((lookingAtFig && fDistNow < 6.0) || (player.pos.z < -30.4 && player.pos.x < 4.5 && state.puzzles.breakerA !== state.puzzles.breakerB));
+    ((lookingAtFig && fDistNow < 6.0) || (player.pos.z < -42.0 && Math.abs(player.pos.x) < 7.0 && state.puzzles.breakerA !== state.puzzles.breakerB));
 
   if (underHighResonance) {
     const rate = lookingAtFig && fDistNow < 4.6 ? 0.20 : fDistNow < 3.4 ? 0.15 : 0.05;
@@ -6335,9 +7031,9 @@ function animate(now) {
   }
   dustGeo.attributes.position.needsUpdate = true;
 
-  // Música Dinâmica em 3 Camadas + Batimentos Binaurais 18.98 Hz + Vácuo de Antifase!
+  // Música Dinâmica em 3 Camadas + Ressonância Constante 18.98 Hz + Batimentos Binaurais + Vácuo de Antifase!
   audio.setDreadFrequency(dreadIntensity);
-  const tensionLayer = Math.max(stalkerProx * 0.85, (state.phaseLevel - 1) * 0.22);
+  const tensionLayer = Math.max(baseResonance * 0.42, stalkerProx * 0.85, (state.phaseLevel - 1) * 0.22);
   const chaseLayer = Math.max(0, (stalkerProx - 0.38) / 0.62);
   audio.setDynamicLayers(tensionLayer, chaseLayer, state.vacuumTimer > 0);
 
@@ -6372,7 +7068,8 @@ function animate(now) {
   state.displayHz += ((state.vacuumTimer > 0 ? 0.0 : state.targetHz) - state.displayHz) * Math.min(1, dt * 4);
   const currentRoom = state.gaslightTimer > 0 ? state.gaslightRoomText : getRoomLabel(player.pos.z, player.pos.x);
   const hzText = state.vacuumTimer > 0 ? '0.00 Hz' : state.freqDiscovered ? `${state.displayHz.toFixed(2)} Hz` : 'SINAL ???';
-  ui.roomName.innerHTML = `${currentRoom} — <span id="hud-hz">${hzText}</span>`;
+  const godTag = settings.godMode === 'on' ? ' <span style="color:#7cffc2">[GOD]</span>' : '';
+  ui.roomName.innerHTML = `${currentRoom} — <span id="hud-hz">${hzText}</span>${godTag}`;
 
   if (state.subtitleTimer > 0) {
     state.subtitleTimer -= dt;
