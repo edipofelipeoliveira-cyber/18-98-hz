@@ -1629,6 +1629,12 @@ body.vhs-off #vhs-tracking { display: none !important; }
   background: rgba(44, 30, 12, 0.85);
 }
 
+#btn-flashlight.active {
+  color: #ffe8a8;
+  background: rgba(54, 40, 14, 0.88);
+  border-color: rgba(235, 198, 108, 0.62);
+}
+
 .touch-btn.primary {
   width: 82px;
   height: 46px;
