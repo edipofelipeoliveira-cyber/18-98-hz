@@ -105,6 +105,8 @@ const ui = {
   optParticles: $('opt-particles'),
   optBrightness: $('opt-brightness'),
   optBrightnessVal: $('opt-brightness-val'),
+  optFov: $('opt-fov'),
+  optFovVal: $('opt-fov-val'),
   optHud: $('opt-hud'),
   optHudScale: $('opt-hudscale'),
   optTouch: $('opt-touch'),
@@ -5032,6 +5034,7 @@ const settings = {
   ps1Shader: 'on',
   particles: 'on',
   brightness: 105,
+  fov: 66,
   hudStyle: 'clean',
   hudScale: 'md',
   touchMode: 'auto',
@@ -5063,8 +5066,9 @@ function syncOptionPills(container, val) {
 }
 
 function applySettings() {
-  // 1) Qualidade 3D & Brilho
+  // 1) Qualidade 3D, FOV (Campo de Visão) & Brilho
   RENDER_SCALE = QUALITY_SCALES[settings.quality] || 0.36;
+  camera.fov = Math.max(54, Math.min(96, Number(settings.fov) || 66));
   handleResize();
   if (ui.canvas) ui.canvas.style.filter = `brightness(${settings.brightness}%)`;
 
@@ -5105,6 +5109,8 @@ function applySettings() {
   syncOptionPills(ui.optTouch, settings.touchMode);
   if (ui.optBrightness) ui.optBrightness.value = String(settings.brightness);
   if (ui.optBrightnessVal) ui.optBrightnessVal.textContent = `${settings.brightness}%`;
+  if (ui.optFov) ui.optFov.value = String(settings.fov);
+  if (ui.optFovVal) ui.optFovVal.textContent = `${settings.fov}°`;
   if (ui.optHudOp) ui.optHudOp.value = String(settings.hudOpacity);
   if (ui.optHudOpVal) ui.optHudOpVal.textContent = `${settings.hudOpacity}%`;
   if (ui.optSens) ui.optSens.value = String(settings.sensitivity);
@@ -5173,6 +5179,7 @@ bindPillGroup(ui.optHudScale, 'hudScale');
 bindPillGroup(ui.optTouch, 'touchMode');
 
 if (ui.optBrightness) ui.optBrightness.addEventListener('input', () => { settings.brightness = Number(ui.optBrightness.value); saveSettings(); applySettings(); });
+if (ui.optFov) ui.optFov.addEventListener('input', () => { settings.fov = Number(ui.optFov.value); saveSettings(); applySettings(); });
 if (ui.optHudOp) ui.optHudOp.addEventListener('input', () => { settings.hudOpacity = Number(ui.optHudOp.value); saveSettings(); applySettings(); });
 if (ui.optSens) ui.optSens.addEventListener('input', () => { settings.sensitivity = Number(ui.optSens.value); saveSettings(); applySettings(); });
 if (ui.optVol) ui.optVol.addEventListener('input', () => { settings.volume = Number(ui.optVol.value); saveSettings(); applySettings(); });
