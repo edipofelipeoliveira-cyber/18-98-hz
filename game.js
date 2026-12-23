@@ -12,6 +12,8 @@ const ui = {
   vhsCanvas: $('vhs-canvas'),
   titleScreen: $('title-screen'),
   homeHud: $('home-hud'),
+  eyelidsOverlay: $('eyelids-overlay'),
+  wakeupCaption: $('wakeup-caption'),
   homeAnswerDock: $('home-answer-dock'),
   answerHomePhoneBtn: $('answer-home-phone-btn'),
   puppetDialogue: $('puppet-dialogue'),
@@ -73,14 +75,16 @@ const ui = {
 // chapter 3: Arquivo Analógico (Tocar Fita de 1998 no Monitor CRT Verde -> Sala das Máquinas abre!)
 // chapter 4: Sala das Máquinas (Diante do Exaustor Gigante + Console Final -> Final A ou B!)
 const state = {
-  mode: 'title', // title | home_approach | home_call | briefing | playing | reading | crt_tape | notes | choice | ending
+  mode: 'title', // title | home_approach | home_call | briefing | playing | reading | crt_tape | final_call | notes | choice | ending
   chapter: 1,
   elapsed: 0,
   homeTimer: 0,
+  homeRingStarted: false,
   phoneRinging: false,
   corridorScareDone: false,
   hasDanielNote: false,
   hasArchiveTape: false,
+  finalCallPlayed: false,
   flashlightOn: true,
   battery: 100,
   targetHz: 18.98,
@@ -133,7 +137,19 @@ function showSubtitle(speaker, text, duration = 6.2, portraitKey = null) {
   }
   ui.subtitleBox.classList.remove('hidden');
   state.subtitleTimer = duration;
-  if (audio.initialized) audio.playWordBlip(speaker.includes('LUCAS') ? 'player' : 'supervisor');
+  if (audio.initialized) {
+    const profile = speaker.toUpperCase().includes('LUCAS')
+      ? 'lucas'
+      : speaker.toUpperCase().includes('HENRIQUE')
+      ? 'henrique'
+      : speaker.toUpperCase().includes('DANIEL')
+      ? 'daniel'
+      : 'presenca';
+    const firstWords = text.split(' ').slice(0, 3);
+    firstWords.forEach((w, i) => {
+      setTimeout(() => audio.speakUncannyWord(w, profile, i, firstWords.length, text), i * 130);
+    });
+  }
 }
 
 function showToast(text, duration = 2.8) {
@@ -238,8 +254,25 @@ class HorrorAudio {
     this.musicTimer = null;
     this.musicStep = 0;
     this.ringTimer = null;
+    this.ringBuffer = null;
+    this.ringSource = null;
+    this.noiseBuffer = null;
+    this.voiceBus = null;
     this.crusherCurve = null;
     this.initialized = false;
+  }
+
+  async loadCellRingtone() {
+    try {
+      const resp = await fetch('./assets/audio/toque_celular.mp3');
+      if (!resp.ok) return;
+      const arr = await resp.arrayBuffer();
+      if (this.ctx) {
+        this.ringBuffer = await this.ctx.decodeAudioData(arr);
+      }
+    } catch (_e) {
+      // Fallback sintetizado automático caso o buffer ainda não esteja decodificado
+    }
   }
 
   make10BitCurve() {
@@ -348,7 +381,32 @@ class HorrorAudio {
     musicDelay.connect(musicWet);
     musicWet.connect(this.master);
 
+    // Buffer de ruído reutilizável para síntese vocal estranha (formantes humanos + estática!)
+    const vLen = this.ctx.sampleRate * 2;
+    this.noiseBuffer = this.ctx.createBuffer(1, vLen, this.ctx.sampleRate);
+    const vn = this.noiseBuffer.getChannelData(0);
+    for (let i = 0; i < vLen; i++) {
+      vn[i] = Math.random() * 2 - 1;
+    }
+
+    // Barramento de telefone celular / linha analógica (bandpass 320-3100 Hz + leve saturação)
+    this.voiceBus = this.ctx.createGain();
+    this.voiceBus.gain.value = 0.88;
+    const phoneHp = this.ctx.createBiquadFilter();
+    phoneHp.type = 'highpass';
+    phoneHp.frequency.value = 310;
+    const phoneLp = this.ctx.createBiquadFilter();
+    phoneLp.type = 'lowpass';
+    phoneLp.frequency.value = 3050;
+    const phoneCrush = this.ctx.createWaveShaper();
+    phoneCrush.curve = this.crusherCurve;
+    this.voiceBus.connect(phoneHp);
+    phoneHp.connect(phoneLp);
+    phoneLp.connect(phoneCrush);
+    phoneCrush.connect(this.master);
+
     this.initialized = true;
+    this.loadCellRingtone();
     state.audioEnabled = true;
     ui.audioToggleBtn.classList.add('active-audio');
     ui.audioToggleLabel.textContent = '♪ SOM 10-BIT + CHUVA: LIGADO';
@@ -414,37 +472,160 @@ class HorrorAudio {
     this.dreadGain.gain.setTargetAtTime(clamped < 0.03 ? 0.0001 : clamped * 0.28, this.ctx.currentTime, 0.35);
   }
 
-  playWordBlip(who = 'supervisor') {
-    if (!this.initialized) return;
+  // ======================================================
+  // SINTETIZADOR DE RUÍDO VOCAL HUMANO ESTRANHO (FORMANTES + ENTONAÇÃO REAL!)
+  // Gera sílabas ruidosas que imitam fala humana distorcida ao celular/rádio
+  // com entonações diferentes para pergunta (?), urgência (!), pausa (...) e cada personagem!
+  // ======================================================
+  speakUncannyWord(word, profile = 'henrique', wordIdx = 0, totalWords = 1, fullSentence = '') {
+    if (!this.initialized || !this.noiseBuffer) return;
     const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const filt = this.ctx.createBiquadFilter();
-    const g = this.ctx.createGain();
-    if (who === 'supervisor') {
-      osc.type = 'sawtooth';
-      const base = 172 + Math.random() * 34;
-      osc.frequency.setValueAtTime(base, now);
-      osc.frequency.exponentialRampToValueAtTime(base * 0.84, now + 0.055);
-      filt.type = 'bandpass';
-      filt.frequency.value = 780;
-      filt.Q.value = 2.2;
-      g.gain.setValueAtTime(0.11, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+    const clean = (word || '').toLowerCase();
+    const trimmedSentence = (fullSentence || word || '').trim();
+
+    // Detecta entonação da frase e da palavra atual
+    const isQuestion = clean.includes('?') || trimmedSentence.endsWith('?');
+    const isUrgent = clean.includes('!') || trimmedSentence.endsWith('!');
+    const isTrailing = clean.includes('...') || trimmedSentence.endsWith('...');
+    const isComma = clean.endsWith(',');
+    const progress = totalWords > 1 ? wordIdx / (totalWords - 1) : 0.5;
+
+    // Perfis vocais distintos (frequência fundamental, deslocamento de formantes e mistura de ruído)
+    const profiles = {
+      henrique: { baseF0: 106, fScale: 0.90, noiseMix: 0.54, rasp: 0.08, delayEcho: 0.0 },
+      lucas:    { baseF0: 148, fScale: 1.02, noiseMix: 0.44, rasp: 0.05, delayEcho: 0.0 },
+      daniel:   { baseF0: 164, fScale: 1.06, noiseMix: 0.62, rasp: 0.11, delayEcho: 0.03 },
+      presenca: { baseF0: 82,  fScale: 0.76, noiseMix: 0.72, rasp: 0.16, delayEcho: 0.12 },
+    };
+    const p = profiles[profile] || profiles.henrique;
+
+    // Extrai vogais da palavra real para moldar os formantes humanos (F1, F2, F3)
+    const vowelMap = {
+      a: [730, 1140, 2440],
+      e: [510, 1840, 2500],
+      i: [310, 2240, 2940],
+      o: [530, 880, 2400],
+      u: [330, 810, 2240],
+    };
+    const normalized = clean
+      .replace(/[áàâã]/g, 'a')
+      .replace(/[éê]/g, 'e')
+      .replace(/[í]/g, 'i')
+      .replace(/[óôõ]/g, 'o')
+      .replace(/[ú]/g, 'u');
+    const vowels = (normalized.match(/[aeiou]/g) || ['a']).slice(0, 3);
+    const hasSibilant = /[szxcf]/.test(normalized);
+
+    // Contorno prosódico (curva de entonação humana!)
+    let pitchMult = 1.0;
+    if (isQuestion) {
+      // Pergunta: leve descida no meio e subida marcante nas últimas palavras!
+      pitchMult = progress > 0.65 ? 1.06 + (progress - 0.65) * 0.85 : 0.96 + progress * 0.1;
+    } else if (isUrgent) {
+      // Urgência: mais agudo e tenso com pico forte
+      pitchMult = 1.12 + Math.sin(progress * Math.PI) * 0.14;
+    } else if (isTrailing) {
+      // Hesitação / Medo (...): cai devagar perdendo força
+      pitchMult = 1.02 - progress * 0.22;
     } else {
-      osc.type = 'triangle';
-      const base = 275 + Math.random() * 32;
-      osc.frequency.setValueAtTime(base, now);
-      osc.frequency.exponentialRampToValueAtTime(base * 0.9, now + 0.048);
-      filt.type = 'lowpass';
-      filt.frequency.value = 1100;
-      g.gain.setValueAtTime(0.09, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.052);
+      // Afirmação natural: leve arco subindo no início e caindo no ponto final
+      pitchMult = 1.04 + Math.sin(progress * Math.PI) * 0.08 - progress * 0.15;
     }
-    osc.connect(filt);
-    filt.connect(g);
-    g.connect(this.master);
-    osc.start(now);
-    osc.stop(now + 0.068);
+    if (isComma) pitchMult *= 1.07;
+
+    const sylDur = isTrailing ? 0.095 : 0.068;
+    const stepGap = isTrailing ? 0.072 : 0.052;
+
+    vowels.forEach((v, si) => {
+      const t0 = now + si * stepGap;
+      const formants = vowelMap[v] || vowelMap.a;
+      const jitter = 1 + (Math.random() - 0.5) * p.rasp;
+      const sylEndRise = isQuestion && si === vowels.length - 1 && progress > 0.72 ? 1.24 : isTrailing ? 0.86 : 0.93;
+      const f0Start = p.baseF0 * pitchMult * jitter;
+      const f0End = f0Start * sylEndRise;
+
+      // Fonte 1: cordas vocais ásperas (dente de serra + leve pulso sub-harmônico)
+      const glottal = this.ctx.createOscillator();
+      glottal.type = profile === 'lucas' ? 'sawtooth' : 'sawtooth';
+      glottal.frequency.setValueAtTime(f0Start, t0);
+      glottal.frequency.exponentialRampToValueAtTime(Math.max(45, f0End), t0 + sylDur);
+
+      const glotGain = this.ctx.createGain();
+      glotGain.gain.value = 1.0 - p.noiseMix * 0.45;
+
+      // Fonte 2: ruído aspirado/estática modulada (faz soar como ruído vocal estranho!)
+      const nSrc = this.ctx.createBufferSource();
+      nSrc.buffer = this.noiseBuffer;
+      const nOffset = Math.random() * 1.4;
+      const nGain = this.ctx.createGain();
+      nGain.gain.value = p.noiseMix * 1.25;
+
+      // Misturador pré-formante + envelope silábico orgânico
+      const exciter = this.ctx.createGain();
+      exciter.gain.setValueAtTime(0.001, t0);
+      exciter.gain.linearRampToValueAtTime(0.32, t0 + 0.012);
+      exciter.gain.exponentialRampToValueAtTime(0.001, t0 + sylDur + 0.018);
+
+      glottal.connect(glotGain);
+      glotGain.connect(exciter);
+      nSrc.connect(nGain);
+      nGain.connect(exciter);
+
+      // 3 Filtros Formantes em paralelo (F1, F2, F3 -> textura inconfundível de fala humana!)
+      const fWeights = [1.0, 0.72, 0.34];
+      const fQs = [5.2, 7.0, 6.0];
+      formants.forEach((fFreq, fi) => {
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        const targetF = Math.min(3400, fFreq * p.fScale * (0.94 + Math.random() * 0.12));
+        bp.frequency.setValueAtTime(targetF * 0.92, t0);
+        bp.frequency.exponentialRampToValueAtTime(targetF * (isQuestion ? 1.08 : 0.97), t0 + sylDur);
+        bp.Q.value = fQs[fi];
+
+        const fg = this.ctx.createGain();
+        fg.gain.value = fWeights[fi];
+        exciter.connect(bp);
+        bp.connect(fg);
+        fg.connect(this.voiceBus);
+
+        // Eco fantasma para A Presença / Fita distorcida
+        if (p.delayEcho > 0) {
+          const dly = this.ctx.createDelay(0.4);
+          dly.delayTime.value = p.delayEcho;
+          const dg = this.ctx.createGain();
+          dg.gain.value = 0.42;
+          fg.connect(dly);
+          dly.connect(dg);
+          dg.connect(this.voiceBus);
+        }
+      });
+
+      glottal.start(t0);
+      glottal.stop(t0 + sylDur + 0.03);
+      nSrc.start(t0, nOffset, sylDur + 0.03);
+    });
+
+    // Consoante chiada sibilante ("s/sh/f") no ruído para dar realismo desconfortável
+    if (hasSibilant && Math.random() < 0.75) {
+      const sib = this.ctx.createBufferSource();
+      sib.buffer = this.noiseBuffer;
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = 'bandpass';
+      hp.frequency.value = 2650 + Math.random() * 650;
+      hp.Q.value = 3.5;
+      const sg = this.ctx.createGain();
+      sg.gain.setValueAtTime(0.001, now);
+      sg.gain.linearRampToValueAtTime(0.11, now + 0.008);
+      sg.gain.exponentialRampToValueAtTime(0.001, now + 0.038);
+      sib.connect(hp);
+      hp.connect(sg);
+      sg.connect(this.voiceBus);
+      sib.start(now, Math.random() * 1.2, 0.042);
+    }
+  }
+
+  playWordBlip(who = 'supervisor') {
+    this.speakUncannyWord('ah', who === 'player' ? 'lucas' : 'henrique', 0, 1, '');
   }
 
   playAntigravityNotify() {
@@ -509,8 +690,47 @@ class HorrorAudio {
     osc.stop(now + 0.5);
   }
 
+  playCellBuzz() {
+    if (!this.initialized) return;
+    const now = this.ctx.currentTime;
+    // Vibração física do celular na madeira do criado-mudo
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.value = 94;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 210;
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.11, now + 0.04);
+    g.gain.setValueAtTime(0.11, now + 0.35);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+    osc.connect(lp);
+    lp.connect(g);
+    g.connect(this.master);
+    osc.start(now);
+    osc.stop(now + 0.52);
+  }
+
   playPhoneRing() {
     if (!this.initialized) return;
+    this.playCellBuzz();
+    // Usa o toque REAL baixado do MyInstants (telefone-15624)!
+    if (this.ringBuffer) {
+      if (this.ringSource) {
+        try { this.ringSource.stop(); } catch (_e) {}
+      }
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.ringBuffer;
+      const g = this.ctx.createGain();
+      g.gain.value = 0.72;
+      src.connect(g);
+      g.connect(this.master);
+      src.start();
+      this.ringSource = src;
+      return;
+    }
+    // Fallback imediato caso o MP3 ainda esteja terminando de decodificar no primeiro toque
     const now = this.ctx.currentTime;
     for (let burst = 0; burst < 2; burst++) {
       const start = now + burst * 0.34;
@@ -581,17 +801,22 @@ class HorrorAudio {
   startRingLoop() {
     this.stopRingLoop();
     this.playPhoneRing();
+    const gapMs = this.ringBuffer ? Math.max(2200, Math.round((this.ringBuffer.duration + 0.95) * 1000)) : 2600;
     this.ringTimer = setInterval(() => {
       if ((state.mode === 'playing' || state.mode === 'home_approach') && state.phoneRinging) {
         this.playPhoneRing();
       }
-    }, 2600);
+    }, gapMs);
   }
 
   stopRingLoop() {
     if (this.ringTimer) {
       clearInterval(this.ringTimer);
       this.ringTimer = null;
+    }
+    if (this.ringSource) {
+      try { this.ringSource.stop(); } catch (_e) {}
+      this.ringSource = null;
     }
   }
 }
@@ -662,85 +887,39 @@ const texLamp = loadPS1Tex('./assets/textures_ps1/lamp_shade.png');
 const texNote = loadPS1Tex('./assets/textures_ps1/note_daniel.png');
 
 // ======================================================
-// 5. CENA A: CASA DE LUCAS (COM TELEFONE RETRÔ REAL GLB!)
+// 5. CENA A: QUARTO 3D PS1 DE LUCAS (ACORDANDO NA CAMA + CELULAR RETRÔ!)
 // ======================================================
 const homeScene = new THREE.Scene();
-homeScene.background = new THREE.Color(0x04060a);
-homeScene.fog = new THREE.Fog(0x04060a, 1.8, 7.2);
+homeScene.background = new THREE.Color(0x04060b);
+homeScene.fog = new THREE.Fog(0x05070c, 2.2, 8.2);
 
-homeScene.add(new THREE.AmbientLight(0x28354a, 0.58));
-const homeLampLight = new THREE.PointLight(0xffc966, 3.4, 6.8, 1.5);
-homeLampLight.position.set(0.65, 1.25, -1.55);
+homeScene.add(new THREE.AmbientLight(0x36445c, 0.72));
+// Luz quente do abajur sobre o criado-mudo (Blender 0.26, -1.38, 1.18 -> Three 0.26, 1.18, +1.38)
+const homeLampLight = new THREE.PointLight(0xffcb6e, 3.8, 7.0, 1.5);
+homeLampLight.position.set(0.26, 1.18, 1.38);
 homeScene.add(homeLampLight);
-const homeWindowLight = new THREE.PointLight(0x4b74a8, 1.4, 6.0, 1.6);
-homeWindowLight.position.set(-1.6, 1.7, -1.8);
+// Luz azul fria da chuva na janela (Blender -0.65, +1.75, 1.65 -> Three -0.65, 1.65, -1.75)
+const homeWindowLight = new THREE.PointLight(0x4f7ec0, 2.6, 7.2, 1.4);
+homeWindowLight.position.set(-0.65, 1.65, -1.75);
 homeScene.add(homeWindowLight);
+// Brilho verde fosforescente do visor LCD do celular retrô pulsando quando toca!
+const homeCellGlow = new THREE.PointLight(0x64ff52, 0.9, 2.2, 1.8);
+homeCellGlow.position.set(-0.06, 0.80, 1.18);
+homeScene.add(homeCellGlow);
 
-const mHomeWall = new THREE.MeshStandardMaterial({ map: texWallBlue, roughness: 1 });
-const mHomeWood = new THREE.MeshStandardMaterial({ map: texWood, roughness: 1 });
-const mHomeCeil = new THREE.MeshStandardMaterial({ map: texCeil, roughness: 1 });
-const mHomeDark = new THREE.MeshStandardMaterial({ map: texDark, roughness: 1 });
-
-const hFloor = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6), mHomeWood);
-hFloor.rotation.x = -Math.PI / 2;
-homeScene.add(hFloor);
-const hCeil = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6), mHomeCeil);
-hCeil.rotation.x = Math.PI / 2;
-hCeil.position.y = 2.8;
-homeScene.add(hCeil);
-
-const hWallGeo = new THREE.PlaneGeometry(4.6, 2.8);
-const hwBack = new THREE.Mesh(hWallGeo, mHomeWall);
-hwBack.position.set(0, 1.4, -2.3);
-homeScene.add(hwBack);
-const hwLeft = new THREE.Mesh(hWallGeo, mHomeWall);
-hwLeft.rotation.y = Math.PI / 2;
-hwLeft.position.set(-2.3, 1.4, 0);
-homeScene.add(hwLeft);
-const hwRight = new THREE.Mesh(hWallGeo, mHomeWall);
-hwRight.rotation.y = -Math.PI / 2;
-hwRight.position.set(2.3, 1.4, 0);
-homeScene.add(hwRight);
-
-const bedBase = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.42, 2.0), mHomeWood);
-bedBase.position.set(-1.35, 0.21, -0.4);
-const bedBlanket = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.14, 1.85), new THREE.MeshStandardMaterial({ color: 0x2a3542, roughness: 1 }));
-bedBlanket.position.set(-1.35, 0.48, -0.35);
-const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.14, 0.42), new THREE.MeshStandardMaterial({ color: 0x9c988a, roughness: 1 }));
-pillow.position.set(-1.35, 0.56, -1.12);
-homeScene.add(bedBase, bedBlanket, pillow);
-
-const hWin = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 1.25), new THREE.MeshBasicMaterial({ map: texWindow }));
-hWin.position.set(-1.2, 1.65, -2.27);
-homeScene.add(hWin);
-
-const nightStand = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.72, 0.58), mHomeWood);
-nightStand.position.set(0.45, 0.36, -1.68);
-homeScene.add(nightStand);
-
-const hLampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, 0.22, 6), mHomeDark);
-hLampBase.position.set(0.75, 0.83, -1.72);
-const hLampShade = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.12, 0.19, 0.2, 8, 1, true),
-  new THREE.MeshBasicMaterial({ map: texLamp, side: THREE.DoubleSide })
-);
-hLampShade.position.set(0.75, 1.02, -1.72);
-homeScene.add(hLampBase, hLampShade);
-
-// Telefone Retrô REAL (prop_rotary_phone.glb) na casa de Lucas!
-const homePhoneGroup = new THREE.Group();
-homePhoneGroup.position.set(0.28, 0.72, -1.62);
-homeScene.add(homePhoneGroup);
-
-// Corpo 3D PS1 do Protagonista LUCAS (com o rosto enviado!) ao lado do criado-mudo olhando para o telefone!
-const homeLucasGroup = new THREE.Group();
-homeLucasGroup.position.set(-0.34, 0.0, -1.52);
-homeLucasGroup.rotation.y = 0.28;
-homeScene.add(homeLucasGroup);
-gltfLoader.load('./assets/models/char_lucas.glb', (gltf) => {
+// Carrega o quarto completo modelado no Blender (com texturas exclusivas!)
+gltfLoader.load('./assets/models/quarto_lucas.glb', (gltf) => {
   makePS1MaterialsInModel(gltf.scene);
-  homeLucasGroup.add(gltf.scene);
+  homeScene.add(gltf.scene);
 });
+
+// Celular Retrô anos 90 (prop_celular_retro.glb) sobre o criado-mudo ao lado da cama!
+const homePhoneGroup = new THREE.Group();
+const homeCellRestPos = new THREE.Vector3(-0.06, 0.695, 1.18);
+const homeCellHandPos = new THREE.Vector3(-0.42, 0.94, 1.04);
+homePhoneGroup.position.copy(homeCellRestPos);
+homePhoneGroup.rotation.set(0.12, 2.15, -0.08);
+homeScene.add(homePhoneGroup);
 
 // ======================================================
 // 6. CENA B: COMPLEXO COMPLETO DE 4 SALAS (BLENDER GLB!)
@@ -846,20 +1025,24 @@ gltfLoader.load('./assets/models/complexo_anexo4_completo.glb', (gltf) => {
   scene.add(complexModel);
 });
 
-// Carrega o TELEFONE RETRÔ DE DISCO (CC0 GitHub!) nos 3 locais (Casa, Anexo 4 e Sala das Máquinas!)
+// Carrega o CELULAR RETRÔ (prop_celular_retro.glb) no quarto de Lucas E no console final da Sala das Máquinas!
+gltfLoader.load('./assets/models/prop_celular_retro.glb', (gltf) => {
+  makePS1MaterialsInModel(gltf.scene);
+  const cHome = gltf.scene.clone(true);
+  homePhoneGroup.add(cHome);
+
+  const cConsole = gltf.scene.clone(true);
+  cConsole.scale.setScalar(1.35);
+  cConsole.rotation.set(0, 0.4, 0);
+  consolePhoneAnchor.add(cConsole);
+});
+
+// Mantém o telefone fixo retrô de disco apenas no Anexo 4 (escritório antigo de 1998)
 gltfLoader.load('./assets/models/prop_rotary_phone.glb', (gltf) => {
   makePS1MaterialsInModel(gltf.scene);
-  const pHome = gltf.scene.clone(true);
-  pHome.rotation.y = -0.35;
-  homePhoneGroup.add(pHome);
-
   const pAnexo = gltf.scene.clone(true);
   pAnexo.rotation.y = -Math.PI / 2;
   anexoPhoneAnchor.add(pAnexo);
-
-  const pConsole = gltf.scene.clone(true);
-  pConsole.rotation.y = 0.25;
-  consolePhoneAnchor.add(pConsole);
 });
 
 // ======================================================
@@ -1041,21 +1224,30 @@ function updateCompassAndBeacon(now) {
 }
 
 // ======================================================
-// 11. DIÁLOGOS TYPEWRITER ESTILO PUPPET COMBO (CASA + FITA CRT!)
+// 11. HISTÓRIA ENRIQUECIDA — DIÁLOGOS COM VOZ-RUÍDO HUMANA ESTRANHA
 // ======================================================
 const homeCallLines = [
-  { who: 'supervisor', portrait: 'henrique', speaker: 'SR. HENRIQUE — DIRETOR', tag: 'LINHA ANALÓGICA', text: 'Lucas, desculpa ligar às duas da manhã. Tivemos uma emergência no Bloco C.' },
-  { who: 'player', portrait: 'lucas', speaker: 'VOCÊ (LUCAS)', tag: 'LINHA ANALÓGICA', text: 'O que aconteceu lá?' },
-  { who: 'supervisor', portrait: 'henrique', speaker: 'SR. HENRIQUE — DIRETOR', tag: 'LINHA ANALÓGICA', text: 'O vigia Daniel desapareceu dentro do prédio depois de relatar vibração forte e passos vindo do Corredor B.' },
-  { who: 'player', portrait: 'lucas', speaker: 'VOCÊ (LUCAS)', tag: 'LINHA ANALÓGICA', text: 'Vibração e vultos... parece a ressonância de 18.98 Hz de Coventry.' },
-  { who: 'supervisor', portrait: 'henrique', speaker: 'SR. HENRIQUE — DIRETOR', tag: 'LINHA ANALÓGICA', text: 'Você é o único técnico de acústica disponível. Entra pelo Anexo 4, lê o caderno que o Daniel deixou na mesa e segue o rastro dele.' },
+  { who: 'supervisor', voice: 'henrique', portrait: 'henrique', speaker: 'SR. HENRIQUE — DIRETOR', tag: 'CELULAR • SINAL FRACO', text: 'Lucas?! Graças a Deus você atendeu... Desculpa te acordar às duas da manhã.' },
+  { who: 'player', voice: 'lucas', portrait: 'lucas', speaker: 'VOCÊ (LUCAS)', tag: 'CHAMADA ATIVA', text: 'Sr. Henrique? Que horas são... 01:48? Aconteceu alguma coisa no Bloco C?' },
+  { who: 'supervisor', voice: 'henrique', portrait: 'henrique', speaker: 'SR. HENRIQUE — DIRETOR', tag: 'CELULAR • SINAL FRACO', text: 'É o Daniel, o vigia da noite. Ele sumiu dentro do prédio há quase quarenta minutos.' },
+  { who: 'supervisor', voice: 'henrique', portrait: 'henrique', speaker: 'SR. HENRIQUE — DIRETOR', tag: 'CELULAR • SINAL FRACO', text: 'Na última ligação dele, a voz tremia. Disse que o ar do Anexo 4 ficou pesado, a lâmina de metal na bancada vibra sozinha... e um vulto cinza de dois metros fica parado no canto do olho.' },
+  { who: 'player', voice: 'lucas', portrait: 'lucas', speaker: 'VOCÊ (LUCAS)', tag: 'CHAMADA ATIVA', text: 'Espera... lâmina vibrando e vulto periférico?! Isso é ressonância de infrassom em 18.98 Hz, igual ao caso real de Coventry! Por que o senhor não chamou a polícia?' },
+  { who: 'supervisor', voice: 'henrique', portrait: 'henrique', speaker: 'SR. HENRIQUE — DIRETOR', tag: 'ESTÁTICA NA LINHA', text: 'Eu... não posso chamar a polícia agora, Lucas. A Sala das Máquinas do Bloco C ainda guarda um experimento acústico de 1998 que não pode vazar.' },
+  { who: 'supervisor', voice: 'henrique', portrait: 'henrique', speaker: 'SR. HENRIQUE — DIRETOR', tag: 'ESTÁTICA NA LINHA', text: 'Você é o único técnico de acústica em quem eu confio. Vai até o Anexo 4, lê o caderno de ocorrências que o Daniel deixou na mesa e confere se o exaustor gigante está ligado.' },
+  { who: 'supervisor', voice: 'presenca', portrait: 'presenca', speaker: 'LINHA CORTANDO...', tag: 'INTERFERÊNCIA 18.98 Hz', text: '[CHIADO] ...Lucas... por que você desligou o ventilador...?' },
 ];
 
 const archiveTapeLines = [
-  { who: 'supervisor', portrait: 'daniel', speaker: 'FITA VHS #04 — DANIEL (1998)', tag: 'MONITOR CRT', text: '[CHIADO] Registro confidencial do Bloco C. Experiência acústica em 18.98 Hz.' },
-  { who: 'supervisor', portrait: 'henrique', speaker: 'ARQUIVO — SR. HENRIQUE', tag: 'MONITOR CRT', text: 'A turbina principal da Sala das Máquinas não é ventilação. Ela mantém uma onda constante que mascara o silêncio.' },
-  { who: 'supervisor', portrait: 'presenca', speaker: 'FITA VHS #04 — ALERTA 0.00 Hz', tag: 'DISTORÇÃO', text: 'Quando a turbina desliga e cai para 0.00 Hz, o atraso acústico da sala faz o cérebro humano separar o próprio reflexo.' },
-  { who: 'player', portrait: 'lucas', speaker: 'VOCÊ (LUCAS)', tag: 'PENSAMENTO', text: 'Então o Daniel foi até a Sala das Máquinas... A última porta acabou de destravar!' },
+  { who: 'supervisor', voice: 'henrique', portrait: 'henrique', speaker: 'FITA VHS #04 — RELATÓRIO (1998)', tag: 'MONITOR CRT', text: '[CHIADO MAGNÉTICO] Arquivo confidencial do Bloco C. Registro acústico número quatro: frequência fixa de 18.98 Hz.' },
+  { who: 'supervisor', voice: 'henrique', portrait: 'henrique', speaker: 'FITA VHS #04 — SR. HENRIQUE', tag: 'MONITOR CRT', text: 'A turbina industrial da Sala das Máquinas nunca foi para ventilação. Ela mantém uma onda contínua que mascara o eco anecoico da câmara.' },
+  { who: 'supervisor', voice: 'daniel', portrait: 'daniel', speaker: 'GRAVAÇÃO SOBREPOSTA — DANIEL (01:26)', tag: 'FITA REESCRITA', text: 'Se alguém achar esta fita... eu achei que desligar a turbina ia acabar com o vulto! Mas quando o medidor caiu para 0.00 Hz, o silêncio ficou pior...' },
+  { who: 'supervisor', voice: 'presenca', portrait: 'presenca', speaker: 'FITA VHS #04 — ALERTA 0.00 Hz', tag: 'DISTORÇÃO', text: 'Em 0.00 Hz, o atraso sensório-motor da sala faz o cérebro humano descolar o próprio reflexo e projetar uma Presença parada logo atrás de você.' },
+  { who: 'player', voice: 'lucas', portrait: 'lucas', speaker: 'VOCÊ (LUCAS)', tag: 'PENSAMENTO', text: 'Meu Deus... o Daniel desligou a turbina lá na Sala das Máquinas! A última porta acabou de destravar — preciso ir até lá agora!' },
+];
+
+const finalCallLines = [
+  { who: 'supervisor', voice: 'presenca', portrait: 'lucas', speaker: 'SEU CELULAR — "LUCAS (01:48)"', tag: 'ATRASO 1.0s', text: 'Não atende... Não importa o que você escute na estática... não desliga a turbina...' },
+  { who: 'player', voice: 'lucas', portrait: 'lucas', speaker: 'VOCÊ (LUCAS)', tag: 'SALA DAS MÁQUINAS', text: 'Essa... essa é a minha própria voz do outro lado da linha?!' },
 ];
 
 let activeScript = [];
@@ -1091,11 +1283,13 @@ function playScriptLine(idx) {
   waitingForAdvance = false;
 
   const words = line.text.split(' ');
+  const voiceProfile = line.voice || (line.who === 'player' ? 'lucas' : 'henrique');
   let count = 0;
   typeInterval = setInterval(() => {
     if (count < words.length) {
-      ui.puppetText.textContent += (count > 0 ? ' ' : '') + words[count];
-      audio.playWordBlip(line.who);
+      const w = words[count];
+      ui.puppetText.textContent += (count > 0 ? ' ' : '') + w;
+      audio.speakUncannyWord(w, voiceProfile, count, words.length, line.text);
       count++;
     } else {
       clearInterval(typeInterval);
@@ -1104,11 +1298,11 @@ function playScriptLine(idx) {
       if (ui.puppetPortraitWrap) ui.puppetPortraitWrap.classList.remove('talking');
       ui.puppetNextHint.classList.remove('hidden');
     }
-  }, 145);
+  }, 158);
 }
 
 function advanceScript() {
-  if (state.mode !== 'home_call' && state.mode !== 'crt_tape') return;
+  if (state.mode !== 'home_call' && state.mode !== 'crt_tape' && state.mode !== 'final_call') return;
   if (!waitingForAdvance) {
     if (typeInterval) clearInterval(typeInterval);
     typeInterval = null;
@@ -1133,19 +1327,27 @@ function advanceScript() {
 function startHomePrologue() {
   state.mode = 'home_approach';
   state.homeTimer = 0;
-  state.phoneRinging = true;
+  state.homeRingStarted = false;
+  state.phoneRinging = false;
   playerHandGroup.visible = false;
   flashlight.intensity = 0;
+
+  homePhoneGroup.position.copy(homeCellRestPos);
+  homePhoneGroup.rotation.set(0.12, 2.15, -0.08);
 
   ui.titleScreen.classList.add('hidden');
   ui.homeHud.classList.remove('hidden');
   ui.homeAnswerDock.classList.add('hidden');
   ui.puppetDialogue.classList.add('hidden');
 
-  audio.setRainVolume(0.24);
-  audio.start10BitHorrorMusic(0.16);
+  // Começa com os olhos fechados (dormindo na cama às 01:48!)
+  if (ui.eyelidsOverlay) {
+    ui.eyelidsOverlay.classList.remove('hidden', 'half-open', 'open');
+  }
+
+  audio.setRainVolume(0.26);
+  audio.start10BitHorrorMusic(0.14);
   audio.setDreadFrequency(0.0);
-  audio.startRingLoop();
 }
 
 ui.answerHomePhoneBtn.addEventListener('click', () => {
@@ -1153,7 +1355,8 @@ ui.answerHomePhoneBtn.addEventListener('click', () => {
   state.mode = 'home_call';
   state.phoneRinging = false;
   audio.stopRingLoop();
-  audio.playClick(760);
+  audio.playClick(880);
+  if (ui.eyelidsOverlay) ui.eyelidsOverlay.classList.add('hidden');
   startTypewriterScript(homeCallLines, () => {
     state.mode = 'briefing';
     ui.briefingScreen.classList.remove('hidden');
@@ -1176,7 +1379,7 @@ const moveStick = { x: 0, y: 0, activeId: null, originX: 0, originY: 0 };
 
 window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
-  if ((state.mode === 'home_call' || state.mode === 'crt_tape') && (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE')) {
+  if ((state.mode === 'home_call' || state.mode === 'crt_tape' || state.mode === 'final_call') && (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE')) {
     advanceScript();
     return;
   }
@@ -1329,10 +1532,10 @@ function interact() {
   // CENA 1: CADERNO DE DANIEL NO ANEXO 4 (folha levantada sobre fundo blur!)
   if (id === 'anexo_notebook') {
     const text =
-      '00:40 — O ar no Anexo 4 está pesado demais.\n\n' +
-      'A haste de metal na mesa vibra em 18.98 Hz, mas o zumbido NÃO vem daqui. Ele ecoa do fundo do Corredor B.\n\n' +
-      'Fui até a minha Sala de Descanso (à esquerda no corredor) pegar o cartão do Arquivo para descobrir o que ligaram lá atrás.';
-    addCaseNote('Caderno de Daniel (Anexo 4)', 'O som de 18.98 Hz não vem do Anexo 4 — ecoa do Corredor B. Daniel foi para a Sala de Descanso à esquerda.');
+      '00:40 — O ar no Anexo 4 ficou denso de repente. Sinto uma pressão atrás dos olhos e um calafrio constante no peito.\n\n' +
+      'A haste de metal na bancada começou a vibrar sozinha em 18.98 Hz. Sempre que foco a visão na mesa, juro que vejo um homem cinza alto parado na porta — mas quando viro o rosto, ele some.\n\n' +
+      'O zumbido NÃO vem desta sala. Ele ecoa do fundo do Corredor B. Fui até a minha Sala de Descanso (à esquerda no corredor) pegar o cartão do Arquivo para ver o que ligaram lá atrás.';
+    addCaseNote('Caderno de Daniel (00:40)', 'A haste vibra em 18.98 Hz e um vulto aparece na visão periférica. O som vem do fundo do Corredor B; Daniel foi até a Sala de Descanso à esquerda.');
     openDocument('ANEXO 4 • 00:40', 'CADERNO DE DANIEL', text, () => {
       if (state.chapter === 1) {
         audio.playDoorCreak();
@@ -1341,7 +1544,7 @@ function interact() {
         figure.visible = true;
         figure.position.set(0.0, 0.0, -14.8);
         showToast('CORREDOR B LIBERADO');
-        showSubtitle('LUCAS', 'A porta para o Corredor B está entreaberta. Vou até a sala de descanso do Daniel.', 5.8);
+        showSubtitle('LUCAS', 'A porta para o Corredor B destravou sozinha... Vou até a sala de descanso do Daniel.', 5.8);
       }
     });
     return;
@@ -1349,24 +1552,24 @@ function interact() {
 
   if (id === 'anexo_phone') {
     audio.playClick(360);
-    showSubtitle('TELEFONE DO ANEXO 4', 'Apenas estática e um eco distante de 18.98 Hz vindo dos fundos do prédio.', 4.0);
+    showSubtitle('TELEFONE DO ANEXO 4', '[ESTÁTICA] ...por que você ainda está aí, Lucas? Não devia ter vindo...', 4.8, 'presenca');
     return;
   }
 
   // CENA 2: PÁGINA ARRANCADA NA SALA DE DESCANSO DE DANIEL
   if (id === 'daniel_note') {
     const text =
-      '01:12 — Não existe invasor nenhum.\n\n' +
-      'A estática deste prédio devolve meus próprios passos com 1 segundo de atraso. Quanto mais eu olho para trás, mais perto "ele" fica.\n\n' +
-      'Deixei a fita original de 1998 rodando no Monitor Verde do Arquivo Analógico, no fim do Corredor B. Assista antes de entrar na Sala das Máquinas.';
-    addCaseNote('Página de Daniel (01:12)', 'A estática copia os passos com atraso de 1 segundo. A fita explicando tudo está no Monitor CRT do Arquivo.');
+      '01:12 — Não existe nenhum invasor no Bloco C.\n\n' +
+      'O rádio velho daqui só toca estática branca (Efeito Ganzfeld), mas meu cérebro começou a montar passos e sussurros dentro do chiado — sempre com 1 segundo de atraso depois que eu paro de andar.\n\n' +
+      'Até o relógio daqui travou em 01:48. Deixei a Fita Confidencial #04 de 1998 rodando no Monitor Verde do Arquivo Analógico, no fim do Corredor B. Assista antes de abrir a Sala das Máquinas.';
+    addCaseNote('Página de Daniel (01:12)', 'Efeito Ganzfeld + atraso de 1 segundo nos passos. Relógio travou em 01:48. A Fita #04 está no Monitor CRT do Arquivo.');
     openDocument('SALA DE DANIEL • 01:12', 'PÁGINA ARRANCADA', text, () => {
       if (state.chapter === 2) {
         state.hasDanielNote = true;
         audio.playDoorCreak();
         setChapterGoal(3, 'VÁ AO ARQUIVO ANALÓGICO (FIM DO CORREDOR)');
         showToast('ARQUIVO ANALÓGICO DESTRAVADO');
-        showSubtitle('LUCAS', 'O Arquivo fica bem no fim do Corredor B. Preciso ver essa fita no monitor verde.', 5.8);
+        showSubtitle('LUCAS', '01:48 de novo... A mesma hora que meu celular tocou em casa! Preciso assistir à fita no Arquivo.', 6.0);
       }
     });
     return;
@@ -1401,14 +1604,23 @@ function interact() {
     return;
   }
 
-  // CENA 4: CONSOLE FINAL NA SALA DAS MÁQUINAS
+  // CENA 4: CONSOLE FINAL / CELULAR TOCANDO NA SALA DAS MÁQUINAS
   if (id === 'final_console') {
-    state.mode = 'choice';
     state.phoneRinging = false;
     audio.stopRingLoop();
-    audio.playClick(760);
+    audio.playClick(820);
     ui.hud.classList.add('hidden');
-    ui.choiceScreen.classList.remove('hidden');
+    if (!state.finalCallPlayed) {
+      state.finalCallPlayed = true;
+      state.mode = 'final_call';
+      startTypewriterScript(finalCallLines, () => {
+        state.mode = 'choice';
+        ui.choiceScreen.classList.remove('hidden');
+      });
+    } else {
+      state.mode = 'choice';
+      ui.choiceScreen.classList.remove('hidden');
+    }
   }
 }
 
@@ -1450,6 +1662,7 @@ function enterBuildingGameplay() {
   state.corridorScareDone = false;
   state.hasDanielNote = false;
   state.hasArchiveTape = false;
+  state.finalCallPlayed = false;
   state.flashlightOn = true;
   state.battery = 100;
   state.targetHz = 18.98;
@@ -1512,10 +1725,12 @@ ui.restartBtn.addEventListener('click', () => {
 let lastTime = performance.now();
 const forward = new THREE.Vector3();
 const right = new THREE.Vector3();
-const homeCamStart = new THREE.Vector3(-0.75, 1.38, 0.55);
-const homeCamPhone = new THREE.Vector3(0.06, 1.18, -0.82);
-const homeLookStart = new THREE.Vector3(-0.85, 1.15, -1.6);
-const homeLookPhone = new THREE.Vector3(0.28, 0.84, -1.62);
+// Coordenadas da câmera acordando DEITADO NA CAMA -> SENTANDO -> OLHANDO PARA O CELULAR RETRÔ (01:48)!
+// (Blender -> Three.js: X_t=X_b, Y_t=Z_b, Z_t=-Y_b)
+const bedCamLying = new THREE.Vector3(-1.10, 0.78, 1.42);     // Olhos no travesseiro olhando pro teto/janela
+const bedCamSitting = new THREE.Vector3(-0.60, 1.05, 1.02);   // Sentando na beira da cama olhando pro criado-mudo!
+const bedLookCeiling = new THREE.Vector3(-0.55, 2.25, -0.35); // Teto + janela chuvosa ao abrir os olhos
+const bedLookPhone = new THREE.Vector3(0.02, 0.76, 1.20);     // Celular verde + relógio 01:48 + abajur!
 const tempLook = new THREE.Vector3();
 
 function animate(now) {
@@ -1532,21 +1747,59 @@ function animate(now) {
 
   if (state.mode === 'title') return;
 
-  // Cena em casa (prólogo)
+  // Cena no Quarto de Lucas: acordando na cama com o toque real do celular!
   if (state.mode === 'home_approach' || state.mode === 'home_call' || state.mode === 'briefing') {
     state.homeTimer += dt;
-    const progress = Math.min(1, state.homeTimer / 3.2);
-    const ease = 1 - Math.pow(1 - progress, 3);
-    camera.position.lerpVectors(homeCamStart, homeCamPhone, ease);
-    camera.position.y += Math.sin(now * 0.002) * 0.012;
-    tempLook.lerpVectors(homeLookStart, homeLookPhone, ease);
+    const t = state.homeTimer;
+
+    // 0.8s: O celular começa a tocar o toque real do MyInstants no criado-mudo!
+    if (state.mode === 'home_approach' && !state.homeRingStarted && t >= 0.75) {
+      state.homeRingStarted = true;
+      state.phoneRinging = true;
+      audio.startRingLoop();
+    }
+
+    // Coreografia das pálpebras (0.0-1.1s dormindo -> 1.1s entreabre -> 2.1s abre totalmente!)
+    if (ui.eyelidsOverlay && state.mode === 'home_approach') {
+      if (t >= 1.1 && t < 2.15) {
+        ui.eyelidsOverlay.classList.add('half-open');
+      } else if (t >= 2.15) {
+        ui.eyelidsOverlay.classList.remove('half-open');
+        ui.eyelidsOverlay.classList.add('open');
+      }
+    }
+
+    // 0.0-1.6s: Deitado olhando pro teto; 1.6s-4.8s: Senta na cama e vira a cabeça pro celular tocando!
+    const wakeProgress = Math.max(0, Math.min(1, (t - 1.5) / 3.2));
+    const ease = 1 - Math.pow(1 - wakeProgress, 3);
+    camera.position.lerpVectors(bedCamLying, bedCamSitting, ease);
+    camera.position.y += Math.sin(now * 0.0022) * 0.011;
+    tempLook.lerpVectors(bedLookCeiling, bedLookPhone, ease);
     camera.lookAt(tempLook);
 
-    homePhoneGroup.position.x = state.phoneRinging && state.mode === 'home_approach' ? 0.28 + Math.sin(now * 0.095) * 0.012 : 0.28;
-    if (state.mode === 'home_approach' && progress >= 0.82 && ui.homeAnswerDock.classList.contains('hidden')) {
+    // Vibração física do celular retrô na madeira + brilho verde do visor piscando!
+    if (state.phoneRinging && state.mode === 'home_approach') {
+      homePhoneGroup.position.set(
+        homeCellRestPos.x + Math.sin(now * 0.13) * 0.006,
+        homeCellRestPos.y,
+        homeCellRestPos.z + Math.cos(now * 0.17) * 0.005
+      );
+      homeCellGlow.intensity = 1.2 + Math.sin(now * 0.018) * 0.75;
+    } else if (state.mode === 'home_call') {
+      // Ao atender, Lucas ergue levemente o celular em direção à câmera/mão!
+      homePhoneGroup.position.lerp(homeCellHandPos, Math.min(1, dt * 4.5));
+      homePhoneGroup.rotation.x += (0.85 - homePhoneGroup.rotation.x) * Math.min(1, dt * 4.5);
+      homeCellGlow.position.copy(homePhoneGroup.position).add(new THREE.Vector3(0, 0.1, 0));
+      homeCellGlow.intensity = 1.1;
+    } else {
+      homePhoneGroup.position.copy(homeCellRestPos);
+      homeCellGlow.intensity = 0.45;
+    }
+
+    if (state.mode === 'home_approach' && wakeProgress >= 0.85 && ui.homeAnswerDock.classList.contains('hidden')) {
       ui.homeAnswerDock.classList.remove('hidden');
     }
-    homeLampLight.intensity = 3.2 + Math.sin(now * 0.009) * 0.18;
+    homeLampLight.intensity = 3.6 + Math.sin(now * 0.009) * 0.18;
     renderer.render(homeScene, camera);
     return;
   }
