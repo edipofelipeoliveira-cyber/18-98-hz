@@ -15,6 +15,8 @@ const ui = {
   homeAnswerDock: $('home-answer-dock'),
   answerHomePhoneBtn: $('answer-home-phone-btn'),
   puppetDialogue: $('puppet-dialogue'),
+  puppetPortraitWrap: $('puppet-portrait-wrap'),
+  puppetPortrait: $('puppet-portrait'),
   puppetSpeaker: $('puppet-speaker'),
   puppetLineTag: $('puppet-line-tag'),
   puppetText: $('puppet-text'),
@@ -23,6 +25,8 @@ const ui = {
   enterAnexoBtn: $('enter-anexo-btn'),
   hud: $('hud'),
   docModal: $('doc-modal'),
+  docPortrait: $('doc-portrait'),
+  docPortraitLabel: $('doc-portrait-label'),
   docDate: $('doc-date'),
   docTitle: $('doc-title'),
   docContent: $('doc-content'),
@@ -48,6 +52,7 @@ const ui = {
   crosshair: $('crosshair'),
   promptPill: $('prompt-pill'),
   subtitleBox: $('subtitle-box'),
+  subtitlePortrait: $('subtitle-portrait'),
   subtitleSpeaker: $('subtitle-speaker'),
   subtitleText: $('subtitle-text'),
   objectiveStep: $('objective-step'),
@@ -103,9 +108,29 @@ function addCaseNote(title, body) {
   state.unlockedNotes.push({ title, body });
 }
 
-function showSubtitle(speaker, text, duration = 6.2) {
+const PORTRAITS = {
+  lucas: './assets/textures_ps1/portrait_lucas.png',
+  daniel: './assets/textures_ps1/portrait_daniel.png',
+  henrique: './assets/textures_ps1/portrait_henrique.png',
+  presenca: './assets/textures_ps1/portrait_presenca.png',
+};
+
+function resolvePortrait(speaker, explicitKey = null) {
+  if (explicitKey && PORTRAITS[explicitKey]) return PORTRAITS[explicitKey];
+  const s = (speaker || '').toUpperCase();
+  if (s.includes('LUCAS') || s.includes('VOCÊ')) return PORTRAITS.lucas;
+  if (s.includes('HENRIQUE')) return PORTRAITS.henrique;
+  if (s.includes('DANIEL') || s.includes('FITA')) return PORTRAITS.daniel;
+  if (s.includes('PRESENÇA') || s.includes('TELEFONE')) return PORTRAITS.presenca;
+  return PORTRAITS.lucas;
+}
+
+function showSubtitle(speaker, text, duration = 6.2, portraitKey = null) {
   ui.subtitleSpeaker.textContent = speaker;
   ui.subtitleText.textContent = text;
+  if (ui.subtitlePortrait) {
+    ui.subtitlePortrait.src = resolvePortrait(speaker, portraitKey);
+  }
   ui.subtitleBox.classList.remove('hidden');
   state.subtitleTimer = duration;
   if (audio.initialized) audio.playWordBlip(speaker.includes('LUCAS') ? 'player' : 'supervisor');
@@ -707,6 +732,16 @@ const homePhoneGroup = new THREE.Group();
 homePhoneGroup.position.set(0.28, 0.72, -1.62);
 homeScene.add(homePhoneGroup);
 
+// Corpo 3D PS1 do Protagonista LUCAS (com o rosto enviado!) ao lado do criado-mudo olhando para o telefone!
+const homeLucasGroup = new THREE.Group();
+homeLucasGroup.position.set(-0.34, 0.0, -1.52);
+homeLucasGroup.rotation.y = 0.28;
+homeScene.add(homeLucasGroup);
+gltfLoader.load('./assets/models/char_lucas.glb', (gltf) => {
+  makePS1MaterialsInModel(gltf.scene);
+  homeLucasGroup.add(gltf.scene);
+});
+
 // ======================================================
 // 6. CENA B: COMPLEXO COMPLETO DE 4 SALAS (BLENDER GLB!)
 // ======================================================
@@ -850,13 +885,23 @@ function addStoryTrigger(id, label, pos, size, maxDist = 3.2, visibleMesh = null
   return obj;
 }
 
-// 1) Caderno de Daniel na mesa do Anexo 4 (visível com textura de folha!)
+// 1) Caderno de Daniel na mesa do Anexo 4 (visível com textura de folha!) + Foto 3x4 do crachá de Daniel!
 const anexoNotebook = new THREE.Mesh(
   new THREE.BoxGeometry(0.32, 0.025, 0.42),
   new THREE.MeshBasicMaterial({ map: texNote })
 );
 anexoNotebook.rotation.y = 0.28;
 addStoryTrigger('anexo_notebook', 'PEGAR CADERNO DE DANIEL', [1.45, 0.88, -0.18], [0.4, 0.2, 0.4], 3.2, anexoNotebook);
+
+const texDanielBadge = loadPS1Tex('./assets/textures_ps1/portrait_daniel.png');
+const danielDeskBadge = new THREE.Mesh(
+  new THREE.PlaneGeometry(0.18, 0.18),
+  new THREE.MeshBasicMaterial({ map: texDanielBadge })
+);
+danielDeskBadge.rotation.x = -Math.PI / 2;
+danielDeskBadge.rotation.z = -0.22;
+danielDeskBadge.position.set(1.22, 0.878, 0.22);
+scene.add(danielDeskBadge);
 
 // 2) Telefone Retrô no Anexo 4 (interativo)
 addStoryTrigger('anexo_phone', 'TELEFONE DO ANEXO 4', [1.75, 0.98, 0.05], [0.42, 0.32, 0.42], 3.2);
@@ -999,18 +1044,18 @@ function updateCompassAndBeacon(now) {
 // 11. DIÁLOGOS TYPEWRITER ESTILO PUPPET COMBO (CASA + FITA CRT!)
 // ======================================================
 const homeCallLines = [
-  { who: 'supervisor', speaker: 'SR. HENRIQUE — DIRETOR', tag: 'LINHA ANALÓGICA', text: 'Lucas, desculpa ligar às duas da manhã. Tivemos uma emergência no Bloco C.' },
-  { who: 'player', speaker: 'VOCÊ (LUCAS)', tag: 'LINHA ANALÓGICA', text: 'O que aconteceu lá?' },
-  { who: 'supervisor', speaker: 'SR. HENRIQUE — DIRETOR', tag: 'LINHA ANALÓGICA', text: 'O vigia Daniel desapareceu dentro do prédio depois de relatar vibração forte e passos vindo do Corredor B.' },
-  { who: 'player', speaker: 'VOCÊ (LUCAS)', tag: 'LINHA ANALÓGICA', text: 'Vibração e vultos... parece a ressonância de 18.98 Hz de Coventry.' },
-  { who: 'supervisor', speaker: 'SR. HENRIQUE — DIRETOR', tag: 'LINHA ANALÓGICA', text: 'Você é o único técnico de acústica disponível. Entra pelo Anexo 4, lê o caderno que o Daniel deixou na mesa e segue o rastro dele.' },
+  { who: 'supervisor', portrait: 'henrique', speaker: 'SR. HENRIQUE — DIRETOR', tag: 'LINHA ANALÓGICA', text: 'Lucas, desculpa ligar às duas da manhã. Tivemos uma emergência no Bloco C.' },
+  { who: 'player', portrait: 'lucas', speaker: 'VOCÊ (LUCAS)', tag: 'LINHA ANALÓGICA', text: 'O que aconteceu lá?' },
+  { who: 'supervisor', portrait: 'henrique', speaker: 'SR. HENRIQUE — DIRETOR', tag: 'LINHA ANALÓGICA', text: 'O vigia Daniel desapareceu dentro do prédio depois de relatar vibração forte e passos vindo do Corredor B.' },
+  { who: 'player', portrait: 'lucas', speaker: 'VOCÊ (LUCAS)', tag: 'LINHA ANALÓGICA', text: 'Vibração e vultos... parece a ressonância de 18.98 Hz de Coventry.' },
+  { who: 'supervisor', portrait: 'henrique', speaker: 'SR. HENRIQUE — DIRETOR', tag: 'LINHA ANALÓGICA', text: 'Você é o único técnico de acústica disponível. Entra pelo Anexo 4, lê o caderno que o Daniel deixou na mesa e segue o rastro dele.' },
 ];
 
 const archiveTapeLines = [
-  { who: 'supervisor', speaker: 'FITA VHS #04 — NOV 1998', tag: 'MONITOR CRT', text: '[CHIADO] Registro confidencial do Bloco C. Experiência acústica em 18.98 Hz.' },
-  { who: 'supervisor', speaker: 'FITA VHS #04 — NOV 1998', tag: 'MONITOR CRT', text: 'A turbina principal da Sala das Máquinas não é ventilação. Ela mantém uma onda constante que mascara o silêncio.' },
-  { who: 'supervisor', speaker: 'FITA VHS #04 — NOV 1998', tag: 'MONITOR CRT', text: 'Quando a turbina desliga e cai para 0.00 Hz, o atraso acústico da sala faz o cérebro humano separar o próprio reflexo.' },
-  { who: 'player', speaker: 'VOCÊ (LUCAS)', tag: 'PENSAMENTO', text: 'Então o Daniel foi até a Sala das Máquinas... A última porta acabou de destravar!' },
+  { who: 'supervisor', portrait: 'daniel', speaker: 'FITA VHS #04 — DANIEL (1998)', tag: 'MONITOR CRT', text: '[CHIADO] Registro confidencial do Bloco C. Experiência acústica em 18.98 Hz.' },
+  { who: 'supervisor', portrait: 'henrique', speaker: 'ARQUIVO — SR. HENRIQUE', tag: 'MONITOR CRT', text: 'A turbina principal da Sala das Máquinas não é ventilação. Ela mantém uma onda constante que mascara o silêncio.' },
+  { who: 'supervisor', portrait: 'presenca', speaker: 'FITA VHS #04 — ALERTA 0.00 Hz', tag: 'DISTORÇÃO', text: 'Quando a turbina desliga e cai para 0.00 Hz, o atraso acústico da sala faz o cérebro humano separar o próprio reflexo.' },
+  { who: 'player', portrait: 'lucas', speaker: 'VOCÊ (LUCAS)', tag: 'PENSAMENTO', text: 'Então o Daniel foi até a Sala das Máquinas... A última porta acabou de destravar!' },
 ];
 
 let activeScript = [];
@@ -1035,6 +1080,12 @@ function playScriptLine(idx) {
   ui.puppetSpeaker.textContent = line.speaker;
   ui.puppetLineTag.textContent = line.tag || 'LINHA ANALÓGICA';
   ui.puppetDialogue.classList.toggle('player-turn', line.who === 'player');
+  if (ui.puppetPortrait) {
+    ui.puppetPortrait.src = resolvePortrait(line.speaker, line.portrait);
+  }
+  if (ui.puppetPortraitWrap) {
+    ui.puppetPortraitWrap.classList.add('talking');
+  }
   ui.puppetText.textContent = '';
   ui.puppetNextHint.classList.add('hidden');
   waitingForAdvance = false;
@@ -1050,6 +1101,7 @@ function playScriptLine(idx) {
       clearInterval(typeInterval);
       typeInterval = null;
       waitingForAdvance = true;
+      if (ui.puppetPortraitWrap) ui.puppetPortraitWrap.classList.remove('talking');
       ui.puppetNextHint.classList.remove('hidden');
     }
   }, 145);
@@ -1062,6 +1114,7 @@ function advanceScript() {
     typeInterval = null;
     ui.puppetText.textContent = activeScript[scriptIndex].text;
     waitingForAdvance = true;
+    if (ui.puppetPortraitWrap) ui.puppetPortraitWrap.classList.remove('talking');
     ui.puppetNextHint.classList.remove('hidden');
     return;
   }
