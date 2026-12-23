@@ -187,20 +187,20 @@
 
           <div class="wide-col-right">
             <p class="sh1-body">
-              O carro do vigia <em>Daniel</em> está parado no pátio com o pisca-alerta ligado, mas a porta dos fundos está travada. Entre pelo <em>Anexo 4</em>, procure passagens alternativas, esconda-se se necessário e descubra o que o Sr. Henrique esconde.
+              O carro do vigia <em>Daniel</em> está parado no pátio com o pisca-alerta ligado. Entre pelo <em>Anexo 4</em>, use o circuito do prédio e esconderijos para despistar o que habita a frequência — desvende a turbina <em>ou</em> encontre um meio de escapar pelo pátio.
             </p>
             <div class="sh1-divider subtle" aria-hidden="true"></div>
             <div class="sh1-controls-list">
               <div class="sh1-sublabel">CONTROLES (HORIZONTAL — 2 POLEGARES)</div>
               <div class="sh1-ctrl-row">
                 <span class="ctrl-left"><img class="px-ico" src="./assets/ui_ps1/ico_walk.png" alt="" /> Esquerda: Joystick + Agachar</span>
-                <b>Andar / Dutos</b>
+                <b>Andar / Silêncio</b>
               </div>
               <div class="sh1-ctrl-row">
-                <span class="ctrl-left"><img class="px-ico" src="./assets/ui_ps1/ico_look.png" alt="" /> Direita: Arrastar + USAR / LUZ</span>
-                <b>Olhar / Esconder</b>
+                <span class="ctrl-left"><img class="px-ico" src="./assets/ui_ps1/ico_look.png" alt="" /> Direita: Olhar + USAR / LUZ / RÁDIO</span>
+                <b>Antifase / Esconder</b>
               </div>
-              <div class="sh1-ctrl-pc">PC: WASD mover • C agachar • Mouse olhar • E usar • F lanterna</div>
+              <div class="sh1-ctrl-pc">PC: WASD mover • C agachar • R rádio antifase • E usar • F lanterna</div>
             </div>
             <button id="enter-anexo-btn" class="sh1-menu-btn primary">
               <img class="px-ico cursor-blink" src="./assets/ui_ps1/ico_cursor.png" alt="" />
@@ -218,7 +218,7 @@
       <div class="hud-top">
         <div class="hud-top-left">
           <div class="vhs-stamp">
-            <span class="dot blink"></span> REC <span id="hud-clock">02:14:00</span> &nbsp;|&nbsp; <span id="room-name" class="hz-readout">ANEXO 4 — <span id="hud-hz">---</span></span>
+            <span class="dot blink"></span> REC <span id="hud-clock">02:14:00</span> &nbsp;|&nbsp; <span id="phase-badge" class="phase-badge">FASE I</span> &nbsp;|&nbsp; <span id="room-name" class="hz-readout">ANEXO 4 — <span id="hud-hz">---</span></span>
           </div>
           <div id="objective-bar">
             <span id="objective-step">ATO 1/4</span> &nbsp; <span id="objective-text">LEIA O LIVRO DE OCORRÊNCIAS</span>
@@ -271,7 +271,20 @@
         <button id="btn-exit-hide" class="sh1-menu-btn primary compact">SAIR DO ESCONDERIJO</button>
       </div>
 
-      <!-- Controles Horizontais 2 Polegares Estilo Granny (Esquerda: Agachar + Joystick | Direita: Olhar + LUZ + USAR) -->
+      <!-- Rádio Portátil de Antifase (-18.98 Hz) AO VIVO sobre a cena 3D (Interferência Destrutiva!) -->
+      <div id="antiphase-hud" class="antiphase-hud hidden">
+        <div class="ap-head">
+          <span class="ap-title"><img class="px-ico" src="./assets/ui_ps1/ico_radio.png" alt="" /> ANTIFASE -18.98 Hz</span>
+          <span id="antiphase-deg" class="ap-deg">0°</span>
+          <button id="antiphase-close-btn" class="mini-hud-btn">BAIXAR</button>
+        </div>
+        <canvas id="antiphase-canvas" width="210" height="34"></canvas>
+        <div class="ap-lock-bar"><div id="antiphase-lock-fill" class="ap-lock-fill"></div></div>
+        <div id="antiphase-status" class="ap-status">GIRE O DIAL ATÉ ACHATAR A ONDA (180°)</div>
+        <input id="antiphase-slider" type="range" min="0" max="360" step="2" value="40" class="radio-slider ap-slider" />
+      </div>
+
+      <!-- Controles Horizontais 2 Polegares Estilo Granny (Esquerda: Agachar + Joystick | Direita: RÁDIO + LUZ + USAR) -->
       <div id="touch-controls">
         <div id="left-controls">
           <button id="btn-crouch" class="touch-btn crouch-btn">
@@ -286,6 +299,10 @@
         </div>
 
         <div id="action-zone">
+          <button id="btn-radio" class="touch-btn radio-btn hidden">
+            <img class="px-ico" src="./assets/ui_ps1/ico_radio.png" alt="" />
+            <span id="btn-radio-label">RÁDIO</span>
+          </button>
           <button id="btn-flashlight" class="touch-btn">
             <img class="px-ico" src="./assets/ui_ps1/ico_torch.png" alt="" />
             <span>LUZ</span>
