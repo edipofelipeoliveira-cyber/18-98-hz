@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#050606" />
+  <meta name="theme-color" content="#000000" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="manifest.json" />
@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=33" />
+  <link rel="stylesheet" href="styles.css?v=40" />
   <script type="importmap">
     {
       "imports": {
@@ -522,6 +522,14 @@
             </div>
 
             <div class="opt-row">
+              <span class="opt-label">A Presença (Monstro)</span>
+              <div class="opt-pills" id="opt-monster">
+                <button class="opt-pill" data-val="off">DESATIVADO</button>
+                <button class="opt-pill" data-val="on">ATIVADO</button>
+              </div>
+            </div>
+
+            <div class="opt-row">
               <span class="opt-label">Volume <b id="opt-vol-val">75%</b></span>
               <input id="opt-vol" type="range" min="0" max="100" step="5" value="75" class="opt-range" />
             </div>
@@ -603,6 +611,6 @@
     </section>
   </div>
 
-  <script type="module" src="game.js?v=33"></script>
+  <script type="module" src="game.js?v=40"></script>
 </body>
 </html>
