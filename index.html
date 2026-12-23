@@ -83,14 +83,21 @@
         </button>
       </div>
 
-      <!-- Diálogo cinematográfico estilo Puppet Combo (usado em casa E no Monitor CRT!) -->
+      <!-- Diálogo cinematográfico estilo Puppet Combo (com retrato PS1 do personagem!) -->
       <div id="puppet-dialogue" class="puppet-dialogue hidden">
-        <div class="puppet-header">
-          <span id="puppet-speaker">SR. HENRIQUE</span>
-          <span id="puppet-line-tag" class="puppet-line-tag">LINHA ANALÓGICA</span>
+        <div class="puppet-layout">
+          <div id="puppet-portrait-wrap" class="puppet-portrait-wrap">
+            <img id="puppet-portrait" src="./assets/textures_ps1/portrait_henrique.png" alt="Retrato do personagem" />
+          </div>
+          <div class="puppet-main">
+            <div class="puppet-header">
+              <span id="puppet-speaker">SR. HENRIQUE</span>
+              <span id="puppet-line-tag" class="puppet-line-tag">LINHA ANALÓGICA</span>
+            </div>
+            <div id="puppet-text" class="puppet-text"></div>
+            <div id="puppet-next-hint" class="puppet-next-hint hidden">TOQUE PARA CONTINUAR ▸</div>
+          </div>
         </div>
-        <div id="puppet-text" class="puppet-text"></div>
-        <div id="puppet-next-hint" class="puppet-next-hint hidden">TOQUE PARA CONTINUAR ▸</div>
       </div>
     </div>
 
@@ -104,6 +111,31 @@
           <span>CHAMADO RECEBIDO • BLOCO C (02:14)</span>
         </div>
         <h2 class="briefing-title">EM BUSCA DE DANIEL</h2>
+
+        <!-- Dossiê PS1 com render do corpo 3D do Lucas + rostos do elenco -->
+        <div class="cast-dossier">
+          <div class="cast-hero-card">
+            <img src="./assets/renders/render_lucas_fullbody.png" alt="Lucas - Técnico" />
+            <span class="cast-tag cyan">VOCÊ • LUCAS</span>
+          </div>
+          <div class="cast-side-stack">
+            <div class="cast-mini-card">
+              <img src="./assets/textures_ps1/portrait_daniel.png" alt="Daniel - Vigia" />
+              <div>
+                <b class="accent">DANIEL</b>
+                <span>Vigia desaparecido</span>
+              </div>
+            </div>
+            <div class="cast-mini-card">
+              <img src="./assets/textures_ps1/portrait_henrique.png" alt="Sr. Henrique - Diretor" />
+              <div>
+                <b>SR. HENRIQUE</b>
+                <span>Diretor do Bloco C</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <p class="briefing-body">
           Você é <b>Lucas</b>, técnico de acústica. O vigia <b>Daniel</b> sumiu dentro do prédio após relatar vibração forte e passos na estática. Entre pelo <b>Anexo 4</b> e siga as pistas deixadas por ele.
         </p>
@@ -156,8 +188,13 @@
       <div id="prompt-pill" class="hidden"></div>
 
       <div id="subtitle-box" class="hidden">
-        <div id="subtitle-speaker"></div>
-        <div id="subtitle-text"></div>
+        <div class="subtitle-portrait-wrap">
+          <img id="subtitle-portrait" src="./assets/textures_ps1/portrait_lucas.png" alt="Personagem" />
+        </div>
+        <div class="subtitle-main">
+          <div id="subtitle-speaker"></div>
+          <div id="subtitle-text"></div>
+        </div>
       </div>
 
       <div id="toast" class="hidden"></div>
@@ -185,6 +222,10 @@
         <div class="paper-sheet-bg" aria-hidden="true"></div>
         <!-- Apenas as letras limpas flutuando por cima da folha -->
         <div class="paper-text-layer">
+          <div class="paper-id-photo">
+            <img id="doc-portrait" src="./assets/textures_ps1/portrait_daniel.png" alt="Foto do crachá" />
+            <span id="doc-portrait-label">DANIEL • VIGIA</span>
+          </div>
           <div id="doc-date" class="paper-meta">ANEXO 4 • 00:40</div>
           <h3 id="doc-title" class="paper-title">CADERNO DE DANIEL</h3>
           <div id="doc-content" class="paper-body"></div>
@@ -218,6 +259,17 @@
           <span>SALA DAS MÁQUINAS — 0.00 Hz</span>
         </div>
         <h2 class="briefing-title">A ESCOLHA FINAL</h2>
+        <div class="choice-faceoff">
+          <div class="faceoff-item">
+            <img src="./assets/textures_ps1/portrait_lucas.png" alt="Lucas" />
+            <span>LUCAS</span>
+          </div>
+          <div class="faceoff-vs">0.00 Hz</div>
+          <div class="faceoff-item danger">
+            <img src="./assets/textures_ps1/portrait_presenca.png" alt="A Presença" />
+            <span>A PRESENÇA</span>
+          </div>
+        </div>
         <p class="briefing-body">
           A turbina principal está parada à sua frente, mas a sala inteira ainda vibra. A Presença observa imóvel ao lado das pás, e o telefone do console toca com <b>a sua própria voz</b>.
         </p>
