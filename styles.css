@@ -198,15 +198,15 @@ html, body {
   box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.92);
 }
 
-/* Fresta de armário / esconderijo (escurece laterais permitindo espreitar o corredor!) */
+/* Fresta de armário / esconderijo (z-index 15: SEMPRE atrás do #hud z-index 20 para nunca escurecer o botão de sair!) */
 .hide-overlay {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  z-index: 24;
+  z-index: 15;
   background:
-    linear-gradient(to right, rgba(2, 2, 3, 0.96) 0%, rgba(2, 2, 3, 0.92) 24%, transparent 38%, transparent 62%, rgba(2, 2, 3, 0.92) 76%, rgba(2, 2, 3, 0.96) 100%),
-    repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.45) 0px, rgba(0, 0, 0, 0.45) 4px, transparent 4px, transparent 14px);
+    linear-gradient(to right, rgba(2, 2, 3, 0.94) 0%, rgba(2, 2, 3, 0.88) 22%, transparent 38%, transparent 62%, rgba(2, 2, 3, 0.88) 78%, rgba(2, 2, 3, 0.94) 100%),
+    repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.42) 0px, rgba(0, 0, 0, 0.42) 4px, transparent 4px, transparent 14px);
 }
 
 #panic-vignette {
@@ -1403,17 +1403,36 @@ html, body {
 .hide-hud-bar {
   position: absolute;
   left: 50%;
-  bottom: 10px;
+  bottom: max(14px, env(safe-area-inset-bottom, 14px));
   transform: translateX(-50%);
-  z-index: 25;
+  z-index: 40;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 6px 14px;
-  background: url('./assets/ui_ps1/ui_sh1_panel_bar.png') center / 100% 100% no-repeat;
+  gap: 5px;
+  padding: 7px 16px;
+  background: rgba(12, 9, 8, 0.94);
+  border: 5px solid transparent;
+  border-image: url('./assets/ui_ps1/ui_sh1_frame_9slice.png') 6 fill stretch;
   image-rendering: pixelated;
+  box-shadow: 0 10px 30px #000;
   pointer-events: auto;
+}
+
+.hide-actions-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.hide-exit-btn {
+  min-width: 190px;
+  padding: 7px 18px !important;
+  color: #fff4d8 !important;
+  background: rgba(88, 28, 18, 0.95) !important;
+  border: 2px solid var(--amber) !important;
+  font-size: 14px !important;
 }
 
 .hide-status {
