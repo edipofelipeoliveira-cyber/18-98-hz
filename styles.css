@@ -668,40 +668,92 @@ html, body {
   background: rgba(224, 184, 76, 0.28);
 }
 
-/* Modal de Documento (Caderno / Página Arrancada de Daniel) */
-.paper-doc-card {
-  width: 100%;
-  padding: 20px 18px;
-  background: linear-gradient(180deg, #211f18, #14130f);
-  border: 2px solid #8c7d5a;
-  box-shadow: 0 0 36px rgba(0, 0, 0, 0.94);
-  display: grid;
-  gap: 12px;
-  animation: slideUpPop 0.25s ease-out;
+/* Folha física levantada na mão sobre o fundo 3D desfocado (estilo Resident Evil / Puppet Combo) */
+.paper-hold-overlay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 28px 20px calc(24px + env(safe-area-inset-bottom));
+  background: rgba(3, 5, 7, 0.58);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
-.doc-meta {
+.paper-sheet-wrap {
+  position: relative;
+  width: min(350px, 92%);
+  min-height: 410px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: liftPaper 0.36s cubic-bezier(0.16, 0.85, 0.3, 1);
+}
+
+@keyframes liftPaper {
+  from { transform: translateY(72px) rotate(-2.5deg) scale(0.92); opacity: 0; }
+  to { transform: translateY(0) rotate(-0.8deg) scale(1); opacity: 1; }
+}
+
+/* A folha real fica desfocada suavemente atrás das letras limpas */
+.paper-sheet-bg {
+  position: absolute;
+  inset: 0;
+  background: url('./assets/textures_ps1/note_daniel.png') center / cover no-repeat;
+  filter: blur(3.5px) brightness(0.46) contrast(1.1) sepia(0.28);
+  transform: rotate(-1.2deg);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.92);
+  border-radius: 2px;
+}
+
+.paper-text-layer {
+  position: relative;
+  z-index: 2;
+  padding: 26px 22px;
+  text-align: left;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.98), 0 0 4px rgba(0, 0, 0, 0.95);
+}
+
+.paper-meta {
   font-size: 11px;
-  letter-spacing: 0.14em;
-  color: #b8a882;
-}
-
-.doc-title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 32px;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.18em;
   color: var(--accent);
+  margin-bottom: 6px;
 }
 
-.doc-content {
-  font-size: 13px;
-  line-height: 1.65;
-  color: #ece4ce;
-  background: rgba(0, 0, 0, 0.34);
-  border-left: 3px solid var(--accent);
-  padding: 12px;
+.paper-title {
+  margin: 0 0 14px;
+  font-family: var(--font-display);
+  font-size: 34px;
+  line-height: 0.95;
+  letter-spacing: 0.06em;
+  color: #fff6dc;
+}
+
+.paper-body {
+  font-size: 14.5px;
+  line-height: 1.72;
+  color: #f4eedb;
   white-space: pre-line;
+}
+
+.paper-dismiss-btn {
+  position: relative;
+  z-index: 3;
+  padding: 10px 24px;
+  font-family: var(--font-display);
+  font-size: 24px;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+  background: rgba(6, 9, 11, 0.72);
+  border: 1px solid rgba(224, 184, 76, 0.55);
+  cursor: pointer;
+}
+
+.paper-dismiss-btn:active {
+  transform: scale(0.96);
+  background: rgba(224, 184, 76, 0.22);
 }
 
 .notes-list {
