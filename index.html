@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=26" />
+  <link rel="stylesheet" href="styles.css?v=27" />
   <script type="importmap">
     {
       "imports": {
@@ -262,13 +262,18 @@
       <div id="toast" class="hidden"></div>
       <div id="autowalk-pill" class="hidden">CAMINHANDO... TOQUE P/ PARAR</div>
 
-      <!-- Barra flutuante quando estiver ESCONDIDO (armário / debaixo da mesa!) -->
+      <!-- Barra flutuante quando estiver ESCONDIDO (compacta, sempre acima da fresta, nunca some!) -->
       <div id="hide-hud-bar" class="hide-hud-bar hidden">
         <span class="hide-status">
           <img class="px-ico" src="./assets/ui_ps1/ico_hide.png" alt="" />
-          <span id="hide-status-text">ESCONDIDO — APAGUE A LANTERNA PARA NÃO SER VISTO</span>
+          <span id="hide-status-text">ESCONDIDO — ARRASTE PARA ESPIAR</span>
         </span>
-        <button id="btn-exit-hide" class="sh1-menu-btn primary compact">SAIR DO ESCONDERIJO</button>
+        <div class="hide-actions-row">
+          <button id="btn-exit-hide" class="sh1-menu-btn primary compact hide-exit-btn">
+            <img class="px-ico cursor-blink" src="./assets/ui_ps1/ico_cursor.png" alt="" />
+            <span>LEVANTAR / SAIR</span>
+          </button>
+        </div>
       </div>
 
       <!-- Rádio Portátil de Antifase (-18.98 Hz) AO VIVO sobre a cena 3D (Interferência Destrutiva!) -->
@@ -477,6 +482,6 @@
     </section>
   </div>
 
-  <script type="module" src="game.js?v=26"></script>
+  <script type="module" src="game.js?v=27"></script>
 </body>
 </html>
