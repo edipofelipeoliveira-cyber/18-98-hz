@@ -12,6 +12,9 @@ const ui = {
   vhsCanvas: $('vhs-canvas'),
   titleScreen: $('title-screen'),
   homeHud: $('home-hud'),
+  homeRecStamp: $('home-rec-stamp'),
+  homeLocStamp: $('home-loc-stamp'),
+  driveCanvas: $('drive-canvas'),
   eyelidsOverlay: $('eyelids-overlay'),
   wakeupCaption: $('wakeup-caption'),
   homeAnswerDock: $('home-answer-dock'),
@@ -75,10 +78,11 @@ const ui = {
 // chapter 3: Arquivo Analógico (Tocar Fita de 1998 no Monitor CRT Verde -> Sala das Máquinas abre!)
 // chapter 4: Sala das Máquinas (Diante do Exaustor Gigante + Console Final -> Final A ou B!)
 const state = {
-  mode: 'title', // title | home_approach | home_call | briefing | playing | reading | crt_tape | final_call | notes | choice | ending
+  mode: 'title', // title | home_approach | home_call | drive_transition | briefing | playing | reading | crt_tape | final_call | notes | choice | ending
   chapter: 1,
   elapsed: 0,
   homeTimer: 0,
+  driveTimer: 0,
   homeRingStarted: false,
   phoneRinging: false,
   corridorScareDone: false,
@@ -138,16 +142,20 @@ function showSubtitle(speaker, text, duration = 6.2, portraitKey = null) {
   ui.subtitleBox.classList.remove('hidden');
   state.subtitleTimer = duration;
   if (audio.initialized) {
-    const profile = speaker.toUpperCase().includes('LUCAS')
+    const up = speaker.toUpperCase();
+    const isPhone = up.includes('TELEFONE') || up.includes('HENRIQUE') || up.includes('FITA');
+    const profile = up.includes('LUCAS')
       ? 'lucas'
-      : speaker.toUpperCase().includes('HENRIQUE')
+      : up.includes('HENRIQUE')
       ? 'henrique'
-      : speaker.toUpperCase().includes('DANIEL')
+      : up.includes('DANIEL')
       ? 'daniel'
       : 'presenca';
-    const firstWords = text.split(' ').slice(0, 3);
+    const firstWords = text.split(' ').slice(0, 4);
+    let accDelay = 0;
     firstWords.forEach((w, i) => {
-      setTimeout(() => audio.speakUncannyWord(w, profile, i, firstWords.length, text), i * 130);
+      setTimeout(() => audio.speakUncannyWord(w, profile, i, firstWords.length, text, isPhone), accDelay);
+      accDelay += audio.estimateWordMs(w);
     });
   }
 }
@@ -249,29 +257,106 @@ class HorrorAudio {
     this.ctx = null;
     this.master = null;
     this.rainGain = null;
+    this.rainSrc = null;
     this.dreadGain = null;
     this.musicGain = null;
+    this.musicSrc = null;
+    this.musicTrackMap = {};
+    this.activeTrackKey = null;
     this.musicTimer = null;
     this.musicStep = 0;
     this.ringTimer = null;
     this.ringBuffer = null;
     this.ringSource = null;
     this.noiseBuffer = null;
-    this.voiceBus = null;
+    this.glottalWave = null;
+    this.telephoneBus = null;
+    this.roomVoiceBus = null;
     this.crusherCurve = null;
     this.initialized = false;
   }
 
-  async loadCellRingtone() {
+  makeRosenbergGlottalWave() {
+    // Onda glótica humana real (Rosenberg pulse): harmônicos decaindo suavemente (-12 dB/oitava)
+    // Passada por formantes F1/F2/F3, soa absurdamente como garganta humana abafada (e não synth!)
+    const N = 28;
+    const real = new Float32Array(N);
+    const imag = new Float32Array(N);
+    for (let k = 1; k < N; k++) {
+      const weight = 1.0 / Math.pow(k, 1.48);
+      real[k] = weight * 0.25 * Math.cos(k * 0.4);
+      imag[k] = weight * (k <= 3 ? 1.25 : 0.95);
+    }
+    return this.ctx.createPeriodicWave(real, imag, { disableNormalization: false });
+  }
+
+  async loadAudioFile(url) {
     try {
-      const resp = await fetch('./assets/audio/toque_celular.mp3');
-      if (!resp.ok) return;
+      const resp = await fetch(url);
+      if (!resp.ok) return null;
       const arr = await resp.arrayBuffer();
-      if (this.ctx) {
-        this.ringBuffer = await this.ctx.decodeAudioData(arr);
-      }
+      return this.ctx ? await this.ctx.decodeAudioData(arr) : null;
     } catch (_e) {
-      // Fallback sintetizado automático caso o buffer ainda não esteja decodificado
+      return null;
+    }
+  }
+
+  async preloadAssets() {
+    // 1. Toque real do celular (MyInstants)
+    this.ringBuffer = await this.loadAudioFile('./assets/audio/toque_celular.mp3');
+    // 2. Chuva suave realista (sem chiado estridente!)
+    const rainBuf = await this.loadAudioFile('./assets/audio/chuva_suave.mp3');
+    if (rainBuf && this.rainGain) {
+      if (this.rainSrc) {
+        try { this.rainSrc.stop(); } catch (_e) {}
+      }
+      const rs = this.ctx.createBufferSource();
+      rs.buffer = rainBuf;
+      rs.loop = true;
+      rs.connect(this.rainGain);
+      rs.start();
+      this.rainSrc = rs;
+    }
+    // 3. Carrega as faixas de música MP3 de terror para o menu e cenas!
+    const tracks = [
+      ['menu', './assets/audio/musicas/01_tema_1898hz_10bit.mp3'],
+      ['bedroom', './assets/audio/musicas/02_quarto_chuvoso_silent_ps1.mp3'],
+      ['corridor', './assets/audio/musicas/03_corredor_puppet_combo.mp3'],
+      ['machines', './assets/audio/musicas/04_sala_maquinas_ressonancia.mp3'],
+    ];
+    for (const [key, url] of tracks) {
+      const buf = await this.loadAudioFile(url);
+      if (buf) {
+        this.musicTrackMap[key] = buf;
+        if (this.activeTrackKey === key && !this.musicSrc) {
+          this.playMusicTrack(key, 0.28);
+        }
+      }
+    }
+  }
+
+  playMusicTrack(key, volume = 0.28) {
+    if (!this.initialized) return;
+    this.activeTrackKey = key;
+    const buf = this.musicTrackMap[key];
+    if (buf) {
+      if (this.musicTimer) {
+        clearInterval(this.musicTimer);
+        this.musicTimer = null;
+      }
+      if (this.musicSrc) {
+        try { this.musicSrc.stop(); } catch (_e) {}
+      }
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      src.connect(this.musicGain);
+      src.start();
+      this.musicSrc = src;
+      this.musicGain.gain.setTargetAtTime(volume, this.ctx.currentTime, 0.55);
+    } else {
+      // Fallback imediato enquanto o MP3 termina de baixar/decodificar
+      this.start10BitHorrorMusic(volume * 0.8);
     }
   }
 
@@ -298,29 +383,29 @@ class HorrorAudio {
     this.master.connect(this.ctx.destination);
     this.crusherCurve = this.make10BitCurve();
 
-    // Chuva
+    // Chuva suave inicial (abafada, sem chiado estridente — substituída assim que chuva_suave.mp3 carrega!)
     const bufLen = this.ctx.sampleRate * 3;
     const noiseBuf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
     const ch = noiseBuf.getChannelData(0);
     let lastOut = 0;
     for (let i = 0; i < bufLen; i++) {
       const white = Math.random() * 2 - 1;
-      lastOut = (lastOut + 0.08 * white) / 1.08;
-      ch[i] = lastOut * 2.4 + white * 0.16;
+      lastOut = (lastOut + 0.045 * white) / 1.045;
+      ch[i] = lastOut * 2.2;
     }
     const rainSrc = this.ctx.createBufferSource();
     rainSrc.buffer = noiseBuf;
     rainSrc.loop = true;
-    const rainBp = this.ctx.createBiquadFilter();
-    rainBp.type = 'bandpass';
-    rainBp.frequency.value = 1150;
-    rainBp.Q.value = 0.55;
+    const rainLp = this.ctx.createBiquadFilter();
+    rainLp.type = 'lowpass';
+    rainLp.frequency.value = 780;
     this.rainGain = this.ctx.createGain();
-    this.rainGain.gain.value = 0.18;
-    rainSrc.connect(rainBp);
-    rainBp.connect(this.rainGain);
+    this.rainGain.gain.value = 0.09;
+    rainSrc.connect(rainLp);
+    rainLp.connect(this.rainGain);
     this.rainGain.connect(this.master);
     rainSrc.start();
+    this.rainSrc = rainSrc;
 
     // Ressonância 18.98 Hz (harmônicos + eco longo)
     this.dreadGain = this.ctx.createGain();
@@ -381,32 +466,76 @@ class HorrorAudio {
     musicDelay.connect(musicWet);
     musicWet.connect(this.master);
 
-    // Buffer de ruído reutilizável para síntese vocal estranha (formantes humanos + estática!)
+    // Buffer de ruído + Onda Glótica Rosenberg para síntese de fala humana estranha
     const vLen = this.ctx.sampleRate * 2;
     this.noiseBuffer = this.ctx.createBuffer(1, vLen, this.ctx.sampleRate);
     const vn = this.noiseBuffer.getChannelData(0);
     for (let i = 0; i < vLen; i++) {
       vn[i] = Math.random() * 2 - 1;
     }
+    this.glottalWave = this.makeRosenbergGlottalWave();
 
-    // Barramento de telefone celular / linha analógica (bandpass 320-3100 Hz + leve saturação)
-    this.voiceBus = this.ctx.createGain();
-    this.voiceBus.gain.value = 0.88;
-    const phoneHp = this.ctx.createBiquadFilter();
-    phoneHp.type = 'highpass';
-    phoneHp.frequency.value = 310;
-    const phoneLp = this.ctx.createBiquadFilter();
-    phoneLp.type = 'lowpass';
-    phoneLp.frequency.value = 3050;
-    const phoneCrush = this.ctx.createWaveShaper();
-    phoneCrush.curve = this.crusherCurve;
-    this.voiceBus.connect(phoneHp);
-    phoneHp.connect(phoneLp);
-    phoneLp.connect(phoneCrush);
-    phoneCrush.connect(this.master);
+    // Compressor vocal para que os formantes humanos soem altos, claros e inconfundíveis!
+    const vocalComp = this.ctx.createDynamicsCompressor();
+    vocalComp.threshold.value = -22;
+    vocalComp.knee.value = 12;
+    vocalComp.ratio.value = 6;
+    vocalComp.attack.value = 0.004;
+    vocalComp.release.value = 0.08;
+    vocalComp.connect(this.master);
+
+    // BARRAMENTO 1: EFEITO DE TELEFONE CELULAR ANOS 90 (nasal 520-2200Hz + pico 1180Hz + overdrive!)
+    this.telephoneBus = this.ctx.createGain();
+    this.telephoneBus.gain.value = 1.45;
+    const telHp = this.ctx.createBiquadFilter();
+    telHp.type = 'highpass';
+    telHp.frequency.value = 520;
+    telHp.Q.value = 1.2;
+    const telPeak = this.ctx.createBiquadFilter();
+    telPeak.type = 'peaking';
+    telPeak.frequency.value = 1180;
+    telPeak.Q.value = 1.8;
+    telPeak.gain.value = 9.5;
+    const telLp = this.ctx.createBiquadFilter();
+    telLp.type = 'lowpass';
+    telLp.frequency.value = 2150;
+    telLp.Q.value = 1.1;
+    // Leve saturação de alto-falante de celular antigo
+    const telDist = this.ctx.createWaveShaper();
+    const dCurve = new Float32Array(1024);
+    for (let i = 0; i < 1024; i++) {
+      const x = (i * 2) / 1024 - 1;
+      dCurve[i] = Math.tanh(x * 3.2);
+    }
+    telDist.curve = dCurve;
+    this.telephoneBus.connect(telHp);
+    telHp.connect(telPeak);
+    telPeak.connect(telLp);
+    telLp.connect(telDist);
+    telDist.connect(vocalComp);
+
+    // BARRAMENTO 2: VOZ HUMANA REAL NA SALA / CARRO (SEM efeito de telefone — quente e próxima!)
+    this.roomVoiceBus = this.ctx.createGain();
+    this.roomVoiceBus.gain.value = 1.35;
+    const roomHp = this.ctx.createBiquadFilter();
+    roomHp.type = 'highpass';
+    roomHp.frequency.value = 110;
+    const roomLp = this.ctx.createBiquadFilter();
+    roomLp.type = 'lowpass';
+    roomLp.frequency.value = 4200;
+    const roomEcho = this.ctx.createDelay(0.2);
+    roomEcho.delayTime.value = 0.042;
+    const roomEchoG = this.ctx.createGain();
+    roomEchoG.gain.value = 0.16;
+    this.roomVoiceBus.connect(roomHp);
+    roomHp.connect(roomLp);
+    roomLp.connect(vocalComp);
+    roomLp.connect(roomEcho);
+    roomEcho.connect(roomEchoG);
+    roomEchoG.connect(vocalComp);
 
     this.initialized = true;
-    this.loadCellRingtone();
+    this.preloadAssets();
     state.audioEnabled = true;
     ui.audioToggleBtn.classList.add('active-audio');
     ui.audioToggleLabel.textContent = '♪ SOM 10-BIT + CHUVA: LIGADO';
@@ -472,40 +601,55 @@ class HorrorAudio {
     this.dreadGain.gain.setTargetAtTime(clamped < 0.03 ? 0.0001 : clamped * 0.28, this.ctx.currentTime, 0.35);
   }
 
+  // Calcula a duração natural de cada palavra em ms para que a voz articule CADA sílaba!
+  estimateWordMs(word) {
+    const clean = (word || '').toLowerCase().replace(/[^a-zà-ú0-9]/g, '');
+    const vCount = Math.max(1, Math.min(4, (clean.match(/[aáàâãeéêiíoóôõuú]+/g) || ['a']).length));
+    let ms = 110 + vCount * 68;
+    if (/[?!]/.test(word)) ms += 240;
+    else if (word.includes('...')) ms += 290;
+    else if (/[,.]/.test(word)) ms += 170;
+    return ms;
+  }
+
   // ======================================================
-  // SINTETIZADOR DE RUÍDO VOCAL HUMANO ESTRANHO (FORMANTES + ENTONAÇÃO REAL!)
-  // Gera sílabas ruidosas que imitam fala humana distorcida ao celular/rádio
-  // com entonações diferentes para pergunta (?), urgência (!), pausa (...) e cada personagem!
+  // SINTETIZADOR DE VOZ HUMANA ESTRANHA (TRATO VOCAL ROSENBERG + FORMANTES + ENTONAÇÃO)
+  // Cada palavra é articulada sílaba a sílaba com vogais reais, consoantes e entonação!
+  // isPhone=true -> efeito de alto-falante de celular anos 90 + estática de linha!
+  // isPhone=false -> voz humana abafada próxima na sala/carro (sem filtro de telefone)!
   // ======================================================
-  speakUncannyWord(word, profile = 'henrique', wordIdx = 0, totalWords = 1, fullSentence = '') {
-    if (!this.initialized || !this.noiseBuffer) return;
+  speakUncannyWord(word, profile = 'henrique', wordIdx = 0, totalWords = 1, fullSentence = '', isPhone = true) {
+    if (!this.initialized || !this.noiseBuffer || !this.glottalWave) return;
     const now = this.ctx.currentTime;
     const clean = (word || '').toLowerCase();
     const trimmedSentence = (fullSentence || word || '').trim();
+    const targetBus = isPhone ? this.telephoneBus : this.roomVoiceBus;
 
-    // Detecta entonação da frase e da palavra atual
-    const isQuestion = clean.includes('?') || trimmedSentence.endsWith('?');
+    const isWordQuestion = clean.includes('?');
+    const isSentenceQuestion = trimmedSentence.endsWith('?');
     const isUrgent = clean.includes('!') || trimmedSentence.endsWith('!');
     const isTrailing = clean.includes('...') || trimmedSentence.endsWith('...');
     const isComma = clean.endsWith(',');
+    const isComplaining = profile === 'lucas_grumble';
     const progress = totalWords > 1 ? wordIdx / (totalWords - 1) : 0.5;
 
-    // Perfis vocais distintos (frequência fundamental, deslocamento de formantes e mistura de ruído)
+    // Perfis vocais bem distintos e realistas (frequência de fala masculina/tensa real)
     const profiles = {
-      henrique: { baseF0: 106, fScale: 0.90, noiseMix: 0.54, rasp: 0.08, delayEcho: 0.0 },
-      lucas:    { baseF0: 148, fScale: 1.02, noiseMix: 0.44, rasp: 0.05, delayEcho: 0.0 },
-      daniel:   { baseF0: 164, fScale: 1.06, noiseMix: 0.62, rasp: 0.11, delayEcho: 0.03 },
-      presenca: { baseF0: 82,  fScale: 0.76, noiseMix: 0.72, rasp: 0.16, delayEcho: 0.12 },
+      henrique:      { baseF0: 108, fScale: 0.90, noiseMix: 0.36, vibrato: 4.5, echo: 0.0 },
+      lucas:         { baseF0: 138, fScale: 1.00, noiseMix: 0.28, vibrato: 3.2, echo: 0.0 },
+      lucas_grumble: { baseF0: 128, fScale: 0.97, noiseMix: 0.34, vibrato: 2.6, echo: 0.0 },
+      daniel:        { baseF0: 162, fScale: 1.08, noiseMix: 0.48, vibrato: 7.2, echo: 0.035 },
+      presenca:      { baseF0: 78,  fScale: 0.74, noiseMix: 0.62, vibrato: 2.0, echo: 0.14 },
     };
     const p = profiles[profile] || profiles.henrique;
 
-    // Extrai vogais da palavra real para moldar os formantes humanos (F1, F2, F3)
+    // Formantes reais das vogais do português (F1, F2, F3 em Hz)
     const vowelMap = {
-      a: [730, 1140, 2440],
-      e: [510, 1840, 2500],
-      i: [310, 2240, 2940],
-      o: [530, 880, 2400],
-      u: [330, 810, 2240],
+      a: [740, 1180, 2500],
+      e: [510, 1880, 2550],
+      i: [300, 2280, 2980],
+      o: [530, 870, 2420],
+      u: [320, 780, 2240],
     };
     const normalized = clean
       .replace(/[áàâã]/g, 'a')
@@ -513,119 +657,201 @@ class HorrorAudio {
       .replace(/[í]/g, 'i')
       .replace(/[óôõ]/g, 'o')
       .replace(/[ú]/g, 'u');
-    const vowels = (normalized.match(/[aeiou]/g) || ['a']).slice(0, 3);
+    const sylMatches = normalized.match(/[aeiou]+/g) || ['a'];
+    const vowels = sylMatches.map((m) => m[0]).slice(0, 4);
+    const hasPlosive = /^[pbtdkg]/.test(normalized);
     const hasSibilant = /[szxcf]/.test(normalized);
 
-    // Contorno prosódico (curva de entonação humana!)
-    let pitchMult = 1.0;
-    if (isQuestion) {
-      // Pergunta: leve descida no meio e subida marcante nas últimas palavras!
-      pitchMult = progress > 0.65 ? 1.06 + (progress - 0.65) * 0.85 : 0.96 + progress * 0.1;
+    // Entonação prosódica forte e clara (ouvível em cada palavra!)
+    let wordPitch = 1.0;
+    if (isWordQuestion || (isSentenceQuestion && progress > 0.68)) {
+      wordPitch = 1.06 + progress * 0.24;
+    } else if (isComplaining) {
+      // Tom de reclamação/cansaço: começa arrastado e cai no final das palavras!
+      wordPitch = 1.04 - progress * 0.18;
     } else if (isUrgent) {
-      // Urgência: mais agudo e tenso com pico forte
-      pitchMult = 1.12 + Math.sin(progress * Math.PI) * 0.14;
+      wordPitch = 1.15 + Math.sin(progress * Math.PI) * 0.14;
     } else if (isTrailing) {
-      // Hesitação / Medo (...): cai devagar perdendo força
-      pitchMult = 1.02 - progress * 0.22;
+      wordPitch = 0.98 - progress * 0.20;
     } else {
-      // Afirmação natural: leve arco subindo no início e caindo no ponto final
-      pitchMult = 1.04 + Math.sin(progress * Math.PI) * 0.08 - progress * 0.15;
+      wordPitch = 1.06 + Math.sin(progress * Math.PI) * 0.10 - progress * 0.16;
     }
-    if (isComma) pitchMult *= 1.07;
+    if (isComma) wordPitch *= 1.08;
 
-    const sylDur = isTrailing ? 0.095 : 0.068;
-    const stepGap = isTrailing ? 0.072 : 0.052;
+    const sylDur = isTrailing ? 0.115 : isComplaining ? 0.095 : 0.082;
+    const stepGap = isTrailing ? 0.092 : isComplaining ? 0.078 : 0.068;
+
+    // Chiado sutil de linha de celular ativado junto com a fala do interlocutor!
+    if (isPhone) {
+      const lineLen = vowels.length * stepGap + 0.08;
+      const lSrc = this.ctx.createBufferSource();
+      lSrc.buffer = this.noiseBuffer;
+      const lBp = this.ctx.createBiquadFilter();
+      lBp.type = 'bandpass';
+      lBp.frequency.value = 1450;
+      lBp.Q.value = 1.6;
+      const lGain = this.ctx.createGain();
+      lGain.gain.setValueAtTime(0.001, now);
+      lGain.gain.linearRampToValueAtTime(0.095, now + 0.015);
+      lGain.gain.setValueAtTime(0.085, now + lineLen - 0.02);
+      lGain.gain.exponentialRampToValueAtTime(0.001, now + lineLen);
+      lSrc.connect(lBp);
+      lBp.connect(lGain);
+      lGain.connect(this.telephoneBus);
+      lSrc.start(now, Math.random() * 1.1, lineLen + 0.02);
+    }
+
+    // Estalo plosivo inicial (p/b/t/d/k/g) — dá ritmo articulado de palavra falada!
+    if (hasPlosive) {
+      const pl = this.ctx.createBufferSource();
+      pl.buffer = this.noiseBuffer;
+      const plF = this.ctx.createBiquadFilter();
+      plF.type = 'lowpass';
+      plF.frequency.value = 720;
+      const plG = this.ctx.createGain();
+      plG.gain.setValueAtTime(0.28, now);
+      plG.gain.exponentialRampToValueAtTime(0.001, now + 0.018);
+      pl.connect(plF);
+      plF.connect(plG);
+      plG.connect(targetBus);
+      pl.start(now, Math.random() * 1.4, 0.022);
+    }
 
     vowels.forEach((v, si) => {
-      const t0 = now + si * stepGap;
-      const formants = vowelMap[v] || vowelMap.a;
-      const jitter = 1 + (Math.random() - 0.5) * p.rasp;
-      const sylEndRise = isQuestion && si === vowels.length - 1 && progress > 0.72 ? 1.24 : isTrailing ? 0.86 : 0.93;
-      const f0Start = p.baseF0 * pitchMult * jitter;
-      const f0End = f0Start * sylEndRise;
+      const t0 = now + (hasPlosive ? 0.014 : 0) + si * stepGap;
+      const isLastSyl = si === vowels.length - 1;
+      const nextV = vowels[Math.min(vowels.length - 1, si + 1)];
+      const fmA = vowelMap[v] || vowelMap.a;
+      const fmB = vowelMap[nextV] || fmA;
 
-      // Fonte 1: cordas vocais ásperas (dente de serra + leve pulso sub-harmônico)
-      const glottal = this.ctx.createOscillator();
-      glottal.type = profile === 'lucas' ? 'sawtooth' : 'sawtooth';
-      glottal.frequency.setValueAtTime(f0Start, t0);
-      glottal.frequency.exponentialRampToValueAtTime(Math.max(45, f0End), t0 + sylDur);
+      // Inflexão silábica interna (pergunta sobe forte no fim; reclamação/ponto cai!)
+      let endSlope = 0.90;
+      if (isLastSyl && (isWordQuestion || (isSentenceQuestion && progress > 0.70))) {
+        endSlope = 1.34; // Subida inconfundível de pergunta humana!
+      } else if (isLastSyl && isUrgent) {
+        endSlope = 1.14;
+      } else if (isLastSyl && (isTrailing || isComplaining)) {
+        endSlope = 0.76; // Queda cansada/resmungada!
+      } else if (si === 0 && vowels.length > 1) {
+        endSlope = 1.07; // Sílaba tônica sobe antes de cair
+      }
 
-      const glotGain = this.ctx.createGain();
-      glotGain.gain.value = 1.0 - p.noiseMix * 0.45;
+      const f0Start = p.baseF0 * wordPitch * (0.95 + Math.random() * 0.10);
+      const f0End = Math.max(52, f0Start * endSlope);
 
-      // Fonte 2: ruído aspirado/estática modulada (faz soar como ruído vocal estranho!)
+      // Fonte 1: Onda glótica Rosenberg (voz humana abafada!) com micro-vibrato orgânico
+      const glot = this.ctx.createOscillator();
+      glot.setPeriodicWave(this.glottalWave);
+      glot.frequency.setValueAtTime(f0Start, t0);
+      glot.frequency.exponentialRampToValueAtTime(f0End, t0 + sylDur);
+
+      const vib = this.ctx.createOscillator();
+      vib.frequency.value = p.vibrato + Math.random() * 1.5;
+      const vibG = this.ctx.createGain();
+      vibG.gain.value = f0Start * 0.022;
+      vib.connect(vibG);
+      vibG.connect(glot.frequency);
+
+      const glotG = this.ctx.createGain();
+      glotG.gain.value = 0.92;
+
+      // Fonte 2: Ruído aspirado de sopro/garganta (causa estranheza de voz-ruído!)
       const nSrc = this.ctx.createBufferSource();
       nSrc.buffer = this.noiseBuffer;
-      const nOffset = Math.random() * 1.4;
-      const nGain = this.ctx.createGain();
-      nGain.gain.value = p.noiseMix * 1.25;
+      const nG = this.ctx.createGain();
+      nG.gain.value = p.noiseMix * 0.85;
 
-      // Misturador pré-formante + envelope silábico orgânico
-      const exciter = this.ctx.createGain();
-      exciter.gain.setValueAtTime(0.001, t0);
-      exciter.gain.linearRampToValueAtTime(0.32, t0 + 0.012);
-      exciter.gain.exponentialRampToValueAtTime(0.001, t0 + sylDur + 0.018);
+      // Envelope articulatório da sílaba
+      const exc = this.ctx.createGain();
+      exc.gain.setValueAtTime(0.001, t0);
+      exc.gain.linearRampToValueAtTime(0.68, t0 + 0.014);
+      exc.gain.setValueAtTime(0.56, t0 + sylDur * 0.65);
+      exc.gain.exponentialRampToValueAtTime(0.001, t0 + sylDur + 0.022);
 
-      glottal.connect(glotGain);
-      glotGain.connect(exciter);
-      nSrc.connect(nGain);
-      nGain.connect(exciter);
+      glot.connect(glotG);
+      glotG.connect(exc);
+      nSrc.connect(nG);
+      nG.connect(exc);
 
-      // 3 Filtros Formantes em paralelo (F1, F2, F3 -> textura inconfundível de fala humana!)
-      const fWeights = [1.0, 0.72, 0.34];
-      const fQs = [5.2, 7.0, 6.0];
-      formants.forEach((fFreq, fi) => {
+      // 3 Formantes paralelos COM GANHO COMPENSADO e transição suave de vogal -> próxima vogal!
+      const fWeights = [2.4, 2.0, 1.25];
+      const fQs = [4.0, 5.2, 4.8];
+      for (let fi = 0; fi < 3; fi++) {
         const bp = this.ctx.createBiquadFilter();
         bp.type = 'bandpass';
-        const targetF = Math.min(3400, fFreq * p.fScale * (0.94 + Math.random() * 0.12));
-        bp.frequency.setValueAtTime(targetF * 0.92, t0);
-        bp.frequency.exponentialRampToValueAtTime(targetF * (isQuestion ? 1.08 : 0.97), t0 + sylDur);
+        const fA = Math.min(3500, fmA[fi] * p.fScale);
+        const fB = Math.min(3500, fmB[fi] * p.fScale * (endSlope > 1.1 ? 1.06 : 0.96));
+        bp.frequency.setValueAtTime(fA, t0);
+        bp.frequency.exponentialRampToValueAtTime(fB, t0 + sylDur);
         bp.Q.value = fQs[fi];
 
         const fg = this.ctx.createGain();
         fg.gain.value = fWeights[fi];
-        exciter.connect(bp);
+        exc.connect(bp);
         bp.connect(fg);
-        fg.connect(this.voiceBus);
+        fg.connect(targetBus);
 
-        // Eco fantasma para A Presença / Fita distorcida
-        if (p.delayEcho > 0) {
+        if (p.echo > 0) {
           const dly = this.ctx.createDelay(0.4);
-          dly.delayTime.value = p.delayEcho;
+          dly.delayTime.value = p.echo;
           const dg = this.ctx.createGain();
-          dg.gain.value = 0.42;
+          dg.gain.value = 0.45;
           fg.connect(dly);
           dly.connect(dg);
-          dg.connect(this.voiceBus);
+          dg.connect(targetBus);
         }
-      });
+      }
 
-      glottal.start(t0);
-      glottal.stop(t0 + sylDur + 0.03);
-      nSrc.start(t0, nOffset, sylDur + 0.03);
+      glot.start(t0);
+      vib.start(t0);
+      glot.stop(t0 + sylDur + 0.035);
+      vib.stop(t0 + sylDur + 0.035);
+      nSrc.start(t0, Math.random() * 1.2, sylDur + 0.035);
     });
 
-    // Consoante chiada sibilante ("s/sh/f") no ruído para dar realismo desconfortável
-    if (hasSibilant && Math.random() < 0.75) {
+    // Fricativa sibilante ("s/ch/f") realista no final da sílaba
+    if (hasSibilant) {
+      const ts = now + Math.max(0.02, (vowels.length - 0.5) * stepGap);
       const sib = this.ctx.createBufferSource();
       sib.buffer = this.noiseBuffer;
       const hp = this.ctx.createBiquadFilter();
       hp.type = 'bandpass';
-      hp.frequency.value = 2650 + Math.random() * 650;
-      hp.Q.value = 3.5;
+      hp.frequency.value = isPhone ? 2050 : 3400;
+      hp.Q.value = 3.2;
       const sg = this.ctx.createGain();
-      sg.gain.setValueAtTime(0.001, now);
-      sg.gain.linearRampToValueAtTime(0.11, now + 0.008);
-      sg.gain.exponentialRampToValueAtTime(0.001, now + 0.038);
+      sg.gain.setValueAtTime(0.001, ts);
+      sg.gain.linearRampToValueAtTime(0.16, ts + 0.008);
+      sg.gain.exponentialRampToValueAtTime(0.001, ts + 0.044);
       sib.connect(hp);
       hp.connect(sg);
-      sg.connect(this.voiceBus);
-      sib.start(now, Math.random() * 1.2, 0.042);
+      sg.connect(targetBus);
+      sib.start(ts, Math.random() * 1.2, 0.05);
+    }
+  }
+
+  // Som clássico de linha caída ("TU... TU... TU...") quando Sr. Henrique desliga na cara do Lucas!
+  playHangupBusyTone() {
+    if (!this.initialized) return;
+    const now = this.ctx.currentTime;
+    for (let i = 0; i < 3; i++) {
+      const st = now + i * 0.42;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = 425;
+      g.gain.setValueAtTime(0.001, st);
+      g.gain.linearRampToValueAtTime(0.18, st + 0.015);
+      g.gain.setValueAtTime(0.18, st + 0.21);
+      g.gain.exponentialRampToValueAtTime(0.001, st + 0.24);
+      osc.connect(g);
+      g.connect(this.telephoneBus);
+      osc.start(st);
+      osc.stop(st + 0.26);
     }
   }
 
   playWordBlip(who = 'supervisor') {
-    this.speakUncannyWord('ah', who === 'player' ? 'lucas' : 'henrique', 0, 1, '');
+    this.speakUncannyWord('ah', who === 'player' ? 'lucas' : 'henrique', 0, 1, '', who !== 'player');
   }
 
   playAntigravityNotify() {
@@ -913,12 +1139,16 @@ gltfLoader.load('./assets/models/quarto_lucas.glb', (gltf) => {
   homeScene.add(gltf.scene);
 });
 
-// Celular Retrô anos 90 (prop_celular_retro.glb) sobre o criado-mudo ao lado da cama!
+// Celular Retrô anos 90 (prop_celular_retro.glb) sobre o criado-mudo — ORIENTAÇÃO 100% CORRETA!
+// No Three.js: -Z = antena/visor (topo), +Z = teclado (base), +Y = frente da tela!
 const homePhoneGroup = new THREE.Group();
+homePhoneGroup.rotation.order = 'YXZ';
 const homeCellRestPos = new THREE.Vector3(-0.06, 0.695, 1.18);
-const homeCellHandPos = new THREE.Vector3(-0.42, 0.94, 1.04);
+const homeCellHandPos = new THREE.Vector3(-0.20, 0.93, 1.14);
+const homeCellRestRot = new THREE.Euler(0.0, -Math.PI / 2 - 0.22, 0.0, 'YXZ');
+const homeCellHandRot = new THREE.Euler(Math.PI / 2 - 0.14, -Math.PI / 2 + 0.22, 0.0, 'YXZ');
 homePhoneGroup.position.copy(homeCellRestPos);
-homePhoneGroup.rotation.set(0.12, 2.15, -0.08);
+homePhoneGroup.rotation.copy(homeCellRestRot);
 homeScene.add(homePhoneGroup);
 
 // ======================================================
@@ -1224,30 +1454,38 @@ function updateCompassAndBeacon(now) {
 }
 
 // ======================================================
-// 11. HISTÓRIA ENRIQUECIDA — DIÁLOGOS COM VOZ-RUÍDO HUMANA ESTRANHA
+// 11. HISTÓRIA ENRIQUECIDA — DIÁLOGOS COM VOZ-RUÍDO HUMANA (EFEITO TELEFONE vs SALA!)
 // ======================================================
 const homeCallLines = [
-  { who: 'supervisor', voice: 'henrique', portrait: 'henrique', speaker: 'SR. HENRIQUE — DIRETOR', tag: 'CELULAR • SINAL FRACO', text: 'Lucas?! Graças a Deus você atendeu... Desculpa te acordar às duas da manhã.' },
-  { who: 'player', voice: 'lucas', portrait: 'lucas', speaker: 'VOCÊ (LUCAS)', tag: 'CHAMADA ATIVA', text: 'Sr. Henrique? Que horas são... 01:48? Aconteceu alguma coisa no Bloco C?' },
-  { who: 'supervisor', voice: 'henrique', portrait: 'henrique', speaker: 'SR. HENRIQUE — DIRETOR', tag: 'CELULAR • SINAL FRACO', text: 'É o Daniel, o vigia da noite. Ele sumiu dentro do prédio há quase quarenta minutos.' },
-  { who: 'supervisor', voice: 'henrique', portrait: 'henrique', speaker: 'SR. HENRIQUE — DIRETOR', tag: 'CELULAR • SINAL FRACO', text: 'Na última ligação dele, a voz tremia. Disse que o ar do Anexo 4 ficou pesado, a lâmina de metal na bancada vibra sozinha... e um vulto cinza de dois metros fica parado no canto do olho.' },
-  { who: 'player', voice: 'lucas', portrait: 'lucas', speaker: 'VOCÊ (LUCAS)', tag: 'CHAMADA ATIVA', text: 'Espera... lâmina vibrando e vulto periférico?! Isso é ressonância de infrassom em 18.98 Hz, igual ao caso real de Coventry! Por que o senhor não chamou a polícia?' },
-  { who: 'supervisor', voice: 'henrique', portrait: 'henrique', speaker: 'SR. HENRIQUE — DIRETOR', tag: 'ESTÁTICA NA LINHA', text: 'Eu... não posso chamar a polícia agora, Lucas. A Sala das Máquinas do Bloco C ainda guarda um experimento acústico de 1998 que não pode vazar.' },
-  { who: 'supervisor', voice: 'henrique', portrait: 'henrique', speaker: 'SR. HENRIQUE — DIRETOR', tag: 'ESTÁTICA NA LINHA', text: 'Você é o único técnico de acústica em quem eu confio. Vai até o Anexo 4, lê o caderno de ocorrências que o Daniel deixou na mesa e confere se o exaustor gigante está ligado.' },
-  { who: 'supervisor', voice: 'presenca', portrait: 'presenca', speaker: 'LINHA CORTANDO...', tag: 'INTERFERÊNCIA 18.98 Hz', text: '[CHIADO] ...Lucas... por que você desligou o ventilador...?' },
+  { who: 'supervisor', isPhone: true, voice: 'henrique', portrait: 'henrique', speaker: 'SR. HENRIQUE — DIRETOR', tag: 'CELULAR • SINAL FRACO', text: 'Lucas?! Graças a Deus você atendeu... Desculpa te acordar às duas da manhã.' },
+  { who: 'player', isPhone: false, voice: 'lucas', portrait: 'lucas', speaker: 'VOCÊ (LUCAS)', tag: 'NO QUARTO', text: 'Sr. Henrique? Que horas são... 01:48? Aconteceu alguma coisa no Bloco C?' },
+  { who: 'supervisor', isPhone: true, voice: 'henrique', portrait: 'henrique', speaker: 'SR. HENRIQUE — DIRETOR', tag: 'CELULAR • SINAL FRACO', text: 'É o Daniel, o vigia da noite. Ele sumiu dentro do prédio há quase quarenta minutos.' },
+  { who: 'supervisor', isPhone: true, voice: 'henrique', portrait: 'henrique', speaker: 'SR. HENRIQUE — DIRETOR', tag: 'CELULAR • SINAL FRACO', text: 'Na última ligação dele, a voz tremia. Disse que o ar do Anexo 4 ficou pesado, a lâmina de metal na bancada vibra sozinha... e um vulto cinza de dois metros fica parado no canto do olho.' },
+  { who: 'player', isPhone: false, voice: 'lucas', portrait: 'lucas', speaker: 'VOCÊ (LUCAS)', tag: 'NO QUARTO', text: 'Espera... lâmina vibrando e vulto periférico?! Isso é ressonância de infrassom em 18.98 Hz, igual ao caso real de Coventry! Por que o senhor não chamou a polícia?' },
+  { who: 'supervisor', isPhone: true, voice: 'henrique', portrait: 'henrique', speaker: 'SR. HENRIQUE — DIRETOR', tag: 'ESTÁTICA NA LINHA', text: 'Eu... não posso chamar a polícia agora, Lucas. A Sala das Máquinas do Bloco C ainda guarda um experimento acústico de 1998 que não pode vazar.' },
+  { who: 'supervisor', isPhone: true, voice: 'henrique', portrait: 'henrique', speaker: 'SR. HENRIQUE — DIRETOR', tag: 'ESTÁTICA NA LINHA', text: 'Você é o único técnico de acústica em quem eu confio. Vai até o Anexo 4, lê o caderno de ocorrências que o Daniel deixou na mesa e confere se o exaustor gigante está ligado.' },
+  { who: 'supervisor', isPhone: true, voice: 'presenca', portrait: 'presenca', speaker: 'LINHA CORTANDO...', tag: 'INTERFERÊNCIA 18.98 Hz', text: '[CHIADO] ...Lucas... por que você desligou o ventilador...?' },
+];
+
+// TRANSIÇÃO PÓS-LIGAÇÃO: Lucas reclamando sozinho a caminho do Bloco C sob a chuva! (SEM efeito de telefone!)
+const driveTransitionLines = [
+  { who: 'player', isPhone: false, voice: 'lucas_grumble', portrait: 'lucas', speaker: 'LUCAS (SOZINHO)', tag: '01:50 • LINHA CAIU', text: 'Alô?! Sr. Henrique...? Desligou na minha cara... Ótimo.' },
+  { who: 'player', isPhone: false, voice: 'lucas_grumble', portrait: 'lucas', speaker: 'LUCAS (NO CARRO)', tag: '01:58 • A CAMINHO DO BLOCO C', text: 'Duas da manhã, caindo o mundo lá fora, e eu saindo da cama quente pra ir resolver pepino num prédio caindo aos pedaços...' },
+  { who: 'player', isPhone: false, voice: 'lucas_grumble', portrait: 'lucas', speaker: 'LUCAS (NO CARRO)', tag: '02:06 • ESTRADA CHUVOSA', text: 'Por que eu nunca sei dizer não pro Sr. Henrique? "Só confere o exaustor, Lucas"... Como se um ventilador fizesse o Daniel sumir do nada.' },
+  { who: 'player', isPhone: false, voice: 'lucas', portrait: 'lucas', speaker: 'LUCAS (CHEGANDO)', tag: '02:14 • PÁTIO DO BLOCO C', text: 'Cheguei. O carro do Daniel ainda tá aqui no pátio... e a luz do Anexo 4 tá acesa. Quanto antes eu entrar, antes eu volto pra casa.' },
 ];
 
 const archiveTapeLines = [
-  { who: 'supervisor', voice: 'henrique', portrait: 'henrique', speaker: 'FITA VHS #04 — RELATÓRIO (1998)', tag: 'MONITOR CRT', text: '[CHIADO MAGNÉTICO] Arquivo confidencial do Bloco C. Registro acústico número quatro: frequência fixa de 18.98 Hz.' },
-  { who: 'supervisor', voice: 'henrique', portrait: 'henrique', speaker: 'FITA VHS #04 — SR. HENRIQUE', tag: 'MONITOR CRT', text: 'A turbina industrial da Sala das Máquinas nunca foi para ventilação. Ela mantém uma onda contínua que mascara o eco anecoico da câmara.' },
-  { who: 'supervisor', voice: 'daniel', portrait: 'daniel', speaker: 'GRAVAÇÃO SOBREPOSTA — DANIEL (01:26)', tag: 'FITA REESCRITA', text: 'Se alguém achar esta fita... eu achei que desligar a turbina ia acabar com o vulto! Mas quando o medidor caiu para 0.00 Hz, o silêncio ficou pior...' },
-  { who: 'supervisor', voice: 'presenca', portrait: 'presenca', speaker: 'FITA VHS #04 — ALERTA 0.00 Hz', tag: 'DISTORÇÃO', text: 'Em 0.00 Hz, o atraso sensório-motor da sala faz o cérebro humano descolar o próprio reflexo e projetar uma Presença parada logo atrás de você.' },
-  { who: 'player', voice: 'lucas', portrait: 'lucas', speaker: 'VOCÊ (LUCAS)', tag: 'PENSAMENTO', text: 'Meu Deus... o Daniel desligou a turbina lá na Sala das Máquinas! A última porta acabou de destravar — preciso ir até lá agora!' },
+  { who: 'supervisor', isPhone: true, voice: 'henrique', portrait: 'henrique', speaker: 'FITA VHS #04 — RELATÓRIO (1998)', tag: 'MONITOR CRT', text: '[CHIADO MAGNÉTICO] Arquivo confidencial do Bloco C. Registro acústico número quatro: frequência fixa de 18.98 Hz.' },
+  { who: 'supervisor', isPhone: true, voice: 'henrique', portrait: 'henrique', speaker: 'FITA VHS #04 — SR. HENRIQUE', tag: 'MONITOR CRT', text: 'A turbina industrial da Sala das Máquinas nunca foi para ventilação. Ela mantém uma onda contínua que mascara o eco anecoico da câmara.' },
+  { who: 'supervisor', isPhone: true, voice: 'daniel', portrait: 'daniel', speaker: 'GRAVAÇÃO SOBREPOSTA — DANIEL (01:26)', tag: 'FITA REESCRITA', text: 'Se alguém achar esta fita... eu achei que desligar a turbina ia acabar com o vulto! Mas quando o medidor caiu para 0.00 Hz, o silêncio ficou pior...' },
+  { who: 'supervisor', isPhone: true, voice: 'presenca', portrait: 'presenca', speaker: 'FITA VHS #04 — ALERTA 0.00 Hz', tag: 'DISTORÇÃO', text: 'Em 0.00 Hz, o atraso sensório-motor da sala faz o cérebro humano descolar o próprio reflexo e projetar uma Presença parada logo atrás de você.' },
+  { who: 'player', isPhone: false, voice: 'lucas', portrait: 'lucas', speaker: 'VOCÊ (LUCAS)', tag: 'NA SALA', text: 'Meu Deus... o Daniel desligou a turbina lá na Sala das Máquinas! A última porta acabou de destravar — preciso ir até lá agora!' },
 ];
 
 const finalCallLines = [
-  { who: 'supervisor', voice: 'presenca', portrait: 'lucas', speaker: 'SEU CELULAR — "LUCAS (01:48)"', tag: 'ATRASO 1.0s', text: 'Não atende... Não importa o que você escute na estática... não desliga a turbina...' },
-  { who: 'player', voice: 'lucas', portrait: 'lucas', speaker: 'VOCÊ (LUCAS)', tag: 'SALA DAS MÁQUINAS', text: 'Essa... essa é a minha própria voz do outro lado da linha?!' },
+  { who: 'supervisor', isPhone: true, voice: 'presenca', portrait: 'lucas', speaker: 'SEU CELULAR — "LUCAS (01:48)"', tag: 'CHAMADA • ATRASO 1.0s', text: 'Não atende... Não importa o que você escute na estática... não desliga a turbina...' },
+  { who: 'player', isPhone: false, voice: 'lucas', portrait: 'lucas', speaker: 'VOCÊ (LUCAS)', tag: 'SALA DAS MÁQUINAS', text: 'Essa... essa é a minha própria voz do outro lado da linha?!' },
 ];
 
 let activeScript = [];
@@ -1267,7 +1505,7 @@ function startTypewriterScript(lines, onFinish) {
 }
 
 function playScriptLine(idx) {
-  if (typeInterval) clearInterval(typeInterval);
+  if (typeInterval) clearTimeout(typeInterval);
   const line = activeScript[idx];
   ui.puppetSpeaker.textContent = line.speaker;
   ui.puppetLineTag.textContent = line.tag || 'LINHA ANALÓGICA';
@@ -1284,27 +1522,32 @@ function playScriptLine(idx) {
 
   const words = line.text.split(' ');
   const voiceProfile = line.voice || (line.who === 'player' ? 'lucas' : 'henrique');
+  const isPhone = line.isPhone !== undefined ? line.isPhone : line.who !== 'player';
   let count = 0;
-  typeInterval = setInterval(() => {
+
+  // Ritmo dinâmico palavra por palavra — sincroniza 1:1 com a articulação silábica e entonação!
+  const stepWord = () => {
     if (count < words.length) {
       const w = words[count];
       ui.puppetText.textContent += (count > 0 ? ' ' : '') + w;
-      audio.speakUncannyWord(w, voiceProfile, count, words.length, line.text);
+      audio.speakUncannyWord(w, voiceProfile, count, words.length, line.text, isPhone);
+      const waitMs = audio.estimateWordMs(w);
       count++;
+      typeInterval = setTimeout(stepWord, waitMs);
     } else {
-      clearInterval(typeInterval);
       typeInterval = null;
       waitingForAdvance = true;
       if (ui.puppetPortraitWrap) ui.puppetPortraitWrap.classList.remove('talking');
       ui.puppetNextHint.classList.remove('hidden');
     }
-  }, 158);
+  };
+  stepWord();
 }
 
 function advanceScript() {
-  if (state.mode !== 'home_call' && state.mode !== 'crt_tape' && state.mode !== 'final_call') return;
+  if (state.mode !== 'home_call' && state.mode !== 'drive_transition' && state.mode !== 'crt_tape' && state.mode !== 'final_call') return;
   if (!waitingForAdvance) {
-    if (typeInterval) clearInterval(typeInterval);
+    if (typeInterval) clearTimeout(typeInterval);
     typeInterval = null;
     ui.puppetText.textContent = activeScript[scriptIndex].text;
     waitingForAdvance = true;
@@ -1318,10 +1561,142 @@ function advanceScript() {
   } else {
     ui.puppetDialogue.classList.add('hidden');
     ui.homeHud.classList.add('hidden');
+    if (ui.driveCanvas) ui.driveCanvas.classList.add('hidden');
     const cb = scriptOnFinish;
     scriptOnFinish = null;
     if (cb) cb();
   }
+}
+
+// ======================================================
+// TRANSIÇÃO CINEMATOGRÁFICA: LUCAS DIRIGINDO NA CHUVA ATÉ O BLOCO C!
+// ======================================================
+const driveCtx = ui.driveCanvas ? ui.driveCanvas.getContext('2d') : null;
+if (ui.driveCanvas) {
+  ui.driveCanvas.width = 180;
+  ui.driveCanvas.height = 320;
+}
+const rainDrops = Array.from({ length: 48 }, () => ({
+  x: Math.random() * 180,
+  y: Math.random() * 210,
+  spd: 1.4 + Math.random() * 2.8,
+  len: 4 + Math.random() * 8,
+}));
+
+function drawDriveScene(t) {
+  if (!driveCtx) return;
+  const w = 180;
+  const h = 320;
+  // Céu noturno chuvoso + silhueta de árvores/prédio
+  driveCtx.fillStyle = '#05080f';
+  driveCtx.fillRect(0, 0, w, h);
+
+  // Faróis iluminando a estrada molhada em perspectiva PS1
+  const horizon = 138;
+  driveCtx.fillStyle = '#090e16';
+  driveCtx.fillRect(0, horizon, w, h - horizon);
+
+  // Postes de luz âmbar passando devagar na lateral!
+  const lampCycle = (t * 0.65) % 1;
+  const lx = 90 + (lampCycle * lampCycle) * 115;
+  const ly = horizon - 8 - lampCycle * 36;
+  const glowR = 8 + lampCycle * 28;
+  const grad = driveCtx.createRadialGradient(lx, ly, 1, lx, ly, glowR);
+  grad.addColorStop(0, 'rgba(255, 198, 92, 0.72)');
+  grad.addColorStop(1, 'rgba(255, 198, 92, 0)');
+  driveCtx.fillStyle = grad;
+  driveCtx.fillRect(0, 0, w, horizon + 20);
+
+  // Faixas molhadas da estrada correndo
+  driveCtx.fillStyle = '#18202c';
+  driveCtx.beginPath();
+  driveCtx.moveTo(76, horizon);
+  driveCtx.lineTo(104, horizon);
+  driveCtx.lineTo(175, 224);
+  driveCtx.lineTo(5, 224);
+  driveCtx.closePath();
+  driveCtx.fill();
+
+  // Cone dos faróis no asfalto
+  const hl = driveCtx.createLinearGradient(90, 224, 90, horizon + 6);
+  hl.addColorStop(0, 'rgba(255, 232, 165, 0.28)');
+  hl.addColorStop(1, 'rgba(255, 232, 165, 0.02)');
+  driveCtx.fillStyle = hl;
+  driveCtx.beginPath();
+  driveCtx.moveTo(22, 224);
+  driveCtx.lineTo(158, 224);
+  driveCtx.lineTo(116, horizon + 8);
+  driveCtx.lineTo(64, horizon + 8);
+  driveCtx.closePath();
+  driveCtx.fill();
+
+  // Faixa tracejada central correndo
+  driveCtx.fillStyle = 'rgba(224, 184, 76, 0.55)';
+  for (let i = 0; i < 4; i++) {
+    const p = ((t * 1.15 + i * 0.25) % 1);
+    const y0 = horizon + p * p * 84;
+    const dh = 4 + p * 12;
+    driveCtx.fillRect(88 - p * 1.5, y0, 3 + p * 3, dh);
+  }
+
+  // Gotas de chuva escorrendo no para-brisa
+  driveCtx.strokeStyle = 'rgba(165, 200, 240, 0.45)';
+  driveCtx.lineWidth = 1;
+  rainDrops.forEach((d) => {
+    d.y += d.spd;
+    if (d.y > 224) {
+      d.y = -6;
+      d.x = Math.random() * w;
+    }
+    driveCtx.beginPath();
+    driveCtx.moveTo(d.x, d.y);
+    driveCtx.lineTo(d.x - 1, d.y + d.len);
+    driveCtx.stroke();
+  });
+
+  // Limpador de para-brisa varrendo suavemente
+  const wipeAng = -0.35 + Math.sin(t * 2.1) * 0.85;
+  driveCtx.strokeStyle = '#0c1016';
+  driveCtx.lineWidth = 4;
+  driveCtx.beginPath();
+  driveCtx.moveTo(46, 226);
+  driveCtx.lineTo(46 + Math.sin(wipeAng) * 98, 226 - Math.cos(wipeAng) * 98);
+  driveCtx.stroke();
+
+  // Painel escuro do carro anos 90 + topo do volante
+  driveCtx.fillStyle = '#07090c';
+  driveCtx.fillRect(0, 222, w, h - 222);
+  driveCtx.strokeStyle = '#1b222c';
+  driveCtx.lineWidth = 2;
+  driveCtx.beginPath();
+  driveCtx.moveTo(0, 222);
+  driveCtx.lineTo(w, 222);
+  driveCtx.stroke();
+  // Mostrador verde fraco do painel
+  driveCtx.fillStyle = 'rgba(92, 214, 115, 0.35)';
+  driveCtx.fillRect(28, 232, 42, 12);
+  driveCtx.fillStyle = 'rgba(224, 184, 76, 0.45)';
+  driveCtx.fillRect(114, 234, 24, 8);
+}
+
+function startDriveTransition() {
+  state.mode = 'drive_transition';
+  state.driveTimer = 0;
+  audio.playHangupBusyTone();
+  audio.setRainVolume(0.15);
+  audio.playMusicTrack('bedroom', 0.22);
+
+  if (ui.homeRecStamp) ui.homeRecStamp.innerHTML = '<span class="dot blink"></span> REC &nbsp; 01:58';
+  if (ui.homeLocStamp) ui.homeLocStamp.textContent = 'ESTRADA • BLOCO C';
+  if (ui.driveCanvas) ui.driveCanvas.classList.remove('hidden');
+
+  startTypewriterScript(driveTransitionLines, () => {
+    state.mode = 'briefing';
+    if (ui.driveCanvas) ui.driveCanvas.classList.add('hidden');
+    ui.briefingScreen.classList.remove('hidden');
+    audio.playAntigravityNotify();
+    audio.setMusicVolume(0.10);
+  });
 }
 
 function startHomePrologue() {
@@ -1333,7 +1708,11 @@ function startHomePrologue() {
   flashlight.intensity = 0;
 
   homePhoneGroup.position.copy(homeCellRestPos);
-  homePhoneGroup.rotation.set(0.12, 2.15, -0.08);
+  homePhoneGroup.rotation.copy(homeCellRestRot);
+
+  if (ui.homeRecStamp) ui.homeRecStamp.innerHTML = '<span class="dot blink"></span> REC &nbsp; 01:48';
+  if (ui.homeLocStamp) ui.homeLocStamp.textContent = 'QUARTO • LUCAS';
+  if (ui.driveCanvas) ui.driveCanvas.classList.add('hidden');
 
   ui.titleScreen.classList.add('hidden');
   ui.homeHud.classList.remove('hidden');
@@ -1345,8 +1724,8 @@ function startHomePrologue() {
     ui.eyelidsOverlay.classList.remove('hidden', 'half-open', 'open');
   }
 
-  audio.setRainVolume(0.26);
-  audio.start10BitHorrorMusic(0.14);
+  audio.setRainVolume(0.13);
+  audio.playMusicTrack('bedroom', 0.20);
   audio.setDreadFrequency(0.0);
 }
 
@@ -1358,10 +1737,8 @@ ui.answerHomePhoneBtn.addEventListener('click', () => {
   audio.playClick(880);
   if (ui.eyelidsOverlay) ui.eyelidsOverlay.classList.add('hidden');
   startTypewriterScript(homeCallLines, () => {
-    state.mode = 'briefing';
-    ui.briefingScreen.classList.remove('hidden');
-    audio.playAntigravityNotify();
-    audio.setMusicVolume(0.08);
+    // Após o telefone desligar na cara, Lucas sai sob a chuva reclamando sozinho até o Bloco C!
+    startDriveTransition();
   });
 });
 
@@ -1379,7 +1756,7 @@ const moveStick = { x: 0, y: 0, activeId: null, originX: 0, originY: 0 };
 
 window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
-  if ((state.mode === 'home_call' || state.mode === 'crt_tape' || state.mode === 'final_call') && (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE')) {
+  if ((state.mode === 'home_call' || state.mode === 'drive_transition' || state.mode === 'crt_tape' || state.mode === 'final_call') && (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE')) {
     advanceScript();
     return;
   }
@@ -1687,7 +2064,7 @@ function enterBuildingGameplay() {
   ui.hud.classList.remove('hidden');
 
   audio.setMusicVolume(0.0001);
-  audio.setRainVolume(0.11);
+  audio.setRainVolume(0.06);
   audio.setDreadFrequency(0.0);
   showSubtitle('LUCAS', 'Entrei no Anexo 4. O caderno do Daniel está aberto ali na mesa à direita.', 5.8);
 }
@@ -1695,9 +2072,9 @@ function enterBuildingGameplay() {
 ui.audioToggleBtn.addEventListener('click', () => {
   audio.init();
   audio.playClick(580);
-  audio.setRainVolume(0.22);
-  audio.start10BitHorrorMusic(0.24);
-  audio.setDreadFrequency(0.38);
+  audio.setRainVolume(0.11);
+  audio.playMusicTrack('menu', 0.28);
+  audio.setDreadFrequency(0.32);
 });
 
 ui.startBtn.addEventListener('click', () => {
@@ -1747,19 +2124,26 @@ function animate(now) {
 
   if (state.mode === 'title') return;
 
+  // Transição cinematográfica: dirigindo sob a chuva até o Bloco C reclamando sozinho!
+  if (state.mode === 'drive_transition') {
+    state.driveTimer += dt;
+    drawDriveScene(state.driveTimer);
+    return;
+  }
+
   // Cena no Quarto de Lucas: acordando na cama com o toque real do celular!
   if (state.mode === 'home_approach' || state.mode === 'home_call' || state.mode === 'briefing') {
     state.homeTimer += dt;
     const t = state.homeTimer;
 
-    // 0.8s: O celular começa a tocar o toque real do MyInstants no criado-mudo!
+    // 0.75s: O celular começa a tocar o toque real do MyInstants no criado-mudo!
     if (state.mode === 'home_approach' && !state.homeRingStarted && t >= 0.75) {
       state.homeRingStarted = true;
       state.phoneRinging = true;
       audio.startRingLoop();
     }
 
-    // Coreografia das pálpebras (0.0-1.1s dormindo -> 1.1s entreabre -> 2.1s abre totalmente!)
+    // Coreografia das pálpebras (0.0-1.1s dormindo -> 1.1s entreabre -> 2.15s abre totalmente!)
     if (ui.eyelidsOverlay && state.mode === 'home_approach') {
       if (t >= 1.1 && t < 2.15) {
         ui.eyelidsOverlay.classList.add('half-open');
@@ -1769,7 +2153,7 @@ function animate(now) {
       }
     }
 
-    // 0.0-1.6s: Deitado olhando pro teto; 1.6s-4.8s: Senta na cama e vira a cabeça pro celular tocando!
+    // 0.0-1.5s: Deitado olhando pro teto; 1.5s-4.7s: Senta na cama e vira a cabeça pro celular tocando!
     const wakeProgress = Math.max(0, Math.min(1, (t - 1.5) / 3.2));
     const ease = 1 - Math.pow(1 - wakeProgress, 3);
     camera.position.lerpVectors(bedCamLying, bedCamSitting, ease);
@@ -1777,22 +2161,26 @@ function animate(now) {
     tempLook.lerpVectors(bedLookCeiling, bedLookPhone, ease);
     camera.lookAt(tempLook);
 
-    // Vibração física do celular retrô na madeira + brilho verde do visor piscando!
+    // Vibração física do celular retrô na madeira + orientação 100% EM PÉ ao atender!
     if (state.phoneRinging && state.mode === 'home_approach') {
       homePhoneGroup.position.set(
         homeCellRestPos.x + Math.sin(now * 0.13) * 0.006,
         homeCellRestPos.y,
         homeCellRestPos.z + Math.cos(now * 0.17) * 0.005
       );
+      homePhoneGroup.rotation.copy(homeCellRestRot);
       homeCellGlow.intensity = 1.2 + Math.sin(now * 0.018) * 0.75;
     } else if (state.mode === 'home_call') {
-      // Ao atender, Lucas ergue levemente o celular em direção à câmera/mão!
+      // Ao atender, Lucas ergue o celular EM PÉ (antena pra cima, visor virado pro jogador!)
       homePhoneGroup.position.lerp(homeCellHandPos, Math.min(1, dt * 4.5));
-      homePhoneGroup.rotation.x += (0.85 - homePhoneGroup.rotation.x) * Math.min(1, dt * 4.5);
-      homeCellGlow.position.copy(homePhoneGroup.position).add(new THREE.Vector3(0, 0.1, 0));
-      homeCellGlow.intensity = 1.1;
+      homePhoneGroup.rotation.x += (homeCellHandRot.x - homePhoneGroup.rotation.x) * Math.min(1, dt * 5.0);
+      homePhoneGroup.rotation.y += (homeCellHandRot.y - homePhoneGroup.rotation.y) * Math.min(1, dt * 5.0);
+      homePhoneGroup.rotation.z += (homeCellHandRot.z - homePhoneGroup.rotation.z) * Math.min(1, dt * 5.0);
+      homeCellGlow.position.copy(homePhoneGroup.position).add(new THREE.Vector3(-0.08, 0.05, 0));
+      homeCellGlow.intensity = 0.85;
     } else {
       homePhoneGroup.position.copy(homeCellRestPos);
+      homePhoneGroup.rotation.copy(homeCellRestRot);
       homeCellGlow.intensity = 0.45;
     }
 
