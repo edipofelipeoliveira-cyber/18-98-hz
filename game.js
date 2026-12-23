@@ -114,6 +114,7 @@ const ui = {
   optHudOpVal: $('opt-hudop-val'),
   optSens: $('opt-sens'),
   optSensVal: $('opt-sens-val'),
+  optMonster: $('opt-monster'),
   optVol: $('opt-vol'),
   optVolVal: $('opt-vol-val'),
   restartBtn: $('restart-btn'),
@@ -220,6 +221,15 @@ const state = {
     servSMOpen: false,
     hasCarKey: false,
     patioGateUnlocked: false,
+    exitDoorOpen: false,
+    patioWestOpen: false,
+    vestDanielOpen: false,
+    subCBOpen: false,
+    subServOpen: false,
+    danLabOpen: false,
+    labArchOpen: false,
+    westSMOpen: false,
+    corridorPowerOff: false,
     readArchiveDossier: false,
     hasVhsTape: false,
     vhsWatched: false,
@@ -1811,7 +1821,10 @@ function handleResize() {
 }
 handleResize();
 window.addEventListener('resize', handleResize);
-window.addEventListener('orientationchange', () => setTimeout(handleResize, 180));
+window.addEventListener('orientationchange', () => setTimeout(handleResize, 220));
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', handleResize);
+}
 
 if (ui.fullscreenLandscapeBtn) {
   ui.fullscreenLandscapeBtn.addEventListener('click', async () => {
@@ -2157,7 +2170,38 @@ const lServ2 = new THREE.PointLight(0xc96c38, 0.62, 7.0, 1.7);
 lServ2.position.set(5.40, 2.35, -16.5);
 const lServ3 = new THREE.PointLight(0xc96c38, 0.72, 7.2, 1.7);
 lServ3.position.set(5.40, 2.35, -28.0);
-scene.add(lVent, lServ1, lServ2, lServ3);
+// Iluminação V4.0: Pátio Externo (poste + pisca-alerta do carro + Guarita), Subestação, Vestiário, Lab Audiometria e Corredor Norte-Oeste!
+const lPatioLamp = new THREE.PointLight(0xffcf82, 2.1, 11.0, 1.5);
+lPatioLamp.position.set(-2.05, 3.45, 9.80);
+const lPatioHazard = new THREE.PointLight(0xff8c1a, 2.6, 6.2, 1.6);
+lPatioHazard.position.set(1.85, 1.20, 9.55);
+const lGuarita = new THREE.PointLight(0x74c2a8, 1.15, 5.4, 1.7);
+lGuarita.position.set(-6.28, 2.15, 10.90);
+const lSub = new THREE.PointLight(0xe08240, 1.30, 7.2, 1.6);
+lSub.position.set(3.10, 2.40, -6.95);
+const lVest = new THREE.PointLight(0x88b4b8, 1.05, 7.6, 1.7);
+lVest.position.set(-5.40, 2.40, -4.05);
+const lLab = new THREE.PointLight(0x56d8b0, 1.35, 7.4, 1.6);
+lLab.position.set(-5.82, 2.40, -20.10);
+const lWestCorr = new THREE.PointLight(0xc96c38, 0.72, 7.2, 1.7);
+lWestCorr.position.set(-6.08, 2.40, -29.65);
+scene.add(lVent, lServ1, lServ2, lServ3, lPatioLamp, lPatioHazard, lGuarita, lSub, lVest, lLab, lWestCorr);
+
+// Chuva 3D caindo ao vivo no Pátio Externo atrás da porta de aço!
+const PATIO_RAIN_COUNT = 180;
+const patioRainPos = new Float32Array(PATIO_RAIN_COUNT * 3);
+for (let i = 0; i < PATIO_RAIN_COUNT; i++) {
+  patioRainPos[i * 3] = -8.0 + Math.random() * 12.0;
+  patioRainPos[i * 3 + 1] = 0.2 + Math.random() * 4.8;
+  patioRainPos[i * 3 + 2] = 3.2 + Math.random() * 10.2;
+}
+const patioRainGeo = new THREE.BufferGeometry();
+patioRainGeo.setAttribute('position', new THREE.BufferAttribute(patioRainPos, 3));
+const patioRainPoints = new THREE.Points(
+  patioRainGeo,
+  new THREE.PointsMaterial({ color: 0xaec4db, size: 0.045, transparent: true, opacity: 0.58 })
+);
+scene.add(patioRainPoints);
 
 const beaconLight = new THREE.PointLight(0x7be3ff, 1.8, 3.2, 1.6);
 scene.add(beaconLight);
@@ -2269,6 +2313,8 @@ let breakerLedMesh = null;
 let keypadLedMesh = null;
 let safeLedMesh = null;
 let exitDoorLedMesh = null;
+let patioGateLedMesh = null;
+let subPowerLedMesh = null;
 let smBreakerALever = null;
 let smBreakerBLever = null;
 let smBreakerARestRot = new THREE.Euler();
@@ -2281,7 +2327,18 @@ let doorMachLeaf = null;
 let doorServA4Leaf = null;
 let doorServCBLeaf = null;
 let doorServSMLeaf = null;
-const doorTargets = { a4: 0, arch: 0, mach: 0, servA4: 0, servCB: 0, servSM: 0 };
+let doorExitLeaf = null;
+let doorPatioWestLeaf = null;
+let doorVestDanielLeaf = null;
+let doorSubCBLeaf = null;
+let doorSubServLeaf = null;
+let doorDanLabLeaf = null;
+let doorLabArchLeaf = null;
+let doorWestSMLeaf = null;
+const doorTargets = {
+  a4: 0, arch: 0, mach: 0, servA4: 0, servCB: 0, servSM: 0,
+  exit: 0, patioWest: 0, vestDaniel: 0, subCB: 0, subServ: 0, danLab: 0, labArch: 0, westSM: 0,
+};
 
 const anexoPhoneAnchor = new THREE.Group();
 anexoPhoneAnchor.position.set(1.75, 0.865, 0.05);
@@ -2291,7 +2348,7 @@ const consolePhoneAnchor = new THREE.Group();
 consolePhoneAnchor.position.set(0.45, 1.06, -34.1);
 scene.add(consolePhoneAnchor);
 
-gltfLoader.load('./assets/models/complexo_anexo4_completo.glb?v=31', (gltf) => {
+gltfLoader.load('./assets/models/complexo_anexo4_completo.glb?v=40', (gltf) => {
   complexModel = gltf.scene;
   makePS1MaterialsInModel(complexModel);
   let fanHubMesh = null;
@@ -2315,10 +2372,24 @@ gltfLoader.load('./assets/models/complexo_anexo4_completo.glb?v=31', (gltf) => {
     if (o.name === 'Door_A4_Exit_LED') {
       if (o.material) o.material = o.material.clone();
       exitDoorLedMesh = o;
+      setMeshTint(exitDoorLedMesh, 0x42e868, 0x28b84c);
+    }
+    if (o.name === 'Patio_Gate_LED') {
+      if (o.material) o.material = o.material.clone();
+      patioGateLedMesh = o;
       setMeshTint(
-        exitDoorLedMesh,
+        patioGateLedMesh,
         state.puzzles.patioGateUnlocked ? 0x42e868 : 0xf2281e,
         state.puzzles.patioGateUnlocked ? 0x28b84c : 0xd42218
+      );
+    }
+    if (o.name === 'Sub_PowerLED') {
+      if (o.material) o.material = o.material.clone();
+      subPowerLedMesh = o;
+      setMeshTint(
+        subPowerLedMesh,
+        state.puzzles.corridorPowerOff ? 0xf2281e : 0x42e868,
+        state.puzzles.corridorPowerOff ? 0xd42218 : 0x28b84c
       );
     }
     if (o.name === 'Puz_SM_BreakerA_Lever') {
@@ -2339,6 +2410,14 @@ gltfLoader.load('./assets/models/complexo_anexo4_completo.glb?v=31', (gltf) => {
     if (o.name === 'Door_Serv_A4_Leaf') doorServA4Leaf = o;
     if (o.name === 'Door_Serv_CB_Leaf') doorServCBLeaf = o;
     if (o.name === 'Door_Serv_SM_Leaf') doorServSMLeaf = o;
+    if (o.name === 'Door_A4_Exit_Leaf') doorExitLeaf = o;
+    if (o.name === 'Door_Patio_West_Leaf') doorPatioWestLeaf = o;
+    if (o.name === 'Door_Vest_Daniel_Leaf') doorVestDanielLeaf = o;
+    if (o.name === 'Door_Sub_CB_Leaf') doorSubCBLeaf = o;
+    if (o.name === 'Door_Sub_Serv_Leaf') doorSubServLeaf = o;
+    if (o.name === 'Door_Dan_Lab_Leaf') doorDanLabLeaf = o;
+    if (o.name === 'Door_Lab_Arch_Leaf') doorLabArchLeaf = o;
+    if (o.name === 'Door_West_SM_Leaf') doorWestSMLeaf = o;
   });
   scene.add(complexModel);
   scene.updateMatrixWorld(true);
@@ -2426,7 +2505,7 @@ addStoryTrigger('anexo_wall_fan', 'INTERRUPTOR DO VENTILADOR (PAREDE)', [-2.88, 
 addStoryTrigger('anexo_toolbox', 'CAIXA DE FERRAMENTAS', [-2.68, 0.92, -1.18], [0.52, 0.36, 0.42], 3.3, null, [-1.75, -1.15]);
 addStoryTrigger('anexo_lamp', 'ABAJUR DA MESA', [1.15, 1.24, 0.0], [0.24, 0.32, 0.24], 3.1, null, [0.35, 0.0]);
 addStoryTrigger('anexo_chair', 'CADEIRA DO ANEXO 4', [0.62, 0.52, 0.09], [0.54, 0.72, 0.54], 3.0, null, [-0.15, 0.35]);
-addStoryTrigger('anexo_exit_door', 'PORTA DE ENTRADA / SAÍDA (TRAVADA)', [0.0, 1.25, 2.95], [1.3, 2.18, 0.35], 3.3, null, [0.0, 1.85]);
+addStoryTrigger('anexo_exit_door', 'PORTA DE AÇO — PÁTIO EXTERNO', [0.0, 1.25, 3.05], [1.3, 2.18, 0.35], 3.3, null, [0.0, 1.85]);
 
 // --- SALA 2: CORREDOR B & SALA DE DESCANSO DE DANIEL (9 pontos interativos!) ---
 addStoryTrigger('corridor_sign', 'PLACA DO SETOR ACÚSTICO', [1.18, 1.48, -7.8], [0.32, 0.55, 0.85], 3.2, null, [0.2, -7.8]);
@@ -2495,6 +2574,25 @@ patioRelayLedMesh.position.set(-0.09, 0.12, 0);
 patioRelayBox.add(relayBody, patioRelayLedMesh);
 addStoryTrigger('serv_gate_relay', 'RELÉ DO PORTÃO DO PÁTIO (TRAVADO)', [6.10, 1.42, -25.00], [0.42, 0.62, 0.58], 3.2, patioRelayBox, [5.15, -25.00]);
 
+// --- V4.0 NOVAS ÁREAS (PÁTIO EXTERNO, GUARITA, SUBESTAÇÃO, VESTIÁRIO, CABINE AUDIOMETRIA, CORREDOR NORTE-OESTE) ---
+addStoryTrigger('patio_daniel_car', 'CARRO DE DANIEL (PISCA-ALERTA)', [1.85, 1.05, 9.55], [1.9, 1.4, 4.2], 3.8, null, [0.15, 9.55]);
+addStoryTrigger('patio_street_gate', 'PORTÃO DA RUA (TRAVADO)', [0.0, 1.45, 13.30], [3.4, 2.6, 0.4], 3.5, null, [0.0, 12.10]);
+addStoryTrigger('guarita_logbook', 'CADERNO DA PORTARIA (00:15)', [-7.10, 0.98, 10.90], [0.55, 0.35, 0.70], 3.2, null, [-5.90, 10.90]);
+addStoryTrigger('hide_guarita_desk', 'ESCONDER SOB BALCÃO DA GUARITA', [-7.10, 0.45, 11.70], [0.75, 0.75, 0.85], 3.0, null, [-5.90, 11.70]);
+addStoryTrigger('door_patio_west', 'PORTA LATERAL — VESTIÁRIO', [-5.20, 1.25, 3.10], [1.2, 2.15, 0.38], 3.3, null, [-5.20, 4.15]);
+addStoryTrigger('door_vest_daniel', 'PORTA VESTIÁRIO ↔ SALA DE DANIEL', [-5.20, 1.25, -11.20], [1.2, 2.15, 0.38], 3.3, null, [-5.20, -10.15]);
+addStoryTrigger('hide_vest_stall', 'ESCONDER NA CABINE DO VESTIÁRIO', [-6.45, 1.15, -4.00], [0.95, 1.90, 1.10], 3.2, null, [-5.30, -4.00]);
+addStoryTrigger('vest_note', 'BILHETE NO ARMÁRIO DO VESTIÁRIO', [-3.68, 1.32, -8.80], [0.55, 0.75, 1.20], 3.2, null, [-4.55, -8.80]);
+addStoryTrigger('door_sub_cb', 'PORTA SUBESTAÇÃO (CORREDOR B)', [1.60, 1.25, -7.00], [0.38, 2.15, 1.2], 3.3, null, [0.75, -7.00]);
+addStoryTrigger('door_sub_serv', 'PORTA SUBESTAÇÃO (SERVIÇO)', [4.60, 1.25, -7.00], [0.38, 2.15, 1.2], 3.3, null, [3.95, -7.00]);
+addStoryTrigger('sub_power_switch', 'CHAVE GERAL DE LUZ (CORREDOR B)', [3.10, 1.45, -10.50], [0.75, 0.90, 0.40], 3.2, null, [3.10, -9.95]);
+addStoryTrigger('door_dan_lab', 'PORTA CABINE DE AUDIOMETRIA', [-5.80, 1.25, -15.40], [1.2, 2.15, 0.38], 3.3, null, [-5.80, -14.40]);
+addStoryTrigger('door_lab_arch', 'PORTA LABORATÓRIO ↔ ARQUIVO', [-4.00, 1.25, -22.80], [0.38, 2.15, 1.2], 3.3, null, [-4.85, -22.80]);
+addStoryTrigger('lab_audio_report', 'RELATÓRIO DE AUDIOMETRIA (1998)', [-6.68, 0.96, -19.25], [0.65, 0.45, 0.60], 3.2, null, [-5.90, -18.25]);
+addStoryTrigger('lab_decoy_btn', 'BOTÃO DE PULSO ACÚSTICO (ISCA)', [-6.12, 0.92, -19.25], [0.42, 0.38, 0.42], 3.2, null, [-5.55, -18.25]);
+addStoryTrigger('hide_west_locker', 'ARMÁRIO DO CORREDOR NORTE-OESTE', [-7.15, 1.15, -29.00], [0.68, 1.95, 1.00], 3.2, null, [-6.25, -29.00]);
+addStoryTrigger('door_west_sm', 'PORTA NORTE-OESTE ↔ MÁQUINAS', [-4.50, 1.25, -33.00], [0.38, 2.15, 1.2], 3.3, null, [-5.45, -33.00]);
+
 const HIDE_SPOTS = {
   hide_a4_desk: {
     id: 'hide_a4_desk',
@@ -2523,6 +2621,27 @@ const HIDE_SPOTS = {
     camPos: [5.72, 1.38, -17.50],
     baseYaw: Math.PI / 2,
     exitPos: [5.12, -17.50],
+  },
+  hide_guarita_desk: {
+    id: 'hide_guarita_desk',
+    label: 'BALCÃO DA GUARITA (PÁTIO)',
+    camPos: [-7.05, 0.56, 11.40],
+    baseYaw: -Math.PI / 2,
+    exitPos: [-5.85, 11.40],
+  },
+  hide_vest_stall: {
+    id: 'hide_vest_stall',
+    label: 'CABINE DO VESTIÁRIO',
+    camPos: [-6.75, 1.18, -4.00],
+    baseYaw: -Math.PI / 2,
+    exitPos: [-5.30, -4.00],
+  },
+  hide_west_locker: {
+    id: 'hide_west_locker',
+    label: 'ARMÁRIO NORTE-OESTE',
+    camPos: [-7.04, 1.38, -29.00],
+    baseYaw: -Math.PI / 2,
+    exitPos: [-6.15, -29.00],
   },
 };
 
@@ -2581,20 +2700,91 @@ function isWalkable(x, z, crouched = state.crouched) {
     if (x > 0.58 && z > -0.62 && z < 0.62) return false;
     return true;
   }
+  // Vão Porta de Aço Anexo 4 -> Pátio Externo (V4.0!)
+  if (p.exitDoorOpen && Math.abs(x) <= 0.48 && z >= 2.55 && z <= 3.55) return true;
+
+  // 7) PÁTIO EXTERNO CHUVOSO + GUARITA DA PORTARIA (V4.0!)
+  if ((p.exitDoorOpen || p.patioWestOpen) && x >= -7.85 && x <= 3.85 && z >= 3.35 && z <= 13.15) {
+    // Carro do Daniel estacionado no pátio (X=[0.75..2.95], Z=[7.25..11.85])
+    if (x > 0.75 && x < 2.95 && z > 7.25 && z < 11.85) return false;
+    // Poste de luz do pátio
+    if (x > -2.65 && x < -1.95 && z > 9.45 && z < 10.15) return false;
+    // Paredes e balcão da Guarita (permite entrar pela porta Leste em Z=[10.45..11.35] e caminhar no interior!)
+    if (x < -4.35 && z > 8.95 && z < 12.85) {
+      if (x >= -6.60 && x <= -4.85 && z >= 9.55 && z <= 12.25) return true;
+      if (x >= -4.95 && x <= -4.25 && z >= 10.45 && z <= 11.35) return true;
+      return false;
+    }
+    return true;
+  }
+
+  // Vão Porta Lateral Pátio <-> Vestiário Oeste (V4.0!)
+  if (p.patioWestOpen && x >= -5.65 && x <= -4.75 && z >= 2.65 && z <= 3.55) return true;
+
+  // 9) VESTIÁRIO & BANHEIROS DOS TÉCNICOS — ALA OESTE SUL (V4.0!)
+  if ((p.patioWestOpen || p.vestDanielOpen) && x >= -7.25 && x <= -3.55 && z >= -10.95 && z <= 2.85) {
+    // Cabines de banheiro (parede oeste)
+    if (x < -5.82 && z > -7.25 && z < -0.75) return false;
+    // Balcão de pias (parede leste)
+    if (x > -4.05 && z > -5.95 && z < -2.05) return false;
+    // Armários do vestiário (parede leste norte)
+    if (x > -4.05 && z > -10.10 && z < -7.50) return false;
+    // Banco de madeira sul
+    if (x > -5.20 && x < -4.30 && z > -2.30 && z < 0.70) return false;
+    return true;
+  }
+
+  // Vão Vestiário <-> Sala de Daniel (V4.0!)
+  if (p.vestDanielOpen && x >= -5.65 && x <= -4.75 && z >= -11.95 && z <= -10.85) return true;
+
   // Porta Anexo 4 -> Corredor B (SÓ abre depois do Fusível + Código 0148!)
   if (p.corridorUnlocked && Math.abs(x) <= 0.48 && z >= -3.4 && z <= -2.7) return true;
 
   // 2) Corredor B
-  if ((p.corridorUnlocked || p.servCBOpen) && x >= -1.18 && x <= 1.18 && z >= -20.8 && z <= -3.2) return true;
+  if ((p.corridorUnlocked || p.servCBOpen || p.subCBOpen || p.vestDanielOpen) && x >= -1.18 && x <= 1.18 && z >= -20.8 && z <= -3.2) return true;
+
+  // 8) SUBESTAÇÃO ELÉTRICA LESTE (VÃO ENTRE CORREDOR B E SERVIÇO — V4.0!)
+  if (p.subCBOpen && x >= 1.05 && x <= 2.05 && z >= -7.42 && z <= -6.58) return true;
+  if (p.subServOpen && x >= 4.15 && x <= 4.95 && z >= -7.42 && z <= -6.58) return true;
+  if ((p.subCBOpen || p.subServOpen) && x >= 1.90 && x <= 4.30 && z >= -10.45 && z <= -3.45) {
+    // 2 Transformadores centrais com corredor livre 360° em volta para driblar!
+    if (x > 2.42 && x < 3.78 && z > -5.65 && z < -4.15) return false;
+    if (x > 2.42 && x < 3.78 && z > -9.85 && z < -8.35) return false;
+    return true;
+  }
 
   // Porta Corredor B -> Sala de Descanso de Daniel
-  if ((p.corridorUnlocked || p.servCBOpen) && x >= -2.0 && x <= -1.15 && z >= -13.85 && z <= -12.75) return true;
+  if ((p.corridorUnlocked || p.servCBOpen || p.vestDanielOpen) && x >= -2.0 && x <= -1.15 && z >= -13.85 && z <= -12.75) return true;
 
   // 2b) Sala de Descanso de Daniel
-  if ((p.corridorUnlocked || p.servCBOpen) && x >= -7.1 && x <= -1.95 && z >= -14.95 && z <= -11.9) {
+  if ((p.corridorUnlocked || p.servCBOpen || p.vestDanielOpen || p.danLabOpen) && x >= -7.1 && x <= -1.95 && z >= -14.95 && z <= -11.9) {
     if (x < -5.0 && z > -13.85 && z < -12.75) return false;
     return true;
   }
+
+  // Vão Sala de Daniel <-> Cabine de Audiometria (V4.0!)
+  if (p.danLabOpen && x >= -6.25 && x <= -5.35 && z >= -15.80 && z <= -14.80) return true;
+
+  // 10) CABINE DE AUDIOMETRIA / LABORATÓRIO 1998 — ALA OESTE NORTE (V4.0!)
+  if ((p.danLabOpen || p.labArchOpen || p.westSMOpen) && x >= -7.25 && x <= -4.35 && z >= -24.55 && z <= -15.65) {
+    // Divisória de vidro espelhado + mesa de audiometria (deixa passagem larga em X=[-5.25..-4.35]!)
+    if (x < -5.30 && z > -20.15 && z < -18.75) return false;
+    // Cadeira de teste na câmara isolada
+    if (x > -7.05 && x < -6.05 && z > -21.95 && z < -20.95) return false;
+    return true;
+  }
+
+  // Vão Cabine de Audiometria <-> Arquivo Analógico (V4.0!)
+  if (p.labArchOpen && x >= -4.55 && x <= -3.35 && z >= -23.25 && z <= -22.35) return true;
+
+  // 11) CORREDOR TÉCNICO NORTE-OESTE (CABINE <-> SALA DAS MÁQUINAS — V4.0!)
+  if ((p.danLabOpen || p.labArchOpen || p.westSMOpen) && x >= -7.25 && x <= -4.85 && z >= -34.15 && z <= -24.35) {
+    // Armário Esconderijo #7 (Hide_West_Locker em X=-7.24, Z=-29.00)
+    if (x < -6.68 && z > -29.65 && z < -28.35) return false;
+    return true;
+  }
+  // Vão Corredor Norte-Oeste <-> Sala das Máquinas (V4.0!)
+  if (p.westSMOpen && x >= -5.05 && x <= -3.85 && z >= -33.42 && z <= -32.58) return true;
 
   // ATALHO 1 (V2.0): Duto de Ventilação (Sala de Daniel <-> Arquivo, EXIGE AGACHADO + GRADE ABERTA!)
   if (p.ventOpen && crouched && x >= -3.45 && x <= -2.75 && z >= -21.65 && z <= -14.85) return true;
@@ -2602,9 +2792,11 @@ function isWalkable(x, z, crouched = state.crouched) {
   // Porta Corredor B -> Arquivo Analógico (SÓ abre com a Chave do Arquivo!)
   if (p.archiveUnlocked && Math.abs(x) <= 0.48 && z >= -21.5 && z <= -20.75) return true;
 
-  // 3) Arquivo Analógico (acessível pela porta principal OU pelo Duto de Ventilação!)
-  if ((p.archiveUnlocked || p.ventOpen) && x >= -3.5 && x <= 3.5 && z >= -29.8 && z <= -21.4) {
-    if (Math.abs(x) > 1.90 && z < -22.2 && z > -29.2) return false;
+  // 3) Arquivo Analógico (acessível pela porta principal, Duto OU Cabine de Audiometria!)
+  if ((p.archiveUnlocked || p.ventOpen || p.labArchOpen) && x >= -3.5 && x <= 3.5 && z >= -29.8 && z <= -21.4) {
+    // Estantes Leste + Estantes Oeste (deixa vão livre em Z=[-23.45..-22.1] na oeste para sair da porta do Laboratório!)
+    if (x > 1.90 && z < -22.2 && z > -29.2) return false;
+    if (x < -1.90 && z < -23.55 && z > -29.2) return false;
     if (x > 0.35 && x < 2.25 && z > -27.4 && z < -26.2) return false;
     return true;
   }
@@ -2613,22 +2805,22 @@ function isWalkable(x, z, crouched = state.crouched) {
   if (p.vhsWatched && Math.abs(x) <= 0.48 && z >= -30.5 && z <= -29.75) return true;
 
   // 4) Sala das Máquinas
-  if ((p.vhsWatched || p.servSMOpen) && x >= -4.0 && x <= 4.0 && z >= -37.8 && z <= -30.4) {
+  if ((p.vhsWatched || p.servSMOpen || p.westSMOpen) && x >= -4.0 && x <= 4.0 && z >= -37.8 && z <= -30.4) {
     if (Math.abs(x) < 1.15 && z > -34.7 && z < -33.5) return false;
     return true;
   }
 
   // ATALHO 2 (V2.0): Corredor de Serviço Leste (circuito fechado 360°!)
-  const inServOpen = p.servCBOpen || p.servA4Open || p.servSMOpen;
+  const inServOpen = p.servCBOpen || p.servA4Open || p.servSMOpen || p.subServOpen;
   if (inServOpen && x >= 4.78 && x <= 6.02 && z >= -32.28 && z <= -1.32) {
     // Bloqueia o corpo físico do Armário Esconderijo #4 (Hide_Serv_Locker em X=5.88, Z=-17.50)
     if (x > 5.42 && z > -18.12 && z < -16.88) return false;
     return true;
   }
-  // Ramo Sul (Anexo 4 <-> Corredor de Serviço): lado Leste da porta (x>=3.42) sempre acessível pelo Corredor de Serviço; vão da porta (x=3.10) exige servA4Open!
+  // Ramo Sul (Anexo 4 <-> Corredor de Serviço)
   if (inServOpen && x >= 3.42 && x <= 4.88 && z >= -2.18 && z <= -1.42) return true;
   if (p.servA4Open && x >= 2.55 && x <= 3.50 && z >= -2.18 && z <= -1.42) return true;
-  // Ramo Médio (Corredor B <-> Corredor de Serviço): lado Leste (x>=1.92) acessível pelo Serviço; vão da porta (x=1.60) exige servCBOpen!
+  // Ramo Médio (Corredor B <-> Corredor de Serviço)
   if (inServOpen && x >= 1.92 && x <= 4.88 && z >= -11.88 && z <= -11.12) return true;
   if (p.servCBOpen && x >= 1.08 && x <= 2.00 && z >= -11.88 && z <= -11.12) return true;
   // Ramo Norte (Sala das Máquinas <-> Corredor de Serviço)
@@ -2638,10 +2830,18 @@ function isWalkable(x, z, crouched = state.crouched) {
 }
 
 function getRoomLabel(z, x) {
+  if (z > 3.1) {
+    if (x < -4.5 && z > 9.0 && z < 12.7) return 'GUARITA DO PÁTIO';
+    return 'PÁTIO EXTERNO';
+  }
   if (x > 4.55 || (x > 2.75 && z < -1.15 && z > -2.5) || (x > 1.35 && z < -10.8 && z > -12.2)) {
     return 'CORREDOR DE SERVIÇO';
   }
-  if (x < -2.4 && z <= -15.1 && z >= -21.3) return 'DUTO DE VENTILAÇÃO';
+  if (x > 1.65 && x <= 4.55 && z <= -3.1 && z >= -10.8) return 'SUBESTAÇÃO';
+  if (x < -3.2 && z <= 3.1 && z >= -11.2) return 'VESTIÁRIO OESTE';
+  if (x < -4.05 && z <= -15.4 && z >= -24.8) return 'CABINE AUDIOMETRIA';
+  if (x < -4.55 && z < -24.8 && z >= -34.5) return 'CORREDOR NORTE-OESTE';
+  if (x < -2.4 && x >= -3.8 && z <= -15.1 && z >= -21.3) return 'DUTO DE VENTILAÇÃO';
   if (z > -3.1) return 'ANEXO 4';
   if (z > -21.1) return x < -1.8 ? 'SALA DE DANIEL' : 'CORREDOR B';
   if (z > -30.1) return 'ARQUIVO 1998';
@@ -2649,36 +2849,79 @@ function getRoomLabel(z, x) {
 }
 
 // ======================================================
-// 9B. GRAFO DE NAVEGAÇÃO EM LOOP (COM DUTO AGACHADO + CORREDOR DE SERVIÇO LESTE!)
+// 9B. GRAFO DE NAVEGAÇÃO V4.0 — 11 ÁREAS & 3 LOOPS FECHADOS (40 NÓS 100% CONEXOS!)
 // ======================================================
 const NAV_NODES = {
-  a4_center:    { x: -0.35, z: 1.20,   room: 'ANEXO 4', adj: ['a4_north'] },
+  // Anexo 4
+  a4_center:    { x: -0.35, z: 1.20,   room: 'ANEXO 4', adj: ['a4_north', 'a4_south'] },
+  a4_south:     { x: 0.0,   z: 2.25,   room: 'ANEXO 4', adj: ['a4_center', 'patio_n'] },
   a4_north:     { x: -0.15, z: -2.05,  room: 'ANEXO 4', adj: ['a4_center', 'a4_east', 'cb_start'] },
   a4_east:      { x: 2.25,  z: -1.80,  room: 'ANEXO 4', adj: ['a4_north', 'serv_s'] },
-  cb_start:     { x: 0.0,   z: -3.80,  room: 'CORREDOR B', adj: ['a4_north', 'cb_east'] },
-  cb_east:      { x: 0.75,  z: -11.50, room: 'CORREDOR B', adj: ['cb_start', 'cb_mid', 'serv_m'] },
+  // Pátio Externo + Guarita (V4.0)
+  patio_n:      { x: 0.0,   z: 4.30,   room: 'PÁTIO EXTERNO', adj: ['a4_south', 'patio_w', 'patio_mid'] },
+  patio_w:      { x: -5.20, z: 4.30,   room: 'PÁTIO EXTERNO', adj: ['patio_n', 'vest_s', 'patio_sw'] },
+  patio_mid:    { x: -0.40, z: 9.55,   room: 'PÁTIO EXTERNO', adj: ['patio_n', 'patio_gate', 'patio_sw'] },
+  patio_sw:     { x: -3.60, z: 10.90,  room: 'PÁTIO EXTERNO', adj: ['patio_w', 'patio_mid', 'guarita_in'] },
+  patio_gate:   { x: 0.0,   z: 12.10,  room: 'PÁTIO EXTERNO', adj: ['patio_mid'] },
+  guarita_in:   { x: -5.70, z: 10.90,  room: 'GUARITA DO PÁTIO', adj: ['patio_sw'] },
+  // Vestiário Oeste (V4.0)
+  vest_s:       { x: -5.20, z: 2.00,   room: 'VESTIÁRIO OESTE', adj: ['patio_w', 'vest_mid'] },
+  vest_mid:     { x: -5.00, z: -4.00,  room: 'VESTIÁRIO OESTE', adj: ['vest_s', 'vest_n'] },
+  vest_n:       { x: -5.20, z: -10.10, room: 'VESTIÁRIO OESTE', adj: ['vest_mid', 'dan_sw'] },
+  // Corredor B
+  cb_start:     { x: 0.0,   z: -3.80,  room: 'CORREDOR B', adj: ['a4_north', 'cb_sub'] },
+  cb_sub:       { x: 0.60,  z: -7.00,  room: 'CORREDOR B', adj: ['cb_start', 'cb_east', 'sub_w'] },
+  cb_east:      { x: 0.75,  z: -11.50, room: 'CORREDOR B', adj: ['cb_sub', 'cb_mid', 'serv_m'] },
   cb_mid:       { x: 0.0,   z: -13.30, room: 'CORREDOR B', adj: ['cb_east', 'cb_end', 'dan_door'] },
   cb_end:       { x: 0.0,   z: -19.80, room: 'CORREDOR B', adj: ['cb_mid', 'ar_entry'] },
+  // Subestação Leste (V4.0)
+  sub_w:        { x: 2.15,  z: -7.00,  room: 'SUBESTAÇÃO', adj: ['cb_sub', 'sub_e', 'sub_n'] },
+  sub_e:        { x: 4.05,  z: -7.00,  room: 'SUBESTAÇÃO', adj: ['sub_w', 'serv_sub', 'sub_n'] },
+  sub_n:        { x: 3.10,  z: -10.05, room: 'SUBESTAÇÃO', adj: ['sub_w', 'sub_e'] },
+  // Sala de Daniel
   dan_door:     { x: -2.40, z: -13.30, room: 'SALA DE DANIEL', adj: ['cb_mid', 'dan_mid'] },
-  dan_mid:      { x: -4.25, z: -13.30, room: 'SALA DE DANIEL', adj: ['dan_door', 'dan_vent'] },
+  dan_mid:      { x: -4.25, z: -13.30, room: 'SALA DE DANIEL', adj: ['dan_door', 'dan_vent', 'dan_sw', 'dan_nw'] },
+  dan_sw:       { x: -5.20, z: -12.30, room: 'SALA DE DANIEL', adj: ['dan_mid', 'vest_n'] },
+  dan_nw:       { x: -5.80, z: -14.40, room: 'SALA DE DANIEL', adj: ['dan_mid', 'lab_s'] },
   dan_vent:     { x: -3.10, z: -14.50, room: 'SALA DE DANIEL', adj: ['dan_mid', 'vent_mid'] },
+  // Cabine de Audiometria + Corredor Técnico Norte-Oeste (V4.0)
+  lab_s:        { x: -5.80, z: -16.40, room: 'CABINE AUDIOMETRIA', adj: ['dan_nw', 'lab_pass'] },
+  lab_pass:     { x: -4.80, z: -19.50, room: 'CABINE AUDIOMETRIA', adj: ['lab_s', 'lab_n'] },
+  lab_n:        { x: -4.85, z: -22.80, room: 'CABINE AUDIOMETRIA', adj: ['lab_pass', 'ar_west', 'west_s'] },
+  west_s:       { x: -5.80, z: -25.40, room: 'CORREDOR NORTE-OESTE', adj: ['lab_n', 'west_mid'] },
+  west_mid:     { x: -5.80, z: -29.00, room: 'CORREDOR NORTE-OESTE', adj: ['west_s', 'west_n'] },
+  west_n:       { x: -5.50, z: -33.00, room: 'CORREDOR NORTE-OESTE', adj: ['west_mid', 'sm_west_door'] },
+  // Duto + Arquivo Analógico
   vent_mid:     { x: -3.10, z: -18.25, room: 'DUTO DE VENTILAÇÃO', adj: ['dan_vent', 'ar_vent'] },
-  ar_vent:      { x: -3.10, z: -21.75, room: 'ARQUIVO 1998', adj: ['vent_mid', 'ar_entry'] },
-  ar_entry:     { x: 0.0,   z: -22.10, room: 'ARQUIVO 1998', adj: ['cb_end', 'ar_vent', 'ar_mid'] },
+  ar_vent:      { x: -3.10, z: -21.75, room: 'ARQUIVO 1998', adj: ['vent_mid', 'ar_entry', 'ar_west'] },
+  ar_west:      { x: -2.80, z: -22.80, room: 'ARQUIVO 1998', adj: ['lab_n', 'ar_vent', 'ar_entry'] },
+  ar_entry:     { x: 0.0,   z: -22.10, room: 'ARQUIVO 1998', adj: ['cb_end', 'ar_vent', 'ar_west', 'ar_mid'] },
   ar_mid:       { x: -0.55, z: -25.40, room: 'ARQUIVO 1998', adj: ['ar_entry', 'ar_south'] },
   ar_south:     { x: -0.20, z: -28.80, room: 'ARQUIVO 1998', adj: ['ar_mid', 'sm_entry'] },
-  sm_entry:     { x: 0.0,   z: -31.80, room: 'SALA DAS MÁQUINAS', adj: ['ar_south', 'sm_west', 'sm_east', 'sm_east_door'] },
+  // Sala das Máquinas (3 acessos independentes!)
+  sm_entry:     { x: 0.0,   z: -31.80, room: 'SALA DAS MÁQUINAS', adj: ['ar_south', 'sm_west_door', 'sm_west', 'sm_east', 'sm_east_door'] },
+  sm_west_door: { x: -3.45, z: -33.00, room: 'SALA DAS MÁQUINAS', adj: ['west_n', 'sm_entry', 'sm_west'] },
   sm_east_door: { x: 3.55,  z: -31.80, room: 'SALA DAS MÁQUINAS', adj: ['sm_entry', 'sm_east', 'serv_n'] },
-  sm_west:      { x: -2.90, z: -35.00, room: 'SALA DAS MÁQUINAS', adj: ['sm_entry', 'sm_back'] },
+  sm_west:      { x: -2.90, z: -35.00, room: 'SALA DAS MÁQUINAS', adj: ['sm_entry', 'sm_west_door', 'sm_back'] },
   sm_east:      { x: 2.90,  z: -35.00, room: 'SALA DAS MÁQUINAS', adj: ['sm_entry', 'sm_east_door', 'sm_back'] },
   sm_back:      { x: 0.0,   z: -36.60, room: 'SALA DAS MÁQUINAS', adj: ['sm_west', 'sm_east'] },
-  serv_s:       { x: 5.15,  z: -1.80,  room: 'CORREDOR DE SERVIÇO', adj: ['a4_east', 'serv_m'] },
-  serv_m:       { x: 5.15,  z: -11.50, room: 'CORREDOR DE SERVIÇO', adj: ['cb_east', 'serv_s', 'serv_n'] },
+  // Corredor de Serviço Leste
+  serv_s:       { x: 5.15,  z: -1.80,  room: 'CORREDOR DE SERVIÇO', adj: ['a4_east', 'serv_sub'] },
+  serv_sub:     { x: 5.15,  z: -7.00,  room: 'CORREDOR DE SERVIÇO', adj: ['serv_s', 'sub_e', 'serv_m'] },
+  serv_m:       { x: 5.15,  z: -11.50, room: 'CORREDOR DE SERVIÇO', adj: ['cb_east', 'serv_sub', 'serv_n'] },
   serv_n:       { x: 5.15,  z: -31.80, room: 'CORREDOR DE SERVIÇO', adj: ['serv_m', 'sm_east_door'] },
 };
 
 function canCrossNavEdge(a, b) {
   const pair = `${a}|${b}`;
+  if (pair === 'a4_south|patio_n' || pair === 'patio_n|a4_south') return state.puzzles.exitDoorOpen;
+  if (pair === 'patio_w|vest_s' || pair === 'vest_s|patio_w') return state.puzzles.patioWestOpen;
+  if (pair === 'vest_n|dan_sw' || pair === 'dan_sw|vest_n') return state.puzzles.vestDanielOpen;
+  if (pair === 'cb_sub|sub_w' || pair === 'sub_w|cb_sub') return state.puzzles.subCBOpen;
+  if (pair === 'sub_e|serv_sub' || pair === 'serv_sub|sub_e') return state.puzzles.subServOpen;
+  if (pair === 'dan_nw|lab_s' || pair === 'lab_s|dan_nw') return state.puzzles.danLabOpen;
+  if (pair === 'lab_n|ar_west' || pair === 'ar_west|lab_n') return state.puzzles.labArchOpen;
+  if (pair === 'west_n|sm_west_door' || pair === 'sm_west_door|west_n') return state.puzzles.westSMOpen;
   if (pair === 'a4_north|cb_start' || pair === 'cb_start|a4_north') return state.puzzles.corridorUnlocked;
   if (pair === 'cb_end|ar_entry' || pair === 'ar_entry|cb_end') return state.puzzles.archiveUnlocked;
   if (pair === 'ar_south|sm_entry' || pair === 'sm_entry|ar_south') return state.puzzles.vhsWatched;
@@ -3679,6 +3922,7 @@ function updatePhaseUI() {
 }
 
 function triggerPhaseDrift(reasonText) {
+  if (settings.monster !== 'on') return;
   cancelAutoWalk();
   closeAntiPhaseTuner();
   if (state.hiding) exitHideSpot();
@@ -3975,6 +4219,12 @@ function alertStalker(x, z, loudness = 0.7) {
 }
 
 function updateStalkerAI(dt, now, lookingAtFig) {
+  // V4.0: Opção para desativar o monstro e explorar/testar todos os puzzles e áreas com calma!
+  if (settings.monster !== 'on') {
+    stalker.active = false;
+    figure.visible = false;
+    return 0;
+  }
   // Desperta assim que o susto do Corredor B acontece (ou após rádio/disjuntores!)
   if (!stalker.active && state.puzzles.corridorUnlocked && state.corridorScareDone && !(state.puzzles.breakerA && state.puzzles.breakerB)) {
     stalker.active = true;
@@ -4463,8 +4713,9 @@ function interactWith(t) {
     p.patioGateUnlocked = true;
     setMeshGreen(patioRelayLedMesh);
     setMeshGreen(exitDoorLedMesh);
+    setMeshGreen(patioGateLedMesh);
     worldTargets.serv_gate_relay.userData.label = 'RELÉ DO PORTÃO (LIBERADO)';
-    worldTargets.anexo_exit_door.userData.label = 'PORTA DE SAÍDA — PÁTIO (LIBERADA)';
+    worldTargets.patio_street_gate.userData.label = 'PORTÃO DA RUA (LIBERADO)';
     audio.playSfx('breaker_clank', 0.94);
     audio.triggerHaptics([90, 40, 150], 100);
     triggerFlash(0.32);
@@ -4518,21 +4769,206 @@ function interactWith(t) {
   }
 
   if (id === 'anexo_exit_door') {
+    if (!p.exitDoorOpen) {
+      p.exitDoorOpen = true;
+      doorTargets.exit = 1.48;
+      worldTargets.anexo_exit_door.visible = false;
+      audio.playDoorOpen();
+      saveCheckpoint();
+      showToast('PORTA DE AÇO ABERTA — PÁTIO EXTERNO');
+      showSubtitle('LUCAS', 'Empurrei a barra antipânico! Dá pra sair pro Pátio Externo na chuva — o carro do Daniel está ali fora com o pisca-alerta ligado!', 6.2);
+    }
+    return;
+  }
+
+  // --- V4.0 INTERAÇÕES DAS 5 NOVAS ÁREAS (PÁTIO, GUARITA, SUBESTAÇÃO, VESTIÁRIO, AUDIOMETRIA, NORTE-OESTE) ---
+  if (id === 'patio_daniel_car') {
     if (p.hasCarKey && p.patioGateUnlocked) {
       audio.playDoorOpen();
-      audio.playSfx('car_engine_loop', 0.65);
-      triggerFlash(0.5);
+      audio.playSfx('car_engine_loop', 0.72);
+      triggerFlash(0.55);
       finishGame('E');
       return;
     }
     audio.playSfx('door_close', 0.65);
     if (p.hasCarKey && !p.patioGateUnlocked) {
-      showSubtitle('LUCAS', 'Estou com a chave do carro do Daniel, mas a trava magnética do portão ainda está fechada — preciso puxar o Relé do Portão no Corredor de Serviço Leste!', 6.0);
+      showSubtitle('LUCAS', 'Estou com a chave do carro do Daniel, mas o Portão da Rua ainda está trancado! Preciso puxar o Relé do Portão lá no Corredor de Serviço Leste.', 6.2);
     } else if (!p.hasCarKey && p.patioGateUnlocked) {
-      showSubtitle('LUCAS', 'O portão abriu, mas não vou longe a pé nessa tempestade. A chave do carro do Daniel está pendurada no Corredor de Serviço!', 5.6);
+      showSubtitle('LUCAS', 'O portão da rua já abriu, mas o carro tá sem chave! O Daniel deve ter deixado a chave pendurada no Corredor de Serviço.', 5.8);
     } else {
-      showSubtitle('LUCAS', 'Chuva pesada lá fora e a trava externa está fechada... preciso descobrir o que aconteceu com o Daniel (ou liberar o portão pelo Corredor de Serviço).', 5.2);
+      showSubtitle('LUCAS', 'O carro do Daniel ainda tá morno com o pisca-alerta ligado... mas está trancado sem a chave, e o portão da rua tá travado pelo relé.', 6.0);
     }
+    return;
+  }
+
+  if (id === 'patio_street_gate') {
+    audio.playSfx('metal_tap', 0.72);
+    if (p.patioGateUnlocked) {
+      showSubtitle('LUCAS', 'A trava magnética do portão tá verde! Se eu pegar a chave do carro do Daniel, consigo fugir daqui agora!', 5.6);
+    } else {
+      showSubtitle('LUCAS', 'Portão metálico da rua bloqueado por trava magnética (LED vermelho). O relé que libera esse portão fica no Corredor de Serviço Leste.', 6.0);
+    }
+    return;
+  }
+
+  if (id === 'guarita_logbook') {
+    const text =
+      'REGISTRO DA PORTARIA — 14 NOV 1998\n\n' +
+      '23:55 — Turno anterior saiu. Nenhuma outra entrada registrada após a meia-noite.\n' +
+      '00:15 — Vigia Daniel trancou o portão principal após ouvir passos vindos do Vestiário Oeste.\n\n' +
+      'OBS. DE MANUTENÇÃO: A porta lateral externa no muro norte do pátio leva direto ao Vestiário dos Técnicos — um acesso alternativo ao Bloco C sem passar pelo Corredor B.';
+    addCaseNote('Caderno da Portaria (00:15)', 'Ninguém entrou depois da meia-noite. A porta lateral do Pátio dá acesso ao Vestiário Oeste e à Sala de Daniel.');
+    openDocument('GUARITA DO PÁTIO — 00:15', 'CADERNO DA PORTARIA', text, () => {
+      showSubtitle('LUCAS', 'Essa porta lateral aqui no pátio entra direto no Vestiário Oeste... é uma segunda rota inteira pro prédio!', 5.6);
+    });
+    return;
+  }
+
+  if (id === 'hide_guarita_desk') {
+    enterHideSpot(HIDE_SPOTS.hide_guarita_desk);
+    showSubtitle('LUCAS', 'Escondido sob o balcão da Guarita... dá pra ver o pátio inteiro na chuva.', 4.2);
+    return;
+  }
+
+  if (id === 'door_patio_west') {
+    if (p.patioWestOpen) return;
+    p.patioWestOpen = true;
+    doorTargets.patioWest = 1.42;
+    worldTargets.door_patio_west.visible = false;
+    audio.playDoorOpen();
+    saveCheckpoint();
+    showToast('ACESSO ABERTO: PÁTIO ↔ VESTIÁRIO OESTE');
+    showSubtitle('LUCAS', 'A porta lateral do Vestiário abriu! Dá pra atravessar por aqui até a Sala de Daniel por fora do Corredor B.', 5.4);
+    return;
+  }
+
+  if (id === 'door_vest_daniel') {
+    if (p.vestDanielOpen) return;
+    p.vestDanielOpen = true;
+    doorTargets.vestDaniel = 1.42;
+    worldTargets.door_vest_daniel.visible = false;
+    audio.playDoorOpen();
+    saveCheckpoint();
+    showToast('LOOP OESTE ABERTO: VESTIÁRIO ↔ SALA DE DANIEL');
+    showSubtitle('LUCAS', 'Essa porta sai direto na Sala de Descanso do Daniel! Agora tenho rota de fuga pelo lado oeste também.', 5.4);
+    return;
+  }
+
+  if (id === 'hide_vest_stall') {
+    enterHideSpot(HIDE_SPOTS.hide_vest_stall);
+    showSubtitle('LUCAS', 'Trancado dentro da cabine do vestiário... respiração baixa.', 4.0);
+    return;
+  }
+
+  if (id === 'vest_note') {
+    const text =
+      'BILHETE ENFIADO NO ARMÁRIO (TÉCNICO ANTERIOR)\n\n' +
+      '"Não confie no Sr. Henrique. Ele lacrou a Cabine de Audiometria logo ao norte da Sala de Descanso, mas os equipamentos ainda zumbem de madrugada.\n\n' +
+      'Se precisar distrair o que fica rondando os corredores, o botão de pulso acústico na mesa da Cabine dispara um eco forte em outra sala."';
+    addCaseNote('Bilhete do Vestiário', 'Existe uma Cabine de Audiometria secreta ao norte da Sala de Daniel com um botão de isca acústica.');
+    openDocument('VESTIÁRIO OESTE', 'BILHETE DO TURNO ANTERIOR', text, () => {
+      showSubtitle('LUCAS', 'Uma Cabine de Audiometria escondida ao norte da sala do Daniel... preciso conferir esse laboratório!', 5.4);
+    });
+    return;
+  }
+
+  if (id === 'door_sub_cb') {
+    if (p.subCBOpen) return;
+    p.subCBOpen = true;
+    doorTargets.subCB = -1.42;
+    worldTargets.door_sub_cb.visible = false;
+    audio.playDoorOpen();
+    saveCheckpoint();
+    showToast('SUBESTAÇÃO ELÉTRICA ABERTA');
+    showSubtitle('LUCAS', 'Subestação dos transformadores... espaço bom pra dar a volta se algo me perseguir no Corredor B!', 5.4);
+    return;
+  }
+
+  if (id === 'door_sub_serv') {
+    if (p.subServOpen) return;
+    p.subServOpen = true;
+    doorTargets.subServ = -1.42;
+    worldTargets.door_sub_serv.visible = false;
+    audio.playDoorOpen();
+    saveCheckpoint();
+    showToast('ATALHO ABERTO: SUBESTAÇÃO ↔ SERVIÇO');
+    showSubtitle('LUCAS', 'Destravei a porta da Subestação pro Corredor de Serviço Leste!', 4.8);
+    return;
+  }
+
+  if (id === 'sub_power_switch') {
+    p.corridorPowerOff = !p.corridorPowerOff;
+    audio.playSfx('breaker_clank', 0.88);
+    setMeshTint(subPowerLedMesh, p.corridorPowerOff ? 0xf2281e : 0x42e868, p.corridorPowerOff ? 0xd42218 : 0x28b84c);
+    worldTargets.sub_power_switch.userData.label = p.corridorPowerOff ? 'RELIGAR LUZ DO CORREDOR B' : 'CORTAR LUZ DO CORREDOR B';
+    showToast(p.corridorPowerOff ? 'ILUMINAÇÃO DO CORREDOR B CORTADA' : 'ILUMINAÇÃO DO CORREDOR B RELIGADA');
+    showSubtitle('LUCAS', p.corridorPowerOff ? 'Cortei as fluorescentes do Corredor B — agora só a minha lanterna ilumina ali.' : 'Religuei a iluminação do Corredor B.', 4.6);
+    saveCheckpoint();
+    return;
+  }
+
+  if (id === 'door_dan_lab') {
+    if (p.danLabOpen) return;
+    p.danLabOpen = true;
+    doorTargets.danLab = 1.42;
+    worldTargets.door_dan_lab.visible = false;
+    audio.playDoorOpen();
+    saveCheckpoint();
+    showToast('CABINE DE AUDIOMETRIA ABERTA');
+    showSubtitle('LUCAS', 'Uma câmara de audiometria com vidro espelhado! Era aqui que faziam os testes de 18.98 Hz em 1998...', 5.6);
+    return;
+  }
+
+  if (id === 'door_lab_arch') {
+    if (p.labArchOpen) return;
+    p.labArchOpen = true;
+    doorTargets.labArch = 1.42;
+    worldTargets.door_lab_arch.visible = false;
+    audio.playDoorOpen();
+    saveCheckpoint();
+    showToast('ROTA OESTE ABERTA: LABORATÓRIO ↔ ARQUIVO');
+    showSubtitle('LUCAS', 'A porta do laboratório sai direto no Arquivo Analógico! Nem precisa passar pelo ponto cego do Corredor B.', 5.4);
+    return;
+  }
+
+  if (id === 'lab_audio_report') {
+    const text =
+      'RELATÓRIO DE AUDIOMETRIA — PROJETO COVENTRY / BLOCO C (1998)\n\n' +
+      'TESTE #14 — Exposição controlada a 18.98 Hz (ressonância do globo ocular humano).\n' +
+      'RESULTADO: 100% dos técnicos relataram calafrios imediatos, sensação de presença imóvel no canto do olho e vibração metálica sem vento.\n\n' +
+      'DIRETRIZ CONFIDENCIAL (SR. HENRIQUE): Manter a turbina do subsolo ligada durante a noite para "estudos contínuos". Nenhuma menção à polícia.';
+    addCaseNote('Relatório de Audiometria (1998)', 'Prova documental de que o Sr. Henrique mantinha a turbina de 18.98 Hz ativa de propósito para testar o efeito nos vigias.');
+    state.secretClues.dossier = true;
+    openDocument('CABINE DE AUDIOMETRIA — 1998', 'RELATÓRIO SECRETO', text, () => {
+      showSubtitle('LUCAS', 'O Sr. Henrique sabia de tudo desde 1998... usaram o Daniel e os outros vigias como cobaias nessa frequência!', 6.0);
+    });
+    return;
+  }
+
+  if (id === 'lab_decoy_btn') {
+    audio.playClick(920);
+    audio.playSfx('metal_tap', 0.92);
+    alertStalker(-4.25, -13.30, 1.0);
+    showToast('PULSO ACÚSTICO DISPARADO NA SALA DE DANIEL!');
+    showSubtitle('LUCAS', 'Disparei um pulso de isca pelos alto-falantes da Sala de Daniel — se houver algo por perto, vai investigar lá!', 5.4);
+    return;
+  }
+
+  if (id === 'hide_west_locker') {
+    enterHideSpot(HIDE_SPOTS.hide_west_locker);
+    showSubtitle('LUCAS', 'Escondido no armário do Corredor Norte-Oeste...', 4.0);
+    return;
+  }
+
+  if (id === 'door_west_sm') {
+    if (p.westSMOpen) return;
+    p.westSMOpen = true;
+    doorTargets.westSM = 1.42;
+    worldTargets.door_west_sm.visible = false;
+    audio.playDoorOpen();
+    saveCheckpoint();
+    showToast('3º ACESSO ABERTO: NORTE-OESTE ↔ MÁQUINAS');
+    showSubtitle('LUCAS', 'Abri a porta oeste da Sala das Máquinas! Agora tenho três saídas independentes lá dentro.', 5.4);
     return;
   }
 
@@ -5016,9 +5452,20 @@ function enterBuildingGameplay(saved = null) {
   carKeyMesh.visible = !p.hasCarKey;
   worldTargets.serv_patio_key.visible = !p.hasCarKey;
   worldTargets.serv_gate_relay.userData.label = p.patioGateUnlocked ? 'RELÉ DO PORTÃO (LIBERADO)' : 'RELÉ DO PORTÃO DO PÁTIO (TRAVADO)';
-  worldTargets.anexo_exit_door.userData.label = p.patioGateUnlocked ? 'PORTA DE SAÍDA — PÁTIO (LIBERADA)' : 'PORTA DE ENTRADA / SAÍDA (TRAVADA)';
+  worldTargets.patio_street_gate.userData.label = p.patioGateUnlocked ? 'PORTÃO DA RUA (LIBERADO)' : 'PORTÃO DA RUA (TRAVADO)';
+  worldTargets.anexo_exit_door.visible = !p.exitDoorOpen;
+  worldTargets.door_patio_west.visible = !p.patioWestOpen;
+  worldTargets.door_vest_daniel.visible = !p.vestDanielOpen;
+  worldTargets.door_sub_cb.visible = !p.subCBOpen;
+  worldTargets.door_sub_serv.visible = !p.subServOpen;
+  worldTargets.door_dan_lab.visible = !p.danLabOpen;
+  worldTargets.door_lab_arch.visible = !p.labArchOpen;
+  worldTargets.door_west_sm.visible = !p.westSMOpen;
+  worldTargets.sub_power_switch.userData.label = p.corridorPowerOff ? 'RELIGAR LUZ DO CORREDOR B' : 'CORTAR LUZ DO CORREDOR B';
   setMeshTint(patioRelayLedMesh, p.patioGateUnlocked ? 0x42e868 : 0xf2281e, p.patioGateUnlocked ? 0x28b84c : 0xd42218);
-  setMeshTint(exitDoorLedMesh, p.patioGateUnlocked ? 0x42e868 : 0xf2281e, p.patioGateUnlocked ? 0x28b84c : 0xd42218);
+  setMeshTint(patioGateLedMesh, p.patioGateUnlocked ? 0x42e868 : 0xf2281e, p.patioGateUnlocked ? 0x28b84c : 0xd42218);
+  setMeshTint(exitDoorLedMesh, 0x42e868, 0x28b84c);
+  setMeshTint(subPowerLedMesh, p.corridorPowerOff ? 0xf2281e : 0x42e868, p.corridorPowerOff ? 0xd42218 : 0x28b84c);
   updateAntiPhaseBtnUI();
   if (ventGrateMesh) ventGrateMesh.visible = !p.ventOpen;
   if (arTapeBoxMesh) arTapeBoxMesh.visible = !p.hasVhsTape;
@@ -5045,12 +5492,28 @@ function enterBuildingGameplay(saved = null) {
   doorTargets.servA4 = p.servA4Open ? -1.42 : 0;
   doorTargets.servCB = p.servCBOpen ? -1.42 : 0;
   doorTargets.servSM = p.servSMOpen ? 1.42 : 0;
+  doorTargets.exit = p.exitDoorOpen ? 1.48 : 0;
+  doorTargets.patioWest = p.patioWestOpen ? 1.42 : 0;
+  doorTargets.vestDaniel = p.vestDanielOpen ? 1.42 : 0;
+  doorTargets.subCB = p.subCBOpen ? -1.42 : 0;
+  doorTargets.subServ = p.subServOpen ? -1.42 : 0;
+  doorTargets.danLab = p.danLabOpen ? 1.42 : 0;
+  doorTargets.labArch = p.labArchOpen ? 1.42 : 0;
+  doorTargets.westSM = p.westSMOpen ? 1.42 : 0;
   if (doorA4Leaf) doorA4Leaf.rotation.y = doorTargets.a4;
   if (doorArchLeaf) doorArchLeaf.rotation.y = doorTargets.arch;
   if (doorMachLeaf) doorMachLeaf.rotation.y = doorTargets.mach;
   if (doorServA4Leaf) doorServA4Leaf.rotation.y = doorTargets.servA4;
   if (doorServCBLeaf) doorServCBLeaf.rotation.y = doorTargets.servCB;
   if (doorServSMLeaf) doorServSMLeaf.rotation.y = doorTargets.servSM;
+  if (doorExitLeaf) doorExitLeaf.rotation.y = doorTargets.exit;
+  if (doorPatioWestLeaf) doorPatioWestLeaf.rotation.y = doorTargets.patioWest;
+  if (doorVestDanielLeaf) doorVestDanielLeaf.rotation.y = doorTargets.vestDaniel;
+  if (doorSubCBLeaf) doorSubCBLeaf.rotation.y = doorTargets.subCB;
+  if (doorSubServLeaf) doorSubServLeaf.rotation.y = doorTargets.subServ;
+  if (doorDanLabLeaf) doorDanLabLeaf.rotation.y = doorTargets.danLab;
+  if (doorLabArchLeaf) doorLabArchLeaf.rotation.y = doorTargets.labArch;
+  if (doorWestSMLeaf) doorWestSMLeaf.rotation.y = doorTargets.westSM;
 
   audio.stopBusyToneLoop();
   audio.stopCarEngineLoop();
@@ -5134,6 +5597,7 @@ const settings = {
   touchMode: 'auto',
   hudOpacity: 82,
   sensitivity: 100,
+  monster: 'off',
   volume: 75,
 };
 
@@ -5173,6 +5637,13 @@ function applySettings() {
   if (settings.ps1Shader !== 'on') ps1Uniforms.uSnapRes.value.set(4096, 4096);
   dustPoints.visible = settings.particles === 'on';
   driveRainPoints.visible = settings.particles === 'on';
+  patioRainPoints.visible = settings.particles === 'on';
+  if (settings.monster !== 'on') {
+    stalker.active = false;
+    if (state.mode !== 'title') figure.visible = false;
+    state.eyePressure = 0;
+    if (ui.panicVignette) ui.panicVignette.style.opacity = '0';
+  }
 
   // 3) Estilo, Escala, Opacidade e Visibilidade do HUD
   if (ui.hud) {
@@ -5201,6 +5672,7 @@ function applySettings() {
   syncOptionPills(ui.optHud, settings.hudStyle);
   syncOptionPills(ui.optHudScale, settings.hudScale);
   syncOptionPills(ui.optTouch, settings.touchMode);
+  syncOptionPills(ui.optMonster, settings.monster);
   if (ui.optBrightness) ui.optBrightness.value = String(settings.brightness);
   if (ui.optBrightnessVal) ui.optBrightnessVal.textContent = `${settings.brightness}%`;
   if (ui.optFov) ui.optFov.value = String(settings.fov);
@@ -5271,6 +5743,7 @@ bindPillGroup(ui.optParticles, 'particles');
 bindPillGroup(ui.optHud, 'hudStyle');
 bindPillGroup(ui.optHudScale, 'hudScale');
 bindPillGroup(ui.optTouch, 'touchMode');
+bindPillGroup(ui.optMonster, 'monster');
 
 if (ui.optBrightness) ui.optBrightness.addEventListener('input', () => { settings.brightness = Number(ui.optBrightness.value); saveSettings(); applySettings(); });
 if (ui.optFov) ui.optFov.addEventListener('input', () => { settings.fov = Number(ui.optFov.value); saveSettings(); applySettings(); });
@@ -5671,8 +6144,8 @@ function animate(now) {
     if (state.floorTapTimer <= 0) floorTapMarker.visible = false;
   }
 
-  // Susto cinematográfico no Corredor B
-  if (state.puzzles.corridorUnlocked && !state.corridorScareDone && player.pos.z < -9.2) {
+  // Susto cinematográfico no Corredor B (só dispara se o Monstro estiver ATIVADO nas Opções!)
+  if (settings.monster === 'on' && state.puzzles.corridorUnlocked && !state.corridorScareDone && player.pos.z < -9.2 && Math.abs(player.pos.x) < 1.5) {
     state.corridorScareDone = true;
     state.tension = 0.72;
     lCorr2.intensity = 0.0;
@@ -5680,20 +6153,43 @@ function animate(now) {
     triggerFlash(0.32);
     state.cameraShake = 0.24;
     figure.visible = false;
-    setTimeout(() => { lCorr2.intensity = 1.15; }, 650);
+    setTimeout(() => { lCorr2.intensity = state.puzzles.corridorPowerOff ? 0.0 : 1.15; }, 650);
     showSubtitle('LUCAS', 'Quem estava parado ali no meio do corredor?! A luz piscou e sumiu!', 5.2);
   }
 
-  if (state.corridorScareDone || state.puzzles.corridorUnlocked) {
-    lCorr2.intensity = Math.sin(now * 0.03) > 0.92 ? 0.18 : 1.15;
+  // Controle de luz do Corredor B (respeita a Chave Geral da Subestação!)
+  if (state.puzzles.corridorPowerOff) {
+    lCorr1.intensity = 0.0;
+    lCorr2.intensity = 0.0;
+    lCorr3.intensity = 0.0;
+  } else {
+    lCorr1.intensity = 1.25;
+    lCorr3.intensity = 0.45;
+    if (state.corridorScareDone || state.puzzles.corridorUnlocked) {
+      lCorr2.intensity = Math.sin(now * 0.03) > 0.92 ? 0.18 : 1.15;
+    } else {
+      lCorr2.intensity = 1.15;
+    }
   }
+
+  // Pátio Externo: pisca-alerta do carro do Daniel + chuva 3D + som de chuva mais alto ao sair na tempestade!
+  lPatioHazard.intensity = (Math.floor(now / 460) % 2 === 0) ? 2.8 : 0.25;
+  if (patioRainPoints.visible) {
+    const pArr = patioRainGeo.attributes.position.array;
+    for (let i = 0; i < PATIO_RAIN_COUNT; i++) {
+      pArr[i * 3 + 1] -= dt * 7.8;
+      if (pArr[i * 3 + 1] < 0.05) pArr[i * 3 + 1] = 4.6 + Math.random() * 0.6;
+    }
+    patioRainGeo.attributes.position.needsUpdate = true;
+  }
+  audio.setRainVolume(player.pos.z > 3.1 ? 0.46 : 0.14);
 
   // Haste metálica / diapasão vibrando no Anexo 4 com SOM ESPACIAL REAL por proximidade!
   if (foilBladeMesh) {
     const vibAmp = state.puzzles.breakerA && state.puzzles.breakerB ? 0.0 : 0.075;
     foilBladeMesh.rotation.z = Math.sin(now * 0.08) * vibAmp;
   }
-  if (player.pos.z > -3.2 && player.pos.x < 3.2 && !(state.puzzles.breakerA && state.puzzles.breakerB)) {
+  if (player.pos.z > -3.2 && player.pos.z < 3.2 && player.pos.x > -3.2 && player.pos.x < 3.2 && !(state.puzzles.breakerA && state.puzzles.breakerB)) {
     const dRod = Math.hypot(player.pos.x - 2.35, player.pos.z - 0.0);
     const rodVol = Math.max(0.18, Math.min(0.68, 0.72 - dRod * 0.13));
     audio.setRodHumVolume(rodVol);
@@ -5705,7 +6201,7 @@ function animate(now) {
     giantFanPivot.rotation.z += fanSpeed;
   }
 
-  // Animação suave de TODAS as 6 portas (3 principais + 3 portas de serviço do loop V2.0!)
+  // Animação suave de TODAS as 14 portas hinged do complexo V4.0!
   const doorEase = Math.min(1, dt * 3.2);
   if (doorA4Leaf) doorA4Leaf.rotation.y += (doorTargets.a4 - doorA4Leaf.rotation.y) * doorEase;
   if (doorArchLeaf) doorArchLeaf.rotation.y += (doorTargets.arch - doorArchLeaf.rotation.y) * doorEase;
@@ -5713,6 +6209,14 @@ function animate(now) {
   if (doorServA4Leaf) doorServA4Leaf.rotation.y += (doorTargets.servA4 - doorServA4Leaf.rotation.y) * doorEase;
   if (doorServCBLeaf) doorServCBLeaf.rotation.y += (doorTargets.servCB - doorServCBLeaf.rotation.y) * doorEase;
   if (doorServSMLeaf) doorServSMLeaf.rotation.y += (doorTargets.servSM - doorServSMLeaf.rotation.y) * doorEase;
+  if (doorExitLeaf) doorExitLeaf.rotation.y += (doorTargets.exit - doorExitLeaf.rotation.y) * doorEase;
+  if (doorPatioWestLeaf) doorPatioWestLeaf.rotation.y += (doorTargets.patioWest - doorPatioWestLeaf.rotation.y) * doorEase;
+  if (doorVestDanielLeaf) doorVestDanielLeaf.rotation.y += (doorTargets.vestDaniel - doorVestDanielLeaf.rotation.y) * doorEase;
+  if (doorSubCBLeaf) doorSubCBLeaf.rotation.y += (doorTargets.subCB - doorSubCBLeaf.rotation.y) * doorEase;
+  if (doorSubServLeaf) doorSubServLeaf.rotation.y += (doorTargets.subServ - doorSubServLeaf.rotation.y) * doorEase;
+  if (doorDanLabLeaf) doorDanLabLeaf.rotation.y += (doorTargets.danLab - doorDanLabLeaf.rotation.y) * doorEase;
+  if (doorLabArchLeaf) doorLabArchLeaf.rotation.y += (doorTargets.labArch - doorLabArchLeaf.rotation.y) * doorEase;
+  if (doorWestSMLeaf) doorWestSMLeaf.rotation.y += (doorTargets.westSM - doorWestSMLeaf.rotation.y) * doorEase;
 
   if (state.phoneRinging && state.chapter === 4) {
     consolePhoneAnchor.position.x = 0.45 + Math.sin(now * 0.09) * 0.015;
