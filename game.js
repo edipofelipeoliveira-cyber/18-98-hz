@@ -94,6 +94,26 @@ const ui = {
   continueBtnLabel: $('continue-btn-label'),
   audioToggleBtn: $('audio-toggle-btn'),
   audioToggleLabel: $('audio-toggle-label'),
+  titleOptionsBtn: $('title-options-btn'),
+  hudOptionsBtn: $('hud-options-btn'),
+  settingsModal: $('settings-modal'),
+  settingsCloseBtn: $('settings-close-btn'),
+  settingsToTitleBtn: $('settings-to-title-btn'),
+  optQuality: $('opt-quality'),
+  optVhs: $('opt-vhs'),
+  optPs1Shader: $('opt-ps1shader'),
+  optParticles: $('opt-particles'),
+  optBrightness: $('opt-brightness'),
+  optBrightnessVal: $('opt-brightness-val'),
+  optHud: $('opt-hud'),
+  optHudScale: $('opt-hudscale'),
+  optTouch: $('opt-touch'),
+  optHudOp: $('opt-hudop'),
+  optHudOpVal: $('opt-hudop-val'),
+  optSens: $('opt-sens'),
+  optSensVal: $('opt-sens-val'),
+  optVol: $('opt-vol'),
+  optVolVal: $('opt-vol-val'),
   restartBtn: $('restart-btn'),
   choiceABtn: $('choice-a-btn'),
   choiceBBtn: $('choice-b-btn'),
@@ -237,57 +257,57 @@ function updateObjectiveUI() {
   let txt = '';
   if (!p.readAnexoBook) {
     act = 1;
-    txt = 'LEIA O LIVRO DE OCORRÊNCIAS NA MESA DO ANEXO 4';
+    txt = 'Livro de ocorrências na mesa';
   } else if (!p.readBadge) {
     act = 1;
-    txt = 'EXAMINE O CRACHÁ DE DANIEL NA MESA (SENHA NO VERSO)';
+    txt = 'Crachá de Daniel na mesa';
   } else if (!p.hasFuse) {
     act = 1;
-    txt = 'PEGUE O FUSÍVEL 30A NA BANCADA DE FERRAMENTAS (OESTE)';
+    txt = 'Fusível 30A (bancada oeste)';
   } else if (!p.fuseInstalled) {
     act = 1;
-    txt = 'INSTALE O FUSÍVEL NO QUADRO ELÉTRICO AO LADO DA PORTA';
+    txt = 'Instalar fusível no quadro';
   } else if (!p.corridorUnlocked) {
     act = 1;
-    txt = 'DIGITE O PIN (0148) NO TECLADO DA PORTA DO CORREDOR B';
+    txt = 'PIN 0148 na porta do Corredor B';
   } else if (!p.readDanielPage) {
     act = 2;
-    txt = 'ENTRE NA SALA DE DANIEL (ESQUERDA NO CORREDOR B) E LEIA A PÁGINA';
+    txt = 'Página na Sala de Daniel';
   } else if (!p.readDanielBoard) {
     act = 2;
-    txt = 'EXAMINE O PÔSTER ACÚSTICO NA PAREDE (FREQUÊNCIA DO RÁDIO)';
+    txt = 'Pôster acústico na parede';
   } else if (!p.radioSolved) {
     act = 2;
-    txt = 'SINTONIZE O RÁDIO DE DANIEL EM 89.4 MHz';
+    txt = 'Sintonizar rádio (89.4 MHz)';
   } else if (!p.checkedLockerAfterRadio && !p.hasArchiveKey) {
     act = 2;
-    txt = 'ABRA O ARMÁRIO DE VESTIÁRIO DE DANIEL (CÓDIGO DO COFRE)';
+    txt = 'Armário de Daniel (código)';
   } else if (!p.hasArchiveKey) {
     act = 2;
-    txt = 'ABRA O COFRE NA PAREDE (372) PARA PEGAR A CHAVE DO ARQUIVO';
-  } else if (!p.archiveUnlocked) {
+    txt = 'Cofre na parede (372)';
+  } else if (!p.archiveUnlocked && !p.ventOpen) {
     act = 2;
-    txt = 'DESTRANQUE A PORTA DO ARQUIVO NO FIM DO CORREDOR B';
+    txt = 'Abrir Arquivo (chave ou duto)';
   } else if (!p.hasVhsTape && !p.readArchiveDossier) {
     act = 3;
-    txt = 'EXAMINE AS ESTANTES DO ARQUIVO (DOSSIÊ 1998 OU FITA #04)';
+    txt = 'Vasculhar estantes do Arquivo';
   } else if (!p.hasVhsTape) {
     act = 3;
-    txt = 'PEGUE A FITA VHS #04 NA CAIXA DA ESTANTE OESTE';
+    txt = 'Fita VHS #04 (estante oeste)';
   } else if (!p.vhsWatched) {
     act = 3;
-    txt = 'INSIRA A FITA VHS #04 NO VIDEOCASSETE (MONITOR CRT)';
+    txt = 'Inserir Fita #04 no monitor CRT';
   } else if (!p.breakerA || !p.breakerB) {
     act = 4;
-    const rem = (!p.breakerA && !p.breakerB) ? 'OS 2 DISJUNTORES (OESTE E LESTE)' : !p.breakerA ? 'O DISJUNTOR A (OESTE)' : 'O DISJUNTOR B (LESTE)';
-    txt = `SALA DAS MÁQUINAS: DESLIGUE ${rem}`;
+    const rem = (!p.breakerA && !p.breakerB) ? 'disjuntores A e B' : !p.breakerA ? 'Disjuntor A (oeste)' : 'Disjuntor B (leste)';
+    txt = `Desligar ${rem}`;
   } else {
     act = 4;
-    txt = 'ATENDA SEU CELULAR NO CONSOLE CENTRAL';
+    txt = 'Atender celular no console';
   }
   state.chapter = act;
-  ui.objectiveStep.textContent = `ATO ${act}/4`;
-  ui.objective.textContent = txt;
+  if (ui.objectiveStep) ui.objectiveStep.textContent = `ATO ${act}/4`;
+  if (ui.objective) ui.objective.textContent = txt;
   renderInventoryBar();
   if (state.inBuilding && state.mode !== 'ending' && state.mode !== 'title') {
     saveCheckpoint();
@@ -948,8 +968,10 @@ class HorrorAudio {
     this.initialized = true;
     this.preloadAssets();
     state.audioEnabled = true;
+    const initVol = typeof settings !== 'undefined' ? Math.max(0.0001, (settings.volume / 100) * 0.85) : 0.65;
+    this.master.gain.value = initVol;
     ui.audioToggleBtn.classList.add('active-audio');
-    ui.audioToggleLabel.textContent = 'SOM 10-BIT SPU E CHUVA: LIGADO';
+    ui.audioToggleLabel.textContent = 'SOM: LIGADO';
   }
 
   playSfx(key, volume = 0.78, loop = false) {
@@ -1776,11 +1798,11 @@ renderer.setPixelRatio(1);
 const camera = new THREE.PerspectiveCamera(66, 16 / 9, 0.06, 58);
 camera.rotation.order = 'YXZ';
 
-const RENDER_SCALE = 0.34;
+let RENDER_SCALE = 0.36;
 function handleResize() {
   const rect = ui.stage.getBoundingClientRect();
-  const w = Math.max(260, Math.floor(rect.width * RENDER_SCALE));
-  const h = Math.max(148, Math.floor(rect.height * RENDER_SCALE));
+  const w = Math.max(240, Math.floor(rect.width * RENDER_SCALE));
+  const h = Math.max(135, Math.floor(rect.height * RENDER_SCALE));
   renderer.setSize(w, h, false);
   camera.aspect = rect.width / Math.max(1, rect.height);
   camera.updateProjectionMatrix();
@@ -2797,10 +2819,14 @@ function updateCompassAndBeacon(now) {
   while (diff < -Math.PI) diff += Math.PI * 2;
 
   let label = '';
-  if (Math.abs(diff) < 0.38) label = `À FRENTE — ${dist.toFixed(1)}m`;
-  else if (Math.abs(diff) > 2.35) label = `ATRÁS DE VOCÊ — ${dist.toFixed(1)}m`;
-  else if (diff > 0) label = `VIRE À ESQUERDA — ${dist.toFixed(1)}m`;
-  else label = `VIRE À DIREITA — ${dist.toFixed(1)}m`;
+  if (settings.hudStyle === 'full') {
+    if (Math.abs(diff) < 0.38) label = `À FRENTE · ${dist.toFixed(1)}m`;
+    else if (Math.abs(diff) > 2.35) label = `ATRÁS · ${dist.toFixed(1)}m`;
+    else if (diff > 0) label = `ESQUERDA · ${dist.toFixed(1)}m`;
+    else label = `DIREITA · ${dist.toFixed(1)}m`;
+  } else {
+    label = `(${dist.toFixed(1)}m)`;
+  }
   ui.directionGuide.textContent = label;
 }
 
@@ -3275,7 +3301,15 @@ window.addEventListener('keydown', (e) => {
     advanceScript();
     return;
   }
+  if (state.mode === 'settings' && e.code === 'Escape') {
+    closeSettingsModal();
+    return;
+  }
   if (state.mode !== 'playing') return;
+  if (e.code === 'Escape' && !state.hiding && !antiPhase.open) {
+    openSettingsModal();
+    return;
+  }
   if (e.code === 'KeyR') {
     toggleAntiPhaseTuner();
     return;
@@ -3325,8 +3359,9 @@ window.addEventListener('mousemove', (e) => {
   lastLookX = e.clientX;
   lastLookY = e.clientY;
   if (Math.hypot(e.clientX - tapStartX, e.clientY - tapStartY) > 8) tapMoved = true;
-  player.yaw -= dx * 0.0052;
-  player.pitch = Math.max(-1.05, Math.min(1.05, player.pitch - dy * 0.0044));
+  const sens = (settings.sensitivity || 100) / 100;
+  player.yaw -= dx * 0.0052 * sens;
+  player.pitch = Math.max(-1.05, Math.min(1.05, player.pitch - dy * 0.0044 * sens));
 });
 
 ui.joystickZone.addEventListener('touchstart', (e) => {
@@ -3375,8 +3410,9 @@ window.addEventListener('touchmove', (e) => {
       lastLookX = t.clientX;
       lastLookY = t.clientY;
       if (Math.hypot(t.clientX - tapStartX, t.clientY - tapStartY) > 10) tapMoved = true;
-      player.yaw -= dx * 0.0068;
-      player.pitch = Math.max(-1.05, Math.min(1.05, player.pitch - dy * 0.0055));
+      const sens = (settings.sensitivity || 100) / 100;
+      player.yaw -= dx * 0.0068 * sens;
+      player.pitch = Math.max(-1.05, Math.min(1.05, player.pitch - dy * 0.0055 * sens));
       e.preventDefault();
     }
   }
@@ -4984,12 +5020,189 @@ if (ui.hudMuteBtn) {
   });
 }
 
+// ======================================================
+// 14B. SISTEMA DE CONFIGURAÇÕES (QUALIDADE PS1, HUD, CONTROLES & ÁUDIO — SALVO EM LOCALSTORAGE!)
+// ======================================================
+const SETTINGS_KEY = 'hz1898_settings_v1';
+const QUALITY_SCALES = { ps1: 0.28, med: 0.36, high: 0.55, ultra: 0.80 };
+
+const settings = {
+  quality: 'med',
+  vhs: 'low',
+  ps1Shader: 'on',
+  particles: 'on',
+  brightness: 105,
+  hudStyle: 'clean',
+  hudScale: 'md',
+  touchMode: 'auto',
+  hudOpacity: 82,
+  sensitivity: 100,
+  volume: 75,
+};
+
+function loadSettings() {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (saved && typeof saved === 'object') Object.assign(settings, saved);
+  } catch (_e) {}
+}
+
+function saveSettings() {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch (_e) {}
+}
+
+function syncOptionPills(container, val) {
+  if (!container) return;
+  container.querySelectorAll('.opt-pill').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.val === String(val));
+  });
+}
+
+function applySettings() {
+  // 1) Qualidade 3D & Brilho
+  RENDER_SCALE = QUALITY_SCALES[settings.quality] || 0.36;
+  handleResize();
+  if (ui.canvas) ui.canvas.style.filter = `brightness(${settings.brightness}%)`;
+
+  // 2) Filtro VHS & Shader PS1 & Partículas 3D
+  document.body.classList.toggle('vhs-low', settings.vhs === 'low');
+  document.body.classList.toggle('vhs-off', settings.vhs === 'off');
+  ps1Uniforms.uDitherStrength.value = settings.ps1Shader === 'on' ? 1.0 : 0.0;
+  if (settings.ps1Shader !== 'on') ps1Uniforms.uSnapRes.value.set(4096, 4096);
+  dustPoints.visible = settings.particles === 'on';
+  driveRainPoints.visible = settings.particles === 'on';
+
+  // 3) Estilo, Escala, Opacidade e Visibilidade do HUD
+  if (ui.hud) {
+    ui.hud.classList.toggle('hud-clean', settings.hudStyle === 'clean');
+    ui.hud.classList.toggle('hud-immersive', settings.hudStyle === 'immersive');
+    ui.hud.classList.toggle('hud-scale-sm', settings.hudScale === 'sm');
+    ui.hud.classList.toggle('hud-scale-lg', settings.hudScale === 'lg');
+    ui.hud.style.setProperty('--hud-opacity', String((settings.hudOpacity || 82) / 100));
+
+    const isTouchDevice = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || window.innerWidth <= 960;
+    const hideTouch = settings.touchMode === 'hidden' || (settings.touchMode === 'auto' && !isTouchDevice);
+    ui.hud.classList.toggle('touch-hidden', hideTouch);
+  }
+
+  // 4) Volume mestre
+  if (audio.initialized && audio.master && !audio.muted) {
+    const volGain = Math.max(0.0001, (settings.volume / 100) * 0.85);
+    audio.master.gain.setTargetAtTime(volGain, audio.ctx.currentTime, 0.05);
+  }
+
+  // 5) Sincroniza controles visuais dentro do modal Opções
+  syncOptionPills(ui.optQuality, settings.quality);
+  syncOptionPills(ui.optVhs, settings.vhs);
+  syncOptionPills(ui.optPs1Shader, settings.ps1Shader);
+  syncOptionPills(ui.optParticles, settings.particles);
+  syncOptionPills(ui.optHud, settings.hudStyle);
+  syncOptionPills(ui.optHudScale, settings.hudScale);
+  syncOptionPills(ui.optTouch, settings.touchMode);
+  if (ui.optBrightness) ui.optBrightness.value = String(settings.brightness);
+  if (ui.optBrightnessVal) ui.optBrightnessVal.textContent = `${settings.brightness}%`;
+  if (ui.optHudOp) ui.optHudOp.value = String(settings.hudOpacity);
+  if (ui.optHudOpVal) ui.optHudOpVal.textContent = `${settings.hudOpacity}%`;
+  if (ui.optSens) ui.optSens.value = String(settings.sensitivity);
+  if (ui.optSensVal) ui.optSensVal.textContent = `${settings.sensitivity}%`;
+  if (ui.optVol) ui.optVol.value = String(settings.volume);
+  if (ui.optVolVal) ui.optVolVal.textContent = `${settings.volume}%`;
+}
+
+let modeBeforeSettings = 'title';
+function openSettingsModal() {
+  if (state.mode === 'settings') return;
+  modeBeforeSettings = state.mode;
+  cancelAutoWalk();
+  closeAntiPhaseTuner();
+  state.mode = 'settings';
+  applySettings();
+  if (ui.settingsToTitleBtn) {
+    ui.settingsToTitleBtn.classList.toggle('hidden', modeBeforeSettings === 'title');
+  }
+  if (ui.settingsModal) ui.settingsModal.classList.remove('hidden');
+  audio.playClick(620);
+}
+
+function closeSettingsModal() {
+  if (state.mode !== 'settings') return;
+  if (ui.settingsModal) ui.settingsModal.classList.add('hidden');
+  state.mode = modeBeforeSettings || 'title';
+  audio.playClick(460);
+}
+
+function returnToTitleMenu() {
+  saveCheckpoint();
+  cancelAutoWalk();
+  closeAntiPhaseTuner();
+  if (state.hiding) exitHideSpot();
+  audio.stopRingLoop();
+  audio.stopRodHum();
+  audio.setDynamicLayers(0, 0, false);
+  state.mode = 'title';
+  state.inBuilding = false;
+  if (ui.settingsModal) ui.settingsModal.classList.add('hidden');
+  if (ui.hud) ui.hud.classList.add('hidden');
+  if (ui.titleScreen) ui.titleScreen.classList.remove('hidden');
+  refreshTitleContinueBtn();
+  audio.playClick(420);
+}
+
+function bindPillGroup(container, key) {
+  if (!container) return;
+  container.addEventListener('click', (e) => {
+    const btn = e.target.closest('.opt-pill');
+    if (!btn) return;
+    settings[key] = btn.dataset.val;
+    saveSettings();
+    applySettings();
+    audio.playClick(580);
+  });
+}
+
+bindPillGroup(ui.optQuality, 'quality');
+bindPillGroup(ui.optVhs, 'vhs');
+bindPillGroup(ui.optPs1Shader, 'ps1Shader');
+bindPillGroup(ui.optParticles, 'particles');
+bindPillGroup(ui.optHud, 'hudStyle');
+bindPillGroup(ui.optHudScale, 'hudScale');
+bindPillGroup(ui.optTouch, 'touchMode');
+
+if (ui.optBrightness) ui.optBrightness.addEventListener('input', () => { settings.brightness = Number(ui.optBrightness.value); saveSettings(); applySettings(); });
+if (ui.optHudOp) ui.optHudOp.addEventListener('input', () => { settings.hudOpacity = Number(ui.optHudOp.value); saveSettings(); applySettings(); });
+if (ui.optSens) ui.optSens.addEventListener('input', () => { settings.sensitivity = Number(ui.optSens.value); saveSettings(); applySettings(); });
+if (ui.optVol) ui.optVol.addEventListener('input', () => { settings.volume = Number(ui.optVol.value); saveSettings(); applySettings(); });
+
+if (ui.titleOptionsBtn) ui.titleOptionsBtn.addEventListener('click', openSettingsModal);
+if (ui.hudOptionsBtn) bindTap(ui.hudOptionsBtn, openSettingsModal);
+if (ui.settingsCloseBtn) ui.settingsCloseBtn.addEventListener('click', closeSettingsModal);
+if (ui.settingsToTitleBtn) ui.settingsToTitleBtn.addEventListener('click', returnToTitleMenu);
+
 ui.audioToggleBtn.addEventListener('click', () => {
-  audio.init();
-  audio.playClick(580);
-  audio.setRainVolume(0.09);
-  audio.playMusicTrack('menu', 0.26);
-  audio.setDreadFrequency(0.28);
+  if (!audio.initialized) {
+    audio.init();
+    applySettings();
+    audio.playClick(580);
+    audio.setRainVolume(0.09);
+    audio.playMusicTrack('menu', 0.24);
+    audio.setDreadFrequency(0.24);
+    ui.audioToggleLabel.textContent = 'SOM: LIGADO';
+    ui.audioToggleBtn.classList.add('active-audio');
+  } else {
+    audio.toggleMute();
+    ui.audioToggleLabel.textContent = audio.muted ? 'SOM: MUDO' : 'SOM: LIGADO';
+    ui.audioToggleBtn.classList.toggle('active-audio', !audio.muted);
+  }
+});
+
+loadSettings();
+applySettings();
+window.addEventListener('resize', () => {
+  if (settings.touchMode === 'auto') applySettings();
 });
 
 if (ui.continueBtn) {
@@ -5044,14 +5257,43 @@ function animate(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
 
-  drawVhsNoise(state.mode === 'playing' ? state.tension : 0.22);
+  if (settings.vhs !== 'off') {
+    drawVhsNoise(state.mode === 'playing' ? state.tension : 0.22);
+  }
 
   if (state.flashTimer > 0) {
     state.flashTimer -= dt;
     if (state.flashTimer <= 0) ui.flash.style.opacity = '0';
   }
 
-  if (state.mode === 'title' || state.mode === 'foley_fade') return;
+  if (state.mode === 'foley_fade') return;
+
+  // V2.8: TELA INICIAL 3D AO VIVO — Câmera lenta deslizando pelo Corredor B PS1 com poeira, luz piscando e A Presença ao fundo!
+  if (state.mode === 'title' || (state.mode === 'settings' && modeBeforeSettings === 'title')) {
+    const t = now * 0.001;
+    playerHandGroup.visible = false;
+    flashlight.intensity = 2.4;
+    const glideZ = -4.8 - ((t * 0.36) % 7.2);
+    camera.position.set(Math.sin(t * 0.35) * 0.16, 1.48 + Math.sin(t * 0.9) * 0.018, glideZ);
+    camera.lookAt(Math.sin(t * 0.25) * 0.12, 1.38, glideZ - 7.0);
+    lCorr2.intensity = Math.sin(now * 0.018) > 0.92 ? 0.35 : 2.8;
+    // Silhueta distante no fundo escuro do corredor (aparece e some com a estática!)
+    figure.visible = Math.sin(t * 0.42) > -0.35;
+    figure.position.set(0.0, 0.0, -17.2);
+    figure.lookAt(camera.position.x, 0, camera.position.z);
+    setFigureFace('blank');
+    if (dustPoints.visible) {
+      const dArr = dustGeo.attributes.position.array;
+      for (let i = 0; i < DUST_COUNT; i++) {
+        dArr[i * 3 + 1] += dt * 0.032;
+        if (dArr[i * 3 + 1] > 2.75) dArr[i * 3 + 1] = 0.35;
+      }
+      dustGeo.attributes.position.needsUpdate = true;
+    }
+    if (settings.ps1Shader === 'on') ps1Uniforms.uSnapRes.value.set(240, 135);
+    renderer.render(scene, camera);
+    return;
+  }
 
   // Cena 3D REAL no Carro de Lucas dirigindo sob a chuva até parar diante do carro do Daniel no Bloco C!
   if (state.mode === 'drive_transition') {
@@ -5430,11 +5672,15 @@ function animate(now) {
     ui.panicVignette.style.opacity = pulse.toFixed(2);
   }
 
-  // V2.5: Shader GPU PS1 reativo à frequência 18.98 Hz & Deriva de Fase (vértices vibram mais sob pressão!)
-  const jitterFactor = Math.min(1.0, dreadIntensity * 0.65 + (state.phaseLevel - 1) * 0.16);
-  const snapW = Math.round(256 - jitterFactor * 124);
-  const snapH = Math.round(144 - jitterFactor * 70);
-  ps1Uniforms.uSnapRes.value.set(snapW, snapH);
+  // V2.5/V2.8: Shader GPU PS1 reativo à frequência 18.98 Hz (respeita toggle nas Opções!)
+  if (settings.ps1Shader === 'on') {
+    const jitterFactor = Math.min(1.0, dreadIntensity * 0.65 + (state.phaseLevel - 1) * 0.16);
+    const snapW = Math.round(256 - jitterFactor * 124);
+    const snapH = Math.round(144 - jitterFactor * 70);
+    ps1Uniforms.uSnapRes.value.set(snapW, snapH);
+  } else {
+    ps1Uniforms.uSnapRes.value.set(4096, 4096);
+  }
 
   // Poeira industrial 3D flutuando devagar (e vibrando sob picos de 18.98 Hz!)
   const dArr = dustGeo.attributes.position.array;
