@@ -172,20 +172,20 @@
         <div class="sh1-divider subtle" aria-hidden="true"></div>
 
         <div class="sh1-controls-list">
-          <div class="sh1-sublabel">COMANDOS</div>
+          <div class="sh1-sublabel">COMANDOS (1 MÃO)</div>
+          <div class="sh1-ctrl-row">
+            <span class="ctrl-left"><img class="px-ico" src="./assets/ui_ps1/ico_cursor.png" alt="" /> Toque num objeto</span>
+            <b>Ir até ele e examinar</b>
+          </div>
+          <div class="sh1-ctrl-row">
+            <span class="ctrl-left"><img class="px-ico" src="./assets/ui_ps1/ico_walk.png" alt="" /> Botão IR ou toque no chão</span>
+            <b>Andar automaticamente</b>
+          </div>
           <div class="sh1-ctrl-row">
             <span class="ctrl-left"><img class="px-ico" src="./assets/ui_ps1/ico_look.png" alt="" /> Arrastar a tela</span>
-            <b>Olhar ao redor</b>
+            <b>Olhar ao redor (360°)</b>
           </div>
-          <div class="sh1-ctrl-row">
-            <span class="ctrl-left"><img class="px-ico" src="./assets/ui_ps1/ico_walk.png" alt="" /> Direcional inferior</span>
-            <b>Caminhar pelo prédio</b>
-          </div>
-          <div class="sh1-ctrl-row">
-            <span class="ctrl-left"><img class="px-ico" src="./assets/ui_ps1/ico_torch.png" alt="" /> Usar / Luz</span>
-            <b>Examinar e Lanterna</b>
-          </div>
-          <div class="sh1-ctrl-pc">Teclado (PC): WASD mover • Arrastar mouse olhar • E usar • F lanterna</div>
+          <div class="sh1-ctrl-pc">No PC: clique direto nos objetos ou use WASD + Mouse + E + F</div>
         </div>
 
         <div class="sh1-divider" aria-hidden="true"></div>
@@ -246,8 +246,9 @@
       </div>
 
       <div id="toast" class="hidden"></div>
+      <div id="autowalk-pill" class="hidden">CAMINHANDO... TOQUE PARA PARAR</div>
 
-      <!-- Controles de 1 mão com textura discreta de console PS1 -->
+      <!-- Controles de 1 mão com Auto-Walk + Toque Direto nos objetos -->
       <div id="touch-controls">
         <div id="joystick-zone">
           <div id="joystick-base">
@@ -255,6 +256,10 @@
           </div>
         </div>
         <div id="action-zone">
+          <button id="btn-autowalk" class="touch-btn auto">
+            <img class="px-ico" src="./assets/ui_ps1/ico_walk.png" alt="" />
+            <span id="btn-autowalk-label">IR</span>
+          </button>
           <button id="btn-flashlight" class="touch-btn">
             <img class="px-ico" src="./assets/ui_ps1/ico_torch.png" alt="" />
             <span>LUZ</span>
