@@ -2,149 +2,213 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#050708" />
   <title>18.98 Hz — PS1 Analog Horror</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
 </head>
 <body>
-  <canvas id="game-canvas"></canvas>
+  <!-- Viewport Vertical 9:16 (uma mão só no celular / moldura CRT centralizada no PC) -->
+  <div id="stage">
+    <canvas id="game-canvas"></canvas>
 
-  <!-- Efeitos de tela VHS / PS1 -->
-  <div id="vhs-scanlines" aria-hidden="true"></div>
-  <div id="vhs-noise" aria-hidden="true"></div>
-  <div id="vhs-vignette" aria-hidden="true"></div>
-  <div id="flash-overlay" aria-hidden="true"></div>
-  <div id="scare-frame" aria-hidden="true"></div>
+    <!-- Camadas VHS reais -->
+    <canvas id="vhs-canvas" aria-hidden="true"></canvas>
+    <div id="vhs-scanlines" aria-hidden="true"></div>
+    <div id="vhs-tracking" aria-hidden="true"></div>
+    <div id="vhs-vignette" aria-hidden="true"></div>
+    <div id="flash-overlay" aria-hidden="true"></div>
+    <div id="scare-frame" aria-hidden="true"></div>
 
-  <!-- Fundo em vídeo (render do Blender caminhando pelo Corredor B) para as telas de menu -->
-  <video id="menu-bg-video" autoplay muted loop playsinline poster="./assets/renders/textured_02_corredor_b.png">
-    <source src="./assets/menu_corridor_walk.mp4" type="video/mp4" />
-  </video>
+    <!-- ===================================================
+         1. TELA INICIAL VERTICAL (ARTE 18.98 Hz + ECO + VHS)
+         =================================================== -->
+    <section id="title-screen" class="screen title-vertical active">
+      <div class="title-art-bg"></div>
+      <div class="resonance-echo" aria-hidden="true"></div>
 
-  <!-- Tela inicial (Identidade Puppet Combo / PS1 sobre o corredor em movimento) -->
-  <section id="title-screen" class="screen title-keyart active">
-    <div class="title-keyart-shade"></div>
-    <div class="title-left">
-      <div class="rec-badge"><span class="dot blink"></span> VHS • ANEXO 4 • NOV 1998</div>
-      <h1 class="brand-logo">18.98<span>Hz</span></h1>
-      <p class="subtitle">Baseado no incidente real de ressonância de infrassom em Coventry (1998).</p>
-      <div class="menu-stack">
-        <button id="start-btn" class="vhs-btn unified-btn">JOGAR</button>
+      <div class="vhs-topbar">
+        <span>PLAY ▶ &nbsp; SP</span>
+        <span id="menu-tape-clock">NOV 14 1998</span>
       </div>
-      <p class="hint">🎧 Use fones de ouvido e jogue no escuro.</p>
-    </div>
-  </section>
 
-  <!-- Prólogo / Explicação para primeira viagem (mesmo estilo cinematográfico aberto!) -->
-  <section id="intro-screen" class="screen title-keyart hidden">
-    <div class="title-keyart-shade intro-shade"></div>
-    <div class="intro-layout">
-      <div class="rec-badge"><span class="dot blink"></span> ORDEM DE SERVIÇO • 02:14</div>
-      <h2 class="intro-heading">Por que você está aqui</h2>
-      <div class="intro-story">
-        <p>Você é o técnico de manutenção do plantão noturno.</p>
-        <p>Funcionários relataram <b>calafrios</b> e um <b>vulto cinza no canto do olho</b> dentro do Anexo 4.</p>
-        <p>Sua tarefa é simples: <b>atender o telefone</b>, <b>ler o medidor</b>, <b>desligar o exaustor</b> e ir embora.</p>
-      </div>
-      <div class="controls-grid">
-        <div class="ctrl-box">
-          <div class="ctrl-title">NO COMPUTADOR</div>
-          <div><b>W A S D</b> — Andar</div>
-          <div><b>Mouse</b> — Olhar ao redor</div>
-          <div><b>E</b> — Usar / Pegar</div>
-          <div><b>F</b> — Lanterna</div>
+      <!-- Espaço aberto no meio para a arte do logo + corredor + silhueta brilharem -->
+      <div class="title-spacer"></div>
+
+      <!-- Menu na base escura (alcance do polegar!) -->
+      <div class="title-menu-dock">
+        <div class="resonance-status">
+          <span class="dot blink"></span>
+          <span>RESSONÂNCIA ATIVA • 18.98 Hz • 10-BIT VHS</span>
         </div>
-        <div class="ctrl-box">
-          <div class="ctrl-title">NO CELULAR</div>
-          <div><b>Círculo esq.</b> — Andar</div>
-          <div><b>Arrastar tela</b> — Olhar</div>
-          <div><b>USAR</b> — Interagir</div>
-          <div><b>LUZ</b> — Lanterna</div>
+
+        <button id="start-btn" class="crt-menu-btn primary">
+          <span class="arrow">▶</span>
+          <span>INICIAR JOGO</span>
+        </button>
+
+        <button id="audio-toggle-btn" class="crt-menu-btn secondary">
+          <span id="audio-toggle-label">♪ ATIVAR SOM 10-BIT + CHUVA</span>
+        </button>
+
+        <div class="one-hand-note">
+          🎧 Fones recomendados &nbsp;•&nbsp; 📱 Feito para 1 mão (vertical)
         </div>
       </div>
-      <div class="menu-stack intro-cta">
-        <button id="enter-btn" class="vhs-btn unified-btn">ENTRAR NO ANEXO 4</button>
+    </section>
+
+    <!-- ===================================================
+         2. PRÓLOGO NA CASA DO PERSONAGEM (TELEFONEMA 3D)
+         =================================================== -->
+    <div id="home-hud" class="overlay-layer hidden">
+      <div class="vhs-topbar">
+        <span><span class="dot blink"></span> REC &nbsp; 01:48</span>
+        <span>CASA • CHUVA</span>
+      </div>
+
+      <!-- Botão de atender quando câmera chega no telefone -->
+      <div id="home-answer-dock" class="bottom-cta-dock hidden">
+        <div class="ringing-label">☎ TELEFONE TOCANDO...</div>
+        <button id="answer-home-phone-btn" class="crt-menu-btn primary">
+          <span class="arrow">☎</span>
+          <span>ATENDER TELEFONE</span>
+        </button>
+      </div>
+
+      <!-- Caixa de conversa estilo Puppet Combo (apenas texto + som por palavra) -->
+      <div id="puppet-dialogue" class="puppet-dialogue hidden">
+        <div class="puppet-header">
+          <span id="puppet-speaker">SUPERVISOR</span>
+          <span class="puppet-line-tag">LINHA ANALÓGICA</span>
+        </div>
+        <div id="puppet-text" class="puppet-text"></div>
+        <div id="puppet-next-hint" class="puppet-next-hint hidden">TOQUE PARA CONTINUAR ▸</div>
       </div>
     </div>
-  </section>
 
-  <!-- HUD durante o jogo -->
-  <div id="hud" class="hidden">
-    <div class="hud-top">
-      <div class="vhs-stamp">
-        <div><span class="dot blink"></span> REC <span id="hud-clock">02:14:00</span></div>
-        <div class="hz-readout">SINAL: <span id="hud-hz">18.98</span> Hz</div>
+    <!-- ===================================================
+         3. MENSAGEM EXPLICATIVA PÓS-LIGAÇÃO (NOTIFICAÇÃO)
+         =================================================== -->
+    <section id="briefing-screen" class="screen briefing-overlay hidden">
+      <div class="briefing-toast-card">
+        <div class="briefing-badge">
+          <span class="ag-dot"></span>
+          <span>NOVA TAREFA RECEBIDA • ANEXO 4</span>
+        </div>
+        <h2 class="briefing-title">PLANTÃO DAS 02:14</h2>
+        <p class="briefing-body">
+          Vá ao <b>Anexo 4</b>, confira o medidor de <b>18.98 Hz</b>, desligue o exaustor e restaure a energia se o painel cair.
+        </p>
+
+        <div class="onehand-guide">
+          <div class="guide-title">CONTROLES (1 MÃO / VERTICAL)</div>
+          <div class="guide-row"><span>👆 Arrastar tela</span><b>Olhar ao redor</b></div>
+          <div class="guide-row"><span>🕹️ Círculo inferior</span><b>Andar</b></div>
+          <div class="guide-row"><span>⚡ Botão USAR / LUZ</span><b>Interagir e Lanterna</b></div>
+          <div class="guide-row pc-note"><span>⌨️ No PC</span><b>WASD + Mouse + E + F</b></div>
+        </div>
+
+        <button id="enter-anexo-btn" class="crt-menu-btn primary">
+          <span class="arrow">▶</span>
+          <span>IR PARA O ANEXO 4</span>
+        </button>
       </div>
-      <div class="hud-right">
-        <div class="diegetic-row">
-          <div id="battery-bars" class="battery-icon" title="Lanterna">
-            <span class="bar on"></span><span class="bar on"></span><span class="bar on"></span>
+    </section>
+
+    <!-- ===================================================
+         4. HUD DO JOGO (ANEXO 4 — VERTICAL 1 MÃO)
+         =================================================== -->
+    <div id="hud" class="overlay-layer hidden">
+      <div class="hud-top">
+        <div class="vhs-stamp">
+          <div><span class="dot blink"></span> REC <span id="hud-clock">02:14:00</span></div>
+          <div class="hz-readout">SINAL: <span id="hud-hz">18.98</span> Hz</div>
+        </div>
+        <div class="hud-right">
+          <div class="diegetic-row">
+            <div id="battery-bars" class="battery-icon" title="Lanterna">
+              <span class="bar on"></span><span class="bar on"></span><span class="bar on"></span>
+            </div>
+            <span id="hud-battery" class="sr-only">100%</span>
           </div>
-          <span id="hud-battery" class="sr-only">100%</span>
-        </div>
-        <div class="diegetic-row">
-          <div id="fuse-icons" class="fuse-row" title="Fusíveis">
-            <span class="fuse-slot"></span><span class="fuse-slot"></span>
+          <div class="diegetic-row">
+            <div id="fuse-icons" class="fuse-row" title="Fusíveis">
+              <span class="fuse-slot"></span><span class="fuse-slot"></span>
+            </div>
+            <span id="hud-fuses" class="sr-only">0/2</span>
           </div>
-          <span id="hud-fuses" class="sr-only">0/2</span>
-        </div>
-        <canvas id="hz-scope" width="96" height="28"></canvas>
-      </div>
-    </div>
-
-    <div id="crosshair">+</div>
-
-    <div id="prompt-pill" class="hidden"></div>
-
-    <div id="subtitle-box" class="hidden">
-      <div id="subtitle-speaker"></div>
-      <div id="subtitle-text"></div>
-    </div>
-
-    <div id="objective-bar">&gt; <span id="objective-text">ATENDA O TELEFONE</span></div>
-
-    <div id="toast" class="hidden"></div>
-
-    <!-- Controles mobile -->
-    <div id="touch-controls">
-      <div id="joystick-zone">
-        <div id="joystick-base">
-          <div id="joystick-knob"></div>
+          <canvas id="hz-scope" width="88" height="24"></canvas>
         </div>
       </div>
-      <div id="action-zone">
-        <button id="btn-flashlight" class="touch-btn">LUZ</button>
-        <button id="btn-interact" class="touch-btn primary">USAR</button>
+
+      <div id="objective-bar">&gt; <span id="objective-text">ATENDA O TELEFONE</span></div>
+
+      <div id="crosshair">+</div>
+      <div id="prompt-pill" class="hidden"></div>
+
+      <div id="subtitle-box" class="hidden">
+        <div id="subtitle-speaker"></div>
+        <div id="subtitle-text"></div>
+      </div>
+
+      <div id="toast" class="hidden"></div>
+
+      <!-- Zona ergonômica inferior para 1 polegar (sempre ativa no mobile e opcional no PC) -->
+      <div id="touch-controls">
+        <div id="joystick-zone">
+          <div id="joystick-base">
+            <div id="joystick-knob"></div>
+          </div>
+        </div>
+        <div id="action-zone">
+          <button id="btn-flashlight" class="touch-btn">LUZ</button>
+          <button id="btn-interact" class="touch-btn primary">USAR</button>
+        </div>
       </div>
     </div>
+
+    <!-- ===================================================
+         5. ESCOLHA FINAL (ATO 4)
+         =================================================== -->
+    <section id="choice-screen" class="screen briefing-overlay hidden">
+      <div class="briefing-toast-card">
+        <div class="briefing-badge danger">
+          <span class="dot blink"></span>
+          <span>ANEXO 4 — 0.00 Hz</span>
+        </div>
+        <h2 class="briefing-title">A haste ainda vibra.</h2>
+        <p class="briefing-body">O exaustor está desligado, mas algo dentro da sala continua ressoando.</p>
+        <div class="choice-buttons">
+          <button id="choice-a-btn" class="crt-menu-btn primary">▶ RELIGAR O EXAUSTOR</button>
+          <button id="choice-b-btn" class="crt-menu-btn danger">☎ ATENDER A ÚLTIMA LIGAÇÃO</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================
+         6. TELA DE ENCERRAMENTO (RELATÓRIO FINAL)
+         =================================================== -->
+    <section id="ending-screen" class="screen briefing-overlay hidden">
+      <div class="briefing-toast-card">
+        <div id="ending-tag" class="briefing-badge">RELATÓRIO DE INCIDENTE</div>
+        <h2 id="ending-title" class="briefing-title">FINAL A</h2>
+        <p id="ending-text" class="briefing-body"></p>
+        <p id="ending-meta" class="one-hand-note"></p>
+        <button id="restart-btn" class="crt-menu-btn primary">▶ JOGAR NOVAMENTE</button>
+      </div>
+    </section>
   </div>
-
-  <!-- Escolha final (Ato 4) -->
-  <section id="choice-screen" class="screen hidden">
-    <div class="title-card choice-card">
-      <div class="rec-badge"><span class="dot blink"></span> ANEXO 4 — 0.00 Hz</div>
-      <h2>A haste ainda vibra.</h2>
-      <p class="subtitle">O exaustor está desligado, mas alguma coisa na sala continua ressoando.</p>
-      <div class="choice-buttons">
-        <button id="choice-a-btn" class="vhs-btn">RELIGAR O EXAUSTOR</button>
-        <button id="choice-b-btn" class="vhs-btn danger">ATENDER A ÚLTIMA LIGAÇÃO</button>
-      </div>
-    </div>
-  </section>
-
-  <!-- Tela de encerramento (Relatório Final) -->
-  <section id="ending-screen" class="screen hidden">
-    <div class="title-card ending-card">
-      <div id="ending-tag" class="rec-badge">RELATÓRIO DE INCIDENTE</div>
-      <h2 id="ending-title">FINAL A</h2>
-      <p id="ending-text" class="subtitle"></p>
-      <p id="ending-meta" class="hint"></p>
-      <button id="restart-btn" class="vhs-btn">JOGAR NOVAMENTE</button>
-    </div>
-  </section>
 
   <script type="module" src="game.js"></script>
 </body>
