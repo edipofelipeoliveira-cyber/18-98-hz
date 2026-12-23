@@ -4,7 +4,7 @@
   "description": "Terror psicológico vertical estilo PS1 / Silent Hill 1 baseado no incidente real de infrassom em Coventry (1998).",
   "start_url": "./index.html",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "landscape",
   "background_color": "#050506",
   "theme_color": "#050506",
   "icons": [
