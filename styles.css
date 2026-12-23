@@ -36,22 +36,82 @@ html, body {
 }
 
 /* =========================================================
-   VIEWPORT VERTICAL 9:16 (TUBO CRT PS1)
+   AVISO OBRIGATÓRIO DE ORIENTAÇÃO HORIZONTAL NO CELULAR EM PÉ
+   ========================================================= */
+.rotate-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  background: url('./assets/ui_ps1/ui_sh1_backdrop.png') center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.rotate-box {
+  width: min(340px, 100%);
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+  text-align: center;
+}
+
+.rotate-ico {
+  width: 64px;
+  height: 64px;
+  image-rendering: pixelated;
+  animation: tiltPhone 2.1s steps(4) infinite;
+}
+
+@keyframes tiltPhone {
+  0%, 25% { transform: rotate(0deg); }
+  55%, 85% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+
+.rotate-box h2 {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: 24px;
+  letter-spacing: 0.14em;
+  color: #efe7d4;
+  text-shadow: 2px 2px 0 #000;
+}
+
+.rotate-box p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--bone-dim);
+  text-shadow: 1px 1px 0 #000;
+}
+
+@media (orientation: portrait) and (max-width: 920px) {
+  .rotate-overlay {
+    display: flex;
+  }
+}
+
+/* =========================================================
+   VIEWPORT HORIZONTAL 16:9 (WIDESCREEN PS1 ESTILO GRANNY)
    ========================================================= */
 #stage {
   position: relative;
   width: 100vw;
   height: 100dvh;
-  max-width: 460px;
-  max-height: 100dvh;
+  max-width: min(100vw, 177.78dvh);
+  max-height: min(100dvh, 56.25vw);
   overflow: hidden;
   background: var(--bg);
   box-shadow: 0 0 70px #000, 0 0 0 2px #1a1816;
 }
 
-@media (max-width: 540px) {
+@media (max-height: 520px) and (orientation: landscape) {
   #stage {
     max-width: 100vw;
+    max-height: 100dvh;
     box-shadow: none;
   }
 }
@@ -76,7 +136,7 @@ html, body {
 }
 
 /* =========================================================
-   CAMADAS CRT / VHS UNIFICANDO 3D + INTERFACE PS1
+   CAMADAS CRT / VHS + FRESTA DE ESCONDERIJO + PÂNICO
    ========================================================= */
 #vhs-canvas {
   position: absolute;
@@ -84,7 +144,7 @@ html, body {
   width: 100%;
   height: 100%;
   pointer-events: none;
-  opacity: 0.16;
+  opacity: 0.14;
   mix-blend-mode: screen;
   z-index: 25;
   image-rendering: pixelated;
@@ -98,8 +158,8 @@ html, body {
     to bottom,
     rgba(0, 0, 0, 0) 0px,
     rgba(0, 0, 0, 0) 2px,
-    rgba(0, 0, 0, 0.34) 3px,
-    rgba(0, 0, 0, 0.34) 4px
+    rgba(0, 0, 0, 0.30) 3px,
+    rgba(0, 0, 0, 0.30) 4px
   );
   z-index: 26;
 }
@@ -108,8 +168,8 @@ html, body {
   position: absolute;
   left: 0;
   right: 0;
-  height: 18px;
-  top: -24px;
+  height: 14px;
+  top: -20px;
   pointer-events: none;
   z-index: 27;
   background: linear-gradient(
@@ -125,7 +185,6 @@ html, body {
 
 @keyframes vhsTrack {
   0% { transform: translateY(-20px); opacity: 0.25; }
-  45% { opacity: 0.8; }
   50% { transform: translateY(50dvh) skewX(5deg); opacity: 0.55; }
   100% { transform: translateY(108dvh); opacity: 0.2; }
 }
@@ -135,8 +194,19 @@ html, body {
   inset: 0;
   pointer-events: none;
   z-index: 28;
-  background: radial-gradient(circle at 50% 46%, transparent 44%, rgba(0, 0, 0, 0.88) 100%);
-  box-shadow: inset 0 0 34px rgba(0, 0, 0, 0.94);
+  background: radial-gradient(circle at 50% 48%, transparent 50%, rgba(0, 0, 0, 0.86) 100%);
+  box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.92);
+}
+
+/* Fresta de armário / esconderijo (escurece laterais permitindo espreitar o corredor!) */
+.hide-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 24;
+  background:
+    linear-gradient(to right, rgba(2, 2, 3, 0.96) 0%, rgba(2, 2, 3, 0.92) 24%, transparent 38%, transparent 62%, rgba(2, 2, 3, 0.92) 76%, rgba(2, 2, 3, 0.96) 100%),
+    repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.45) 0px, rgba(0, 0, 0, 0.45) 4px, transparent 4px, transparent 14px);
 }
 
 #panic-vignette {
@@ -145,7 +215,7 @@ html, body {
   pointer-events: none;
   z-index: 29;
   opacity: 0;
-  background: radial-gradient(circle at 50% 48%, transparent 32%, rgba(128, 22, 16, 0.85) 100%);
+  background: radial-gradient(circle at 50% 48%, transparent 32%, rgba(128, 22, 16, 0.86) 100%);
   transition: opacity 0.14s linear;
 }
 
@@ -167,7 +237,8 @@ html, body {
   opacity: 0;
   background-color: #050505;
   background-position: center;
-  background-size: cover;
+  background-size: contain;
+  background-repeat: no-repeat;
   image-rendering: pixelated;
 }
 
@@ -184,13 +255,11 @@ html, body {
   transition: opacity 0.85s ease;
 }
 
-.scene-fade.active {
-  opacity: 1;
-}
+.scene-fade.active { opacity: 1; }
 
 .scene-fade-text {
   font-family: var(--font-title);
-  font-size: 20px;
+  font-size: clamp(16px, 3vw, 24px);
   letter-spacing: 0.18em;
   color: var(--bone);
   text-align: center;
@@ -198,23 +267,18 @@ html, body {
   text-shadow: 2px 2px 0 #000;
 }
 
-.hidden {
-  display: none !important;
-}
+.hidden { display: none !important; }
 
-.screen,
-.overlay-layer {
+.screen, .overlay-layer {
   position: absolute;
   inset: 0;
   z-index: 20;
 }
 
-.overlay-layer {
-  pointer-events: none;
-}
+.overlay-layer { pointer-events: none; }
 
 /* =========================================================
-   ELEMENTOS ASSINATURA SILENT HILL 1 (DIVISÓRIAS + BOTÕES + MOLDURA 9-SLICE)
+   ELEMENTOS SILENT HILL 1 (DIVISÓRIAS + MOLDURAS + BOTÕES)
    ========================================================= */
 .sh1-divider {
   width: 100%;
@@ -224,17 +288,15 @@ html, body {
   flex-shrink: 0;
 }
 
-.sh1-divider.subtle {
-  opacity: 0.62;
-}
+.sh1-divider.subtle { opacity: 0.58; }
 
 .sh1-portrait-box {
-  width: 54px;
-  height: 54px;
+  width: 48px;
+  height: 48px;
   flex-shrink: 0;
-  padding: 4px;
+  padding: 3px;
   background: #060607;
-  border: 6px solid transparent;
+  border: 5px solid transparent;
   border-image: url('./assets/ui_ps1/ui_sh1_frame_9slice.png') 6 fill stretch;
   image-rendering: pixelated;
 }
@@ -248,25 +310,23 @@ html, body {
   filter: contrast(1.08) sepia(0.18) brightness(0.92);
 }
 
-/* Botões estilo Silent Hill 1: texto serifado flutuando sobre faixa dithered sem caixa HTML */
 .sh1-menu-btn {
   width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: 12px 14px;
+  gap: 8px;
+  padding: 9px 14px;
   border: none;
   background: transparent;
   font-family: var(--font-title);
-  font-size: 22px;
-  letter-spacing: 0.16em;
+  font-size: clamp(14px, 2.3vw, 20px);
+  letter-spacing: 0.14em;
   color: var(--bone);
   text-shadow: 2px 2px 0 #000, -1px 0 0 rgba(181, 69, 52, 0.45);
   cursor: pointer;
   pointer-events: auto;
   text-transform: uppercase;
-  position: relative;
 }
 
 .sh1-menu-btn.primary {
@@ -282,9 +342,9 @@ html, body {
 }
 
 .sh1-menu-btn.secondary {
-  font-size: 14px;
-  letter-spacing: 0.14em;
-  padding: 9px 10px;
+  font-size: clamp(11px, 1.7vw, 14px);
+  letter-spacing: 0.12em;
+  padding: 7px 10px;
   color: var(--bone-dim);
 }
 
@@ -294,9 +354,7 @@ html, body {
   background: url('./assets/ui_ps1/ui_sh1_select_glow.png') center / 90% 100% no-repeat;
 }
 
-.sh1-menu-btn.secondary.active-audio {
-  color: var(--crt-green);
-}
+.sh1-menu-btn.secondary.active-audio { color: var(--crt-green); }
 
 .sh1-menu-btn.danger {
   background: url('./assets/ui_ps1/ui_sh1_select_glow.png') center / 100% 100% no-repeat;
@@ -314,18 +372,14 @@ html, body {
 
 .sh1-menu-btn.compact {
   width: auto;
-  min-width: 210px;
-  padding: 10px 22px;
-  font-size: 18px;
+  min-width: 170px;
+  padding: 8px 18px;
+  font-size: clamp(13px, 2vw, 17px);
 }
 
-.cursor-blink {
-  animation: blink 0.9s steps(2, start) infinite;
-}
+.cursor-blink { animation: blink 0.9s steps(2, start) infinite; }
 
-@keyframes blink {
-  50% { opacity: 0.12; }
-}
+@keyframes blink { 50% { opacity: 0.12; } }
 
 .dot {
   display: inline-block;
@@ -335,43 +389,41 @@ html, body {
   box-shadow: 1px 1px 0 #000;
 }
 
-.dot.blink {
-  animation: blink 1s steps(1) infinite;
-}
+.dot.blink { animation: blink 1s steps(1) infinite; }
 
 /* =========================================================
-   1. TELA INICIAL VERTICAL (SILENT HILL 1 / VHS)
+   1. TELA INICIAL HORIZONTAL 16:9
    ========================================================= */
-.title-vertical {
+.title-landscape {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 18px 18px calc(22px + env(safe-area-inset-bottom));
+  padding: 10px 18px 12px;
   background: #040405;
 }
 
 .title-art-bg {
   position: absolute;
   inset: 0;
-  background: url('./assets/title_vertical_1898hz.jpg') center top / cover no-repeat;
+  background: url('./assets/title_horizontal_1898hz.jpg') left center / cover no-repeat;
   image-rendering: pixelated;
   z-index: 0;
   animation: vhsBreathe 5.4s ease-in-out infinite;
 }
 
 @keyframes vhsBreathe {
-  0%, 100% { transform: scale(1.01); filter: contrast(1.08) brightness(0.92); }
-  50% { transform: scale(1.03); filter: contrast(1.16) brightness(0.98); }
+  0%, 100% { transform: scale(1.01); filter: contrast(1.06) brightness(0.94); }
+  50% { transform: scale(1.028); filter: contrast(1.14) brightness(1.0); }
 }
 
 .resonance-echo {
   position: absolute;
-  left: 50%;
+  left: 26%;
   top: 22%;
-  width: 240px;
-  height: 72px;
+  width: 220px;
+  height: 54px;
   transform: translate(-50%, -50%);
-  border: 1px solid rgba(181, 69, 52, 0.32);
+  border: 1px solid rgba(181, 69, 52, 0.34);
   pointer-events: none;
   z-index: 1;
   animation: echoWave 3s cubic-bezier(0.2, 0.7, 0.2, 1) infinite;
@@ -379,8 +431,8 @@ html, body {
 
 @keyframes echoWave {
   0% { transform: translate(-50%, -50%) scale(0.86); opacity: 0.55; }
-  80% { transform: translate(-50%, -50%) scale(1.8); opacity: 0.06; }
-  100% { transform: translate(-50%, -50%) scale(2.0); opacity: 0; }
+  80% { transform: translate(-50%, -50%) scale(1.75); opacity: 0.06; }
+  100% { transform: translate(-50%, -50%) scale(1.95); opacity: 0; }
 }
 
 .vhs-topbar {
@@ -390,24 +442,27 @@ html, body {
   justify-content: space-between;
   align-items: center;
   font-family: var(--font-osd);
-  font-size: 11px;
+  font-size: 10px;
   letter-spacing: 0.1em;
-  color: rgba(220, 212, 192, 0.86);
-  text-shadow: 2px 2px 0 #000, 1px 0 0 rgba(181, 69, 52, 0.5);
-  padding: 2px 4px;
+  color: rgba(220, 212, 192, 0.88);
+  text-shadow: 2px 2px 0 #000;
 }
 
-.title-spacer {
+.title-body-grid {
+  position: relative;
+  z-index: 3;
   flex: 1;
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  align-items: center;
+  gap: 12px;
 }
 
 .title-menu-dock {
-  position: relative;
-  z-index: 3;
   display: grid;
-  gap: 8px;
-  padding: 18px 12px 10px;
-  background: linear-gradient(to top, rgba(4, 4, 5, 0.96) 62%, rgba(4, 4, 5, 0.62) 86%, transparent 100%);
+  gap: 7px;
+  padding: 12px 14px;
+  background: rgba(4, 4, 5, 0.55);
 }
 
 .resonance-status {
@@ -416,8 +471,8 @@ html, body {
   justify-content: center;
   gap: 8px;
   font-family: var(--font-title);
-  font-size: 12px;
-  letter-spacing: 0.2em;
+  font-size: 11px;
+  letter-spacing: 0.18em;
   color: var(--bone-dim);
   text-shadow: 1px 1px 0 #000;
 }
@@ -426,29 +481,30 @@ html, body {
   text-align: center;
   font-family: var(--font-body);
   font-style: italic;
-  font-size: 13px;
+  font-size: 12px;
   color: var(--bone-dim);
-  letter-spacing: 0.04em;
-  line-height: 1.45;
+  line-height: 1.38;
   text-shadow: 1px 1px 0 #000;
 }
+
+.one-hand-note.left-align { text-align: left; }
 
 .one-hand-note span {
   font-style: normal;
   font-family: var(--font-title);
-  font-size: 10px;
-  letter-spacing: 0.18em;
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
   color: #7d7668;
 }
 
 /* =========================================================
-   2. PRÓLOGO NO QUARTO & DIÁLOGOS SILENT HILL 1
+   2. PRÓLOGO NO QUARTO & DIÁLOGOS HORIZONTAIS (PAINEL PNG)
    ========================================================= */
 #home-hud {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 14px 14px calc(18px + env(safe-area-inset-bottom));
+  padding: 10px 16px 12px;
 }
 
 .eyelids-overlay {
@@ -493,13 +549,11 @@ html, body {
 
 .wakeup-caption span {
   font-size: 12px;
-  letter-spacing: 0.26em;
+  letter-spacing: 0.24em;
   color: var(--amber);
 }
 
-.eyelids-overlay.open .wakeup-caption {
-  opacity: 0;
-}
+.eyelids-overlay.open .wakeup-caption { opacity: 0; }
 
 #home-hud .vhs-topbar,
 #home-hud .bottom-cta-dock,
@@ -510,10 +564,13 @@ html, body {
 
 .bottom-cta-dock {
   pointer-events: auto;
-  display: grid;
-  gap: 8px;
-  text-align: center;
-  padding: 12px 14px 10px;
+  align-self: center;
+  width: min(440px, 86%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 18px;
   background: url('./assets/ui_ps1/ui_sh1_panel_bar.png') center / 100% 100% no-repeat;
   image-rendering: pixelated;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.94);
@@ -525,40 +582,38 @@ html, body {
   justify-content: center;
   gap: 8px;
   font-family: var(--font-title);
-  font-size: 15px;
-  letter-spacing: 0.16em;
+  font-size: 14px;
+  letter-spacing: 0.14em;
   color: var(--amber);
   text-shadow: 2px 2px 0 #000;
   animation: blink 0.75s steps(2, start) infinite;
 }
 
-/* Diálogo estilo PS1 com painel PNG texturizado/dithered real (zero CSS liso!) */
 .puppet-dialogue {
   pointer-events: auto;
   cursor: pointer;
-  padding: 12px 12px 10px;
+  align-self: center;
+  width: min(640px, 92%);
+  padding: 9px 12px 8px;
   background: url('./assets/ui_ps1/ui_sh1_panel_bar.png') center / 100% 100% no-repeat;
   image-rendering: pixelated;
   box-shadow: 0 12px 34px rgba(0, 0, 0, 0.95);
-  display: grid;
-  gap: 6px;
 }
 
 .puppet-layout {
   display: flex;
   gap: 11px;
   align-items: center;
-  padding: 2px 4px;
 }
 
 .puppet-portrait-wrap {
   position: relative;
-  flex: 0 0 68px;
-  width: 68px;
-  height: 78px;
+  flex: 0 0 60px;
+  width: 60px;
+  height: 66px;
   padding: 4px;
   background: #060607;
-  border: 6px solid transparent;
+  border: 5px solid transparent;
   border-image: url('./assets/ui_ps1/ui_sh1_frame_9slice.png') 6 fill stretch;
   image-rendering: pixelated;
   overflow: hidden;
@@ -573,9 +628,7 @@ html, body {
   filter: contrast(1.08) sepia(0.16) brightness(0.92);
 }
 
-.puppet-portrait-wrap.talking img {
-  animation: talkJitter 0.24s steps(2) infinite;
-}
+.puppet-portrait-wrap.talking img { animation: talkJitter 0.24s steps(2) infinite; }
 
 @keyframes talkJitter {
   0% { transform: translateY(0); }
@@ -596,20 +649,18 @@ html, body {
   justify-content: space-between;
   align-items: baseline;
   gap: 8px;
-  margin-bottom: 5px;
+  margin-bottom: 3px;
 }
 
 #puppet-speaker {
   font-family: var(--font-title);
-  font-size: 16px;
+  font-size: 14px;
   letter-spacing: 0.14em;
   color: var(--amber);
   text-shadow: 2px 2px 0 #000;
 }
 
-.puppet-dialogue.player-turn #puppet-speaker {
-  color: var(--bone);
-}
+.puppet-dialogue.player-turn #puppet-speaker { color: var(--bone); }
 
 .puppet-line-tag {
   font-family: var(--font-osd);
@@ -621,45 +672,45 @@ html, body {
 
 .puppet-text {
   font-family: var(--font-body);
-  font-size: 16px;
-  line-height: 1.42;
+  font-size: clamp(13.5px, 2vw, 16px);
+  line-height: 1.36;
   color: #efe8d8;
   text-shadow: 2px 2px 0 #000;
-  min-height: 54px;
+  min-height: 36px;
 }
 
 .puppet-next-hint {
-  margin-top: 6px;
+  margin-top: 3px;
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
   font-family: var(--font-title);
-  font-size: 12px;
-  letter-spacing: 0.2em;
+  font-size: 11px;
+  letter-spacing: 0.18em;
   color: var(--rust-bright);
   text-shadow: 1px 1px 0 #000;
   animation: blink 0.9s steps(2, start) infinite;
 }
 
 /* =========================================================
-   3. TELAS CHEIAS SILENT HILL 1 (SEM CARDS DE SITE!)
-      (EM BUSCA DE DANIEL • ANOTAÇÕES • ESCOLHA FINAL • FINAIS)
+   3. TELAS CHEIAS WIDESCREEN 2 COLUNAS (SILENT HILL 1)
    ========================================================= */
 .sh1-fullscreen {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px 18px calc(22px + env(safe-area-inset-bottom));
+  padding: 12px 20px;
   background: url('./assets/ui_ps1/ui_sh1_backdrop.png') center / 100% 100% no-repeat;
   image-rendering: pixelated;
 }
 
 .sh1-sheet {
   width: 100%;
+  max-width: 780px;
   display: grid;
-  gap: 11px;
-  animation: sh1FadeIn 0.35s steps(6) forwards;
+  gap: 8px;
+  animation: sh1FadeIn 0.3s steps(5) forwards;
 }
 
 @keyframes sh1FadeIn {
@@ -667,69 +718,75 @@ html, body {
   to { opacity: 1; }
 }
 
+.wide-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 18px;
+  align-items: center;
+}
+
+.wide-col-left, .wide-col-right {
+  display: grid;
+  gap: 8px;
+}
+
 .sh1-kicker {
   text-align: center;
   font-family: var(--font-title);
-  font-size: 12px;
-  letter-spacing: 0.24em;
+  font-size: 11px;
+  letter-spacing: 0.22em;
   color: var(--bone-dim);
   text-shadow: 2px 2px 0 #000;
 }
 
-.sh1-kicker.danger {
-  color: var(--rust-bright);
-}
+.sh1-kicker.left-align { text-align: left; }
+.sh1-kicker.danger { color: var(--rust-bright); }
 
 .sh1-title {
   margin: 0;
   text-align: center;
   font-family: var(--font-title);
-  font-size: 29px;
+  font-size: clamp(20px, 3.2vw, 28px);
   line-height: 1.04;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   color: #ebe3cf;
   text-shadow: 3px 3px 0 #000, -1px 0 0 rgba(181, 69, 52, 0.38);
 }
 
+.sh1-title.left-align { text-align: left; }
+
 .sh1-body {
   margin: 0;
   font-family: var(--font-body);
-  font-size: 16px;
-  line-height: 1.5;
+  font-size: clamp(13px, 1.85vw, 15.5px);
+  line-height: 1.42;
   color: var(--bone);
   text-shadow: 2px 2px 0 #000;
-  text-align: left;
 }
 
-.sh1-body em {
-  color: #f4ebd4;
-  font-style: italic;
-}
+.sh1-body em { color: #f4ebd4; font-style: italic; }
 
 .sh1-sublabel {
   font-family: var(--font-title);
-  font-size: 12px;
-  letter-spacing: 0.22em;
+  font-size: 11px;
+  letter-spacing: 0.18em;
   color: var(--amber);
   text-shadow: 1px 1px 0 #000;
-  margin-bottom: 2px;
 }
 
-/* Elenco estilo dossiê de foto antiga (ZERO sub-caixas cinza!) */
 .cast-dossier {
   display: grid;
-  grid-template-columns: 98px 1fr;
-  gap: 14px;
+  grid-template-columns: 82px 1fr;
+  gap: 12px;
   align-items: center;
-  padding: 4px 0;
 }
 
 .cast-hero-frame {
   position: relative;
-  height: 138px;
+  height: 122px;
   padding: 4px;
   background: #060607;
-  border: 6px solid transparent;
+  border: 5px solid transparent;
   border-image: url('./assets/ui_ps1/ui_sh1_frame_9slice.png') 6 fill stretch;
   image-rendering: pixelated;
 }
@@ -741,7 +798,6 @@ html, body {
   object-position: center top;
   image-rendering: pixelated;
   display: block;
-  filter: contrast(1.06) sepia(0.18) brightness(0.9);
 }
 
 .cast-caption {
@@ -749,156 +805,138 @@ html, body {
   left: 4px;
   right: 4px;
   bottom: 4px;
-  padding: 2px 3px;
+  padding: 2px;
   text-align: center;
   font-family: var(--font-title);
   font-size: 9px;
-  letter-spacing: 0.1em;
   background: rgba(5, 5, 6, 0.88);
   color: var(--bone);
-  text-shadow: 1px 1px 0 #000;
 }
 
-.cast-side-stack {
-  display: grid;
-  gap: 12px;
-}
+.cast-side-stack { display: grid; gap: 9px; }
 
-.cast-person {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-}
+.cast-person { display: flex; align-items: center; gap: 9px; }
 
 .cast-meta b {
   display: block;
   font-family: var(--font-title);
-  font-size: 18px;
+  font-size: 15px;
   font-weight: normal;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   color: #eee6d4;
   text-shadow: 2px 2px 0 #000;
 }
 
-.cast-meta b.accent {
-  color: var(--amber);
-}
+.cast-meta b.accent { color: var(--amber); }
 
 .cast-meta span {
   display: block;
-  font-family: var(--font-body);
   font-style: italic;
-  font-size: 14px;
+  font-size: 12.5px;
   color: var(--bone-dim);
-  text-shadow: 1px 1px 0 #000;
 }
 
-/* Comandos limpos sem caixas HTML nem emojis */
-.sh1-controls-list {
-  display: grid;
-  gap: 5px;
-  padding: 2px 2px;
-}
+.sh1-controls-list { display: grid; gap: 4px; }
 
 .sh1-ctrl-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 14.5px;
+  font-size: clamp(12px, 1.7vw, 14px);
   color: var(--bone-dim);
   text-shadow: 1px 1px 0 #000;
 }
 
-.ctrl-left {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
+.ctrl-left { display: inline-flex; align-items: center; gap: 6px; }
+.sh1-ctrl-row b { font-weight: normal; color: var(--bone); }
+.sh1-ctrl-pc { font-style: italic; font-size: 11.5px; color: #847c6d; }
 
-.sh1-ctrl-row b {
-  font-weight: normal;
-  color: var(--bone);
-}
-
-.sh1-ctrl-pc {
-  margin-top: 4px;
-  font-family: var(--font-body);
-  font-style: italic;
-  font-size: 12.5px;
-  color: #847c6d;
-  text-shadow: 1px 1px 0 #000;
-}
-
-/* Face-off Escolha Final (sem caixa) */
 .choice-faceoff {
   display: flex;
   align-items: center;
   justify-content: space-around;
-  padding: 6px 0;
+  padding: 4px 0;
 }
 
 .faceoff-item {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   font-family: var(--font-title);
-  font-size: 14px;
-  letter-spacing: 0.14em;
-  color: var(--bone);
-  text-shadow: 2px 2px 0 #000;
-}
-
-.faceoff-item.danger {
-  color: var(--rust-bright);
-}
-
-.faceoff-vs {
-  font-family: var(--font-osd);
   font-size: 12px;
-  color: var(--bone-dim);
-  text-shadow: 2px 2px 0 #000;
+  letter-spacing: 0.12em;
 }
 
-.choice-buttons {
-  display: grid;
-  gap: 10px;
-}
+.faceoff-item.danger { color: var(--rust-bright); }
+.faceoff-vs { font-family: var(--font-osd); font-size: 11px; color: var(--bone-dim); }
+.choice-buttons { display: grid; gap: 10px; }
 
 /* =========================================================
-   4. HUD IN-GAME (MINIMALISTA SILENT HILL 1 + SLOTS PS1)
+   4. HUD HORIZONTAL 16:9 ESTILO GRANNY (ULTRALIMPO)
    ========================================================= */
 .hud-top {
   position: absolute;
-  top: 10px;
+  top: 8px;
   left: 12px;
   right: 12px;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+  gap: 10px;
   font-family: var(--font-osd);
-  font-size: 10px;
-  letter-spacing: 0.08em;
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
   text-shadow: 2px 2px 0 #000;
 }
 
+.hud-top-left {
+  display: grid;
+  gap: 4px;
+  max-width: 56%;
+}
+
 .hz-readout {
-  margin-top: 4px;
   font-family: var(--font-title);
-  font-size: 13px;
-  letter-spacing: 0.14em;
+  font-size: 12px;
+  letter-spacing: 0.12em;
   color: var(--amber);
+}
+
+#objective-bar {
+  padding: 3px 8px;
+  font-family: var(--font-body);
+  font-size: clamp(11.5px, 1.6vw, 13px);
+  background: linear-gradient(90deg, rgba(6, 6, 7, 0.84) 0%, rgba(6, 6, 7, 0.42) 80%, transparent 100%);
+  border-left: 2px solid var(--rust-bright);
+  color: var(--bone);
+  line-height: 1.25;
+}
+
+#objective-step {
+  font-family: var(--font-title);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--amber);
+}
+
+.dir-inline {
+  margin-left: 8px;
+  font-family: var(--font-title);
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  color: var(--bone-dim);
 }
 
 .hud-right {
   text-align: right;
   display: grid;
-  gap: 5px;
+  gap: 4px;
+  justify-items: end;
 }
 
 .diegetic-row {
   display: flex;
-  justify-content: flex-end;
   align-items: center;
   gap: 6px;
 }
@@ -907,11 +945,11 @@ html, body {
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 3px 7px;
+  gap: 4px;
+  padding: 2px 6px;
   font-family: var(--font-title);
-  font-size: 11px;
-  letter-spacing: 0.12em;
+  font-size: 10px;
+  letter-spacing: 0.1em;
   color: var(--bone);
   background: #0a0909;
   border: 4px solid transparent;
@@ -921,33 +959,12 @@ html, body {
   text-shadow: 1px 1px 0 #000;
 }
 
-.mini-hud-btn:active {
-  filter: brightness(1.3);
-}
-
-.mini-hud-btn.muted {
-  opacity: 0.55;
-  color: var(--rust-bright);
-}
-
-.notes-progress {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 4px;
-  font-family: var(--font-title);
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  color: var(--amber);
-  text-shadow: 1px 1px 0 #000;
-  border-bottom: 1px solid rgba(170, 158, 136, 0.22);
-}
+.mini-hud-btn.muted { opacity: 0.55; color: var(--rust-bright); }
 
 .battery-icon {
   display: inline-flex;
   gap: 2px;
-  padding: 3px 4px;
+  padding: 2px 3px;
   border: 2px solid #8a8172;
   background: rgba(8, 8, 9, 0.85);
   position: relative;
@@ -957,84 +974,27 @@ html, body {
   content: "";
   position: absolute;
   right: -4px;
-  top: 4px;
+  top: 3px;
   width: 2px;
   height: 6px;
   background: #8a8172;
 }
 
-.battery-icon .bar {
-  width: 7px;
-  height: 8px;
-  background: rgba(220, 212, 192, 0.14);
-}
-
-.battery-icon .bar.on {
-  background: var(--amber);
-}
-
-.battery-icon.low .bar.on {
-  background: var(--rust-bright);
-}
+.battery-icon .bar { width: 6px; height: 7px; background: rgba(220, 212, 192, 0.14); }
+.battery-icon .bar.on { background: var(--amber); }
+.battery-icon.low .bar.on { background: var(--rust-bright); }
 
 #hz-scope {
-  width: 84px;
-  height: 22px;
+  width: 76px;
+  height: 20px;
   border: 2px solid #595248;
   background: #050706;
   image-rendering: pixelated;
 }
 
-#objective-panel {
-  position: absolute;
-  top: 66px;
-  left: 12px;
-  right: 12px;
-  display: grid;
-  gap: 5px;
-}
-
-#objective-bar {
-  padding: 5px 8px;
-  font-family: var(--font-body);
-  font-size: 13.5px;
-  letter-spacing: 0.04em;
-  background: linear-gradient(90deg, rgba(6, 6, 7, 0.86) 0%, rgba(6, 6, 7, 0.52) 78%, transparent 100%);
-  border-left: 2px solid var(--rust-bright);
-  color: var(--bone);
-  text-shadow: 2px 2px 0 #000;
-  line-height: 1.3;
-}
-
-#objective-step {
-  font-family: var(--font-title);
-  font-size: 12px;
-  letter-spacing: 0.14em;
-  color: var(--amber);
-}
-
-.hud-subrow {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-#direction-guide {
-  padding: 2px 6px;
-  font-family: var(--font-title);
-  font-size: 12px;
-  letter-spacing: 0.16em;
-  color: var(--bone-dim);
-  background: rgba(5, 5, 6, 0.72);
-  text-shadow: 1px 1px 0 #000;
-}
-
-/* Slots de inventário estilo PS1 (moldura oxidada 9-slice + sprite pixel-art real!) */
 .inventory-bar {
   display: flex;
-  gap: 6px;
+  gap: 5px;
   flex-wrap: wrap;
   justify-content: flex-end;
 }
@@ -1042,68 +1002,69 @@ html, body {
 .inv-slot {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   padding: 2px 6px;
   background: #080707;
-  border: 5px solid transparent;
+  border: 4px solid transparent;
   border-image: url('./assets/ui_ps1/ui_sh1_frame_9slice.png') 6 fill stretch;
   image-rendering: pixelated;
   font-family: var(--font-title);
-  font-size: 10px;
-  letter-spacing: 0.1em;
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
   color: var(--amber);
-  text-shadow: 1px 1px 0 #000;
 }
 
 /* =========================================================
-   5. PUZZLES FÍSICOS PS1 (CHAPA METÁLICA TECLADO + RÁDIO PORTÁTIL)
+   5. PUZZLES FÍSICOS PS1 (COMPACTOS PARA 16:9)
    ========================================================= */
 .sh1-modal-dim {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 18px;
+  padding: 12px;
   background: rgba(3, 3, 4, 0.84);
 }
 
-.keypad-plate,
-.radio-plate {
-  width: 100%;
-  max-width: 332px;
-  padding: 22px 20px 18px;
+.keypad-plate {
+  width: min(500px, 92%);
+  padding: 16px 18px;
   display: grid;
-  gap: 10px;
+  grid-template-columns: 1fr 1.1fr;
+  gap: 16px;
+  align-items: center;
+  background: url('./assets/ui_ps1/ui_sh1_keypad_plate.png') center / 100% 100% no-repeat;
   image-rendering: pixelated;
   box-shadow: 0 18px 46px #000;
 }
 
-.keypad-plate {
-  background: url('./assets/ui_ps1/ui_sh1_keypad_plate.png') center / 100% 100% no-repeat;
-}
+.kp-left { display: grid; gap: 8px; }
 
 .radio-plate {
+  width: min(420px, 90%);
+  padding: 14px 18px 24px;
+  display: grid;
+  gap: 7px;
   background: url('./assets/ui_ps1/ui_sh1_radio_plate.png') center / 100% 100% no-repeat;
-  padding-bottom: 34px;
+  image-rendering: pixelated;
+  box-shadow: 0 18px 46px #000;
 }
 
 .plate-label {
   text-align: center;
   font-family: var(--font-osd);
-  font-size: 9px;
+  font-size: 8.5px;
   letter-spacing: 0.12em;
   color: var(--bone-dim);
   text-shadow: 1px 1px 0 #000;
 }
 
-.plate-label.danger {
-  color: var(--rust-bright);
-}
+.plate-label.danger { color: var(--rust-bright); }
 
 .plate-title {
   margin: 0;
   text-align: center;
   font-family: var(--font-title);
-  font-size: 22px;
+  font-size: 19px;
   letter-spacing: 0.14em;
   color: #eee6d4;
   text-shadow: 2px 2px 0 #000;
@@ -1111,174 +1072,123 @@ html, body {
 
 .plate-hint {
   text-align: center;
-  font-family: var(--font-body);
   font-style: italic;
-  font-size: 13.5px;
-  line-height: 1.38;
+  font-size: 12.5px;
+  line-height: 1.3;
   color: var(--bone-dim);
-  text-shadow: 1px 1px 0 #000;
 }
 
 .keypad-display {
-  padding: 10px 8px;
+  padding: 8px 6px;
   text-align: center;
   font-family: var(--font-osd);
-  font-size: 24px;
-  letter-spacing: 0.22em;
+  font-size: 20px;
+  letter-spacing: 0.2em;
   color: var(--crt-green);
   background: #070d08;
   border-top: 3px solid #050506;
   border-left: 3px solid #050506;
   border-right: 2px solid #59534b;
   border-bottom: 2px solid #59534b;
-  text-shadow: 0 0 6px rgba(126, 184, 122, 0.5);
 }
 
-.keypad-display.error {
-  color: var(--rust-bright);
-}
+.keypad-display.error { color: var(--rust-bright); }
 
 .keypad-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 7px;
+  gap: 6px;
 }
 
-/* Teclas metálicas físicas chanfradas 3D de PS1 (afundam ao tocar!) */
 .kp-key {
-  padding: 11px 0;
+  padding: 9px 0;
   font-family: var(--font-osd);
-  font-size: 18px;
+  font-size: 16px;
   color: #e6dfd0;
   background: #2b2927;
   border-top: 3px solid #6b645c;
   border-left: 3px solid #5b554e;
   border-right: 3px solid #121110;
   border-bottom: 3px solid #0b0a0a;
-  text-shadow: 1px 1px 0 #000;
   cursor: pointer;
 }
 
 .kp-key:active {
-  border-top: 3px solid #0e0d0c;
-  border-left: 3px solid #0e0d0c;
-  border-right: 3px solid #5c564e;
-  border-bottom: 3px solid #5c564e;
-  background: #1e1c1a;
+  border-top-color: #0e0d0c;
+  border-left-color: #0e0d0c;
+  border-right-color: #5c564e;
+  border-bottom-color: #5c564e;
   transform: translateY(1px);
 }
 
-.kp-key.ok {
-  background: #2c402d;
-  border-top-color: #6b8e6b;
-  border-left-color: #5a7a5a;
-  color: #e5f5e2;
-}
-
-.kp-key.alt {
-  background: #42221e;
-  border-top-color: #824940;
-  border-left-color: #703b34;
-  color: #f4ccc4;
-}
+.kp-key.ok { background: #2c402d; border-top-color: #6b8e6b; color: #e5f5e2; }
+.kp-key.alt { background: #42221e; border-top-color: #824940; color: #f4ccc4; }
 
 .radio-face {
-  padding: 12px 12px;
+  padding: 9px 12px;
   background: #090b09;
   border-top: 3px solid #040405;
   border-left: 3px solid #040405;
   border-right: 2px solid #565048;
   border-bottom: 2px solid #565048;
   display: grid;
-  gap: 8px;
+  gap: 6px;
 }
 
 .radio-readout {
   text-align: center;
   font-family: var(--font-osd);
-  font-size: 28px;
-  letter-spacing: 0.08em;
+  font-size: 24px;
   color: var(--amber);
-  text-shadow: 2px 2px 0 #000;
 }
 
-.radio-readout small {
-  font-size: 13px;
-  color: var(--bone-dim);
-}
+.radio-readout small { font-size: 12px; color: var(--bone-dim); }
 
 .radio-signal-wrap {
   display: flex;
   align-items: center;
   gap: 8px;
   font-family: var(--font-osd);
-  font-size: 9px;
+  font-size: 8.5px;
   color: var(--bone-dim);
 }
 
-.radio-bar-bg {
-  flex: 1;
-  height: 10px;
-  background: #121211;
-  border: 2px solid #443f38;
-}
-
-.radio-bar-fill {
-  height: 100%;
-  width: 8%;
-  background: var(--rust);
-}
+.radio-bar-bg { flex: 1; height: 9px; background: #121211; border: 2px solid #443f38; }
+.radio-bar-fill { height: 100%; width: 8%; background: var(--rust); }
 
 .radio-status {
   text-align: center;
   font-family: var(--font-title);
-  font-size: 12px;
-  letter-spacing: 0.14em;
+  font-size: 11px;
+  letter-spacing: 0.12em;
   color: var(--rust-bright);
-  min-height: 16px;
+  min-height: 15px;
 }
 
-.radio-slider {
-  width: 100%;
-  accent-color: var(--amber);
-  height: 26px;
-  cursor: pointer;
-}
-
-.radio-scale {
-  display: flex;
-  justify-content: space-between;
-  font-family: var(--font-osd);
-  font-size: 9px;
-  color: var(--bone-dim);
-}
+.radio-slider { width: 100%; accent-color: var(--amber); height: 22px; cursor: pointer; }
+.radio-scale { display: flex; justify-content: space-between; font-family: var(--font-osd); font-size: 8.5px; color: var(--bone-dim); }
 
 /* =========================================================
-   6. DOCUMENTO LEVANTADO NA MÃO (PAPEL MANCHADO PS1)
+   6. FOLHA NA MÃO & DIÁRIO (16:9 SEM CORTAR!)
    ========================================================= */
 .paper-hold-overlay {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 16px;
-  padding: 24px 18px calc(22px + env(safe-area-inset-bottom));
+  gap: 10px;
+  padding: 12px 18px;
   background: rgba(3, 3, 4, 0.78);
 }
 
 .paper-sheet-wrap {
   position: relative;
-  width: min(350px, 94%);
-  min-height: 410px;
+  width: min(560px, 92%);
+  max-height: 76dvh;
+  overflow-y: auto;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  animation: liftPaper 0.34s steps(8) forwards;
-}
-
-@keyframes liftPaper {
-  from { transform: translateY(48px); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
 }
 
 .paper-sheet-bg {
@@ -1286,21 +1196,21 @@ html, body {
   inset: 0;
   background: url('./assets/ui_ps1/ui_sh1_paper.png') center / 100% 100% no-repeat;
   image-rendering: pixelated;
-  filter: brightness(0.38) contrast(1.15);
+  filter: brightness(0.36) contrast(1.16);
   box-shadow: 0 20px 54px #000;
 }
 
 .paper-text-layer {
   position: relative;
   z-index: 2;
-  padding: 24px 22px;
+  padding: 16px 20px;
   text-align: left;
   width: 100%;
 }
 
 .paper-id-photo {
   float: right;
-  margin: -2px -2px 8px 12px;
+  margin: 0 0 8px 12px;
   padding: 4px;
   background: #141210;
   border: 5px solid transparent;
@@ -1309,131 +1219,84 @@ html, body {
   text-align: center;
 }
 
-.paper-id-photo img {
-  width: 58px;
-  height: 58px;
-  object-fit: cover;
-  image-rendering: pixelated;
-  display: block;
-  filter: sepia(0.25) contrast(1.1);
-}
+.paper-id-photo img { width: 52px; height: 52px; object-fit: cover; image-rendering: pixelated; display: block; }
+.paper-id-photo span { display: block; margin-top: 2px; font-family: var(--font-title); font-size: 8px; color: var(--bone-dim); }
 
-.paper-id-photo span {
-  display: block;
-  margin-top: 3px;
-  font-family: var(--font-title);
-  font-size: 8px;
-  letter-spacing: 0.08em;
-  color: var(--bone-dim);
-}
+.paper-meta { font-family: var(--font-title); font-size: 10.5px; letter-spacing: 0.18em; color: var(--amber); margin-bottom: 3px; }
+.paper-title { margin: 0 0 8px; font-family: var(--font-title); font-size: 21px; letter-spacing: 0.1em; color: #f4ecda; text-shadow: 2px 2px 0 #000; }
+.paper-body { margin-top: 8px; font-size: 14.5px; line-height: 1.48; color: #f2ead8; text-shadow: 2px 2px 0 #000; white-space: pre-line; }
 
-.paper-meta {
+.notes-header-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+
+.notes-progress {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 2px;
   font-family: var(--font-title);
   font-size: 11px;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.12em;
   color: var(--amber);
-  text-shadow: 1px 1px 0 #000;
-  margin-bottom: 4px;
+  border-bottom: 1px solid rgba(170, 158, 136, 0.22);
 }
 
-.paper-title {
-  margin: 0 0 10px;
-  font-family: var(--font-title);
-  font-size: 25px;
-  line-height: 1.05;
-  letter-spacing: 0.1em;
-  color: #f4ecda;
-  text-shadow: 2px 2px 0 #000;
-}
-
-.paper-body {
-  margin-top: 10px;
-  font-family: var(--font-body);
-  font-size: 16px;
-  line-height: 1.58;
-  color: #f2ead8;
-  text-shadow: 2px 2px 0 #000;
-  white-space: pre-line;
-}
-
-/* Diário e Ciência Real (sem cards coloridos!) */
 .notes-list {
   display: grid;
+  grid-template-columns: repeat(2, 1fr);
   gap: 10px;
-  max-height: 52dvh;
+  max-height: 58dvh;
   overflow-y: auto;
   padding-right: 4px;
 }
 
 .note-entry {
-  padding: 4px 0 10px;
-  border-bottom: 1px solid rgba(170, 158, 136, 0.22);
-  font-family: var(--font-body);
-  font-size: 15px;
-  line-height: 1.48;
+  padding: 6px 8px;
+  background: rgba(5, 5, 6, 0.45);
+  border-left: 2px solid var(--amber);
+  font-size: 13.5px;
+  line-height: 1.4;
   color: var(--bone);
-  text-shadow: 1px 1px 0 #000;
 }
 
 .note-entry b {
   font-family: var(--font-title);
   font-weight: normal;
-  font-size: 14px;
-  letter-spacing: 0.12em;
+  font-size: 12.5px;
+  letter-spacing: 0.1em;
   color: var(--amber);
   display: block;
-  margin-bottom: 3px;
+  margin-bottom: 2px;
 }
 
-.science-notes {
-  display: grid;
-  gap: 7px;
-  font-family: var(--font-body);
-  font-size: 14px;
-  line-height: 1.45;
-  color: var(--bone-dim);
-  text-shadow: 1px 1px 0 #000;
-}
-
-.science-notes b {
-  font-family: var(--font-title);
-  font-weight: normal;
-  letter-spacing: 0.08em;
-  color: var(--bone);
-}
-
-.ending-scroll {
-  max-height: 92dvh;
-  overflow-y: auto;
-}
+.science-notes { display: grid; gap: 5px; font-size: 13px; line-height: 1.38; color: var(--bone-dim); }
+.science-notes b { font-family: var(--font-title); font-weight: normal; color: var(--bone); }
+.ending-scroll { max-height: 94dvh; overflow-y: auto; }
 
 /* =========================================================
-   7. MIRA, PROMPT, LEGENDA E TOAST IN-GAME (SILENT HILL 1)
+   7. MIRA, PROMPT, LEGENDA, TOAST & BARRA DE ESCONDERIJO
    ========================================================= */
 #crosshair {
   position: absolute;
   left: 50%;
-  top: 44%;
+  top: 50%;
   transform: translate(-50%, -50%);
   font-family: var(--font-osd);
   font-size: 14px;
-  color: rgba(220, 212, 192, 0.45);
+  color: rgba(220, 212, 192, 0.48);
   text-shadow: 1px 1px 0 #000;
 }
 
-#crosshair.active {
-  color: var(--rust-bright);
-  transform: translate(-50%, -50%) scale(1.25);
-}
+#crosshair.active { color: var(--rust-bright); transform: translate(-50%, -50%) scale(1.25); }
 
 #prompt-pill {
   position: absolute;
   left: 50%;
-  top: calc(44% + 24px);
+  top: calc(50% + 22px);
   transform: translateX(-50%);
-  padding: 5px 14px;
+  padding: 4px 14px;
   font-family: var(--font-title);
-  font-size: 13px;
+  font-size: 12.5px;
   letter-spacing: 0.14em;
   background: url('./assets/ui_ps1/ui_sh1_select_glow.png') center / 100% 100% no-repeat;
   image-rendering: pixelated;
@@ -1444,117 +1307,127 @@ html, body {
   cursor: pointer;
 }
 
-#autowalk-pill {
-  position: absolute;
-  left: 50%;
-  bottom: calc(136px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  padding: 4px 12px;
-  font-family: var(--font-title);
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  color: var(--amber);
-  background: rgba(6, 5, 5, 0.88);
-  border: 4px solid transparent;
-  border-image: url('./assets/ui_ps1/ui_sh1_frame_9slice.png') 6 fill stretch;
-  image-rendering: pixelated;
-  text-shadow: 1px 1px 0 #000;
-  white-space: nowrap;
-  pointer-events: auto;
-  cursor: pointer;
-}
-
 #subtitle-box {
   position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 186px;
-  padding: 10px 12px;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  width: min(500px, calc(100% - 250px));
+  padding: 7px 10px;
   background: url('./assets/ui_ps1/ui_sh1_panel_bar.png') center / 100% 100% no-repeat;
   image-rendering: pixelated;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.92);
   text-shadow: 2px 2px 0 #000;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
 }
 
 .subtitle-portrait-wrap {
-  flex: 0 0 54px;
-  width: 54px;
-  height: 54px;
-  padding: 4px;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 3px;
   background: #060607;
-  border: 5px solid transparent;
+  border: 4px solid transparent;
   border-image: url('./assets/ui_ps1/ui_sh1_frame_9slice.png') 6 fill stretch;
   image-rendering: pixelated;
 }
 
-.subtitle-portrait-wrap img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  image-rendering: pixelated;
-  display: block;
-}
-
-.subtitle-main {
-  flex: 1;
-  min-width: 0;
-}
-
-#subtitle-speaker {
-  font-family: var(--font-title);
-  font-size: 14px;
-  letter-spacing: 0.14em;
-  color: var(--amber);
-  margin-bottom: 2px;
-}
-
-#subtitle-text {
-  font-family: var(--font-body);
-  font-size: 15px;
-  line-height: 1.4;
-  color: var(--bone);
-}
+.subtitle-portrait-wrap img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; display: block; }
+.subtitle-main { flex: 1; min-width: 0; }
+#subtitle-speaker { font-family: var(--font-title); font-size: 12px; letter-spacing: 0.12em; color: var(--amber); margin-bottom: 1px; }
+#subtitle-text { font-size: 13.5px; line-height: 1.32; color: var(--bone); }
 
 #toast {
   position: absolute;
   left: 50%;
-  top: 132px;
+  top: 56px;
   transform: translateX(-50%);
-  padding: 6px 16px;
+  padding: 5px 14px;
   font-family: var(--font-title);
-  font-size: 13px;
-  letter-spacing: 0.16em;
+  font-size: 12px;
+  letter-spacing: 0.14em;
   color: #f4ebd4;
   background: #090808;
-  border: 6px solid transparent;
+  border: 5px solid transparent;
   border-image: url('./assets/ui_ps1/ui_sh1_frame_9slice.png') 6 fill stretch;
   image-rendering: pixelated;
   text-shadow: 2px 2px 0 #000;
   white-space: nowrap;
 }
 
+#autowalk-pill {
+  position: absolute;
+  left: 50%;
+  top: 88px;
+  transform: translateX(-50%);
+  padding: 3px 12px;
+  font-family: var(--font-title);
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  color: var(--amber);
+  background: rgba(6, 5, 5, 0.88);
+  border: 4px solid transparent;
+  border-image: url('./assets/ui_ps1/ui_sh1_frame_9slice.png') 6 fill stretch;
+  image-rendering: pixelated;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.hide-hud-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  background: url('./assets/ui_ps1/ui_sh1_panel_bar.png') center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  pointer-events: auto;
+}
+
+.hide-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-title);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--amber);
+  text-shadow: 1px 1px 0 #000;
+}
+
 /* =========================================================
-   8. CONTROLES 1 MÃO (HARDWARE PS1 FOSCO/OXIDADO)
+   8. CONTROLES HORIZONTAIS 2 POLEGARES ESTILO GRANNY
    ========================================================= */
 #touch-controls {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: calc(16px + env(safe-area-inset-bottom));
-  padding: 0 18px;
+  bottom: 12px;
+  padding: 0 16px;
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
   pointer-events: none;
 }
 
-#joystick-zone {
-  width: 112px;
-  height: 112px;
+#left-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
   pointer-events: auto;
+}
+
+#joystick-zone {
+  width: 104px;
+  height: 104px;
   touch-action: none;
 }
 
@@ -1564,15 +1437,15 @@ html, body {
   border: 6px solid transparent;
   border-image: url('./assets/ui_ps1/ui_sh1_frame_9slice.png') 6 fill stretch;
   image-rendering: pixelated;
-  background: rgba(8, 8, 9, 0.56);
+  background: rgba(8, 8, 9, 0.52);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 #joystick-knob {
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   background: #2b2724;
   border-top: 2px solid #8a8072;
   border-left: 2px solid #756c60;
@@ -1584,49 +1457,49 @@ html, body {
 #action-zone {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   align-items: flex-end;
   pointer-events: auto;
 }
 
 .touch-btn {
-  width: 72px;
-  height: 46px;
+  width: 82px;
+  height: 42px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
-  border: 6px solid transparent;
+  border: 5px solid transparent;
   border-image: url('./assets/ui_ps1/ui_sh1_frame_9slice.png') 6 fill stretch;
   image-rendering: pixelated;
-  background: rgba(10, 9, 9, 0.84);
+  background: rgba(10, 9, 9, 0.82);
   color: var(--bone);
   font-family: var(--font-title);
-  font-size: 13px;
-  letter-spacing: 0.14em;
+  font-size: 11.5px;
+  letter-spacing: 0.12em;
   text-shadow: 1px 1px 0 #000;
   touch-action: none;
   cursor: pointer;
 }
 
-.touch-btn.auto {
-  width: 78px;
-  height: 44px;
-  color: var(--amber);
-  background: rgba(16, 13, 10, 0.88);
+.touch-btn.crouch-btn {
+  width: 96px;
+  height: 36px;
+  font-size: 10.5px;
+  color: var(--bone-dim);
 }
 
-.touch-btn.auto.walking {
-  color: #f6d5cc;
-  background: rgba(68, 22, 16, 0.92);
+.touch-btn.crouch-btn.active {
+  color: var(--amber);
+  background: rgba(44, 30, 12, 0.9);
 }
 
 .touch-btn.primary {
-  width: 78px;
-  height: 50px;
+  width: 88px;
+  height: 52px;
   font-size: 15px;
   color: #f4e8cd;
-  background: rgba(42, 16, 13, 0.88);
+  background: rgba(48, 18, 14, 0.88);
 }
 
 .touch-btn:active {
