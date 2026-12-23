@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hz1898-v27-cache';
+const CACHE_NAME = 'hz1898-v28-cache';
 const CORE_ASSETS = [
   './',
   './index.html',
