@@ -2119,43 +2119,43 @@ const player = {
   pitch: -0.06,
 };
 
-const ambient = new THREE.AmbientLight(0x28323d, 0.48);
+const ambient = new THREE.AmbientLight(0x222c38, 0.13);
 scene.add(ambient);
 
-const lAnexo = new THREE.PointLight(0xffcb66, 3.8, 8.5, 1.6);
+const lAnexo = new THREE.PointLight(0xffcb66, 2.1, 5.6, 1.7);
 lAnexo.position.set(1.15, 1.4, 0.0);
 scene.add(lAnexo);
 
-const lCorr1 = new THREE.PointLight(0x7ca6dc, 3.0, 9.0, 1.6);
+const lCorr1 = new THREE.PointLight(0x7ca6dc, 1.25, 6.8, 1.7);
 lCorr1.position.set(0, 2.55, -6.2);
-const lCorr2 = new THREE.PointLight(0x7ca6dc, 3.0, 9.0, 1.6);
+const lCorr2 = new THREE.PointLight(0x7ca6dc, 1.15, 6.5, 1.7);
 lCorr2.position.set(0, 2.55, -11.5);
-const lCorr3 = new THREE.PointLight(0x7ca6dc, 2.8, 9.0, 1.6);
+const lCorr3 = new THREE.PointLight(0x7ca6dc, 0.45, 5.8, 1.8);
 lCorr3.position.set(0, 2.55, -17.2);
-const lDaniel = new THREE.PointLight(0xcab77b, 2.6, 7.5, 1.6);
+const lDaniel = new THREE.PointLight(0xcab77b, 1.45, 5.4, 1.7);
 lDaniel.position.set(-5.2, 2.3, -13.3);
 scene.add(lCorr1, lCorr2, lCorr3, lDaniel);
 
-const lArchive = new THREE.PointLight(0x4be69c, 3.6, 9.5, 1.5);
+const lArchive = new THREE.PointLight(0x4be69c, 1.85, 6.2, 1.6);
 lArchive.position.set(1.15, 1.35, -26.0);
-const lArchiveTop = new THREE.PointLight(0x527468, 1.6, 9.0, 1.7);
+const lArchiveTop = new THREE.PointLight(0x527468, 0.45, 6.5, 1.8);
 lArchiveTop.position.set(0, 2.6, -24.5);
 scene.add(lArchive, lArchiveTop);
 
-const lMachRed = new THREE.PointLight(0xff2c24, 5.5, 12.0, 1.4);
+const lMachRed = new THREE.PointLight(0xff2c24, 3.4, 10.5, 1.5);
 lMachRed.position.set(0, 3.45, -37.2);
-const lMachConsole = new THREE.PointLight(0x648fc4, 2.2, 7.5, 1.6);
+const lMachConsole = new THREE.PointLight(0x648fc4, 1.15, 5.6, 1.7);
 lMachConsole.position.set(0, 1.85, -34.1);
 scene.add(lMachRed, lMachConsole);
 
-// Iluminação V2.0: Duto de Ventilação (verde frio industrial) + Corredor de Serviço Leste (âmbar ferrugem!)
-const lVent = new THREE.PointLight(0x5ca88e, 2.6, 8.5, 1.6);
+// Iluminação V3.2: Zonas sem energia reais (Duto + Corredor de Serviço Leste exigem lanterna!)
+const lVent = new THREE.PointLight(0x5ca88e, 0.42, 5.8, 1.8);
 lVent.position.set(-3.10, 1.08, -18.25);
-const lServ1 = new THREE.PointLight(0xc96c38, 2.9, 11.5, 1.5);
+const lServ1 = new THREE.PointLight(0xc96c38, 0.72, 7.2, 1.7);
 lServ1.position.set(5.40, 2.35, -4.5);
-const lServ2 = new THREE.PointLight(0xc96c38, 2.9, 11.5, 1.5);
+const lServ2 = new THREE.PointLight(0xc96c38, 0.62, 7.0, 1.7);
 lServ2.position.set(5.40, 2.35, -16.5);
-const lServ3 = new THREE.PointLight(0xc96c38, 2.9, 11.5, 1.5);
+const lServ3 = new THREE.PointLight(0xc96c38, 0.72, 7.2, 1.7);
 lServ3.position.set(5.40, 2.35, -28.0);
 scene.add(lVent, lServ1, lServ2, lServ3);
 
@@ -2189,25 +2189,73 @@ floorTapMarker.position.y = 0.03;
 floorTapMarker.visible = false;
 scene.add(floorTapMarker);
 
-const flashlight = new THREE.SpotLight(0xfff1cc, 3.8, 12.0, Math.PI / 4.8, 0.55, 1.35);
-flashlight.position.set(0.14, -0.08, 0);
-flashlight.target.position.set(0, -0.05, -3);
+// V3.2: Lanterna Industrial PS1 de duplo foco (facho principal 18.5m + aura próxima + cone volumétrico + modelo 3D!)
+const FLASHLIGHT_BASE_INTENSITY = 9.2;
+const FLASHLIGHT_FILL_INTENSITY = 1.45;
+const flashlight = new THREE.SpotLight(0xfff1cc, FLASHLIGHT_BASE_INTENSITY, 18.5, Math.PI / 5.2, 0.44, 1.25);
+flashlight.position.set(0.18, -0.14, -0.25);
+flashlight.target.position.set(0, -0.04, -5.0);
 camera.add(flashlight);
 camera.add(flashlight.target);
 
+const flashlightFill = new THREE.PointLight(0xffe6b0, FLASHLIGHT_FILL_INTENSITY, 3.6, 1.8);
+flashlightFill.position.set(0.20, -0.16, -0.58);
+camera.add(flashlightFill);
+
+const handRimLight = new THREE.PointLight(0x8899aa, 0.24, 1.05, 2.0);
+handRimLight.position.set(-0.08, 0.08, -0.16);
+camera.add(handRimLight);
+
 const playerHandGroup = new THREE.Group();
-const sleeveMesh = new THREE.Mesh(
-  new THREE.BoxGeometry(0.12, 0.12, 0.36),
-  new THREE.MeshStandardMaterial({ color: 0x1e2836, roughness: 1 })
-);
-sleeveMesh.position.set(0.28, -0.28, -0.34);
-const torchBody = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.032, 0.038, 0.2, 6),
-  new THREE.MeshStandardMaterial({ color: 0x222424, roughness: 0.9 })
-);
-torchBody.rotation.x = Math.PI / 2;
-torchBody.position.set(0.28, -0.24, -0.5);
-playerHandGroup.add(sleeveMesh, torchBody);
+const torchRig = new THREE.Group();
+torchRig.position.set(0.24, -0.22, -0.43);
+torchRig.rotation.set(0.05, 0.16, -0.05);
+playerHandGroup.add(torchRig);
+
+// Cone volumétrico sutil de poeira iluminada na ponta da lanterna
+const torchBeamMat = new THREE.MeshBasicMaterial({
+  color: 0xffecc0,
+  transparent: true,
+  opacity: 0.045,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+  side: THREE.DoubleSide,
+});
+const torchBeamCone = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.44, 2.2, 10, 1, true), torchBeamMat);
+torchBeamCone.rotation.x = Math.PI / 2;
+torchBeamCone.position.set(0.0, 0.0, -1.28);
+torchRig.add(torchBeamCone);
+
+let torchLensMesh = null;
+let torchSwitchMesh = null;
+let torchSwitchRestZ = 0;
+let torchClickKick = 0;
+let torchPrevYaw = -0.45;
+let torchPrevPitch = -0.06;
+let torchSwayX = 0;
+let torchSwayY = 0;
+
+gltfLoader.load('./assets/models/prop_lanterna_ps1.glb?v=32', (gltf) => {
+  const m = gltf.scene;
+  m.traverse((o) => {
+    if (!o.isMesh || !o.material) return;
+    o.material = o.material.clone();
+    if (o.material.map) {
+      o.material.map.magFilter = THREE.NearestFilter;
+      o.material.map.minFilter = THREE.NearestFilter;
+      o.material.map.generateMipmaps = false;
+      o.material.map.needsUpdate = true;
+    }
+    if (o.name === 'Torch_Lens') torchLensMesh = o;
+    if (o.name === 'Torch_Switch') {
+      torchSwitchMesh = o;
+      torchSwitchRestZ = o.position.z;
+    }
+  });
+  torchRig.add(m);
+  syncFlashlightVisuals(1.0);
+});
+
 camera.add(playerHandGroup);
 scene.add(camera);
 
@@ -3043,6 +3091,8 @@ function startHomePrologue() {
   state.phoneRinging = false;
   playerHandGroup.visible = false;
   flashlight.intensity = 0;
+  flashlightFill.intensity = 0;
+  torchBeamCone.visible = false;
 
   homePhoneGroup.position.copy(homeCellRestPos);
   homePhoneGroup.rotation.copy(homeCellRestRot);
@@ -3566,7 +3616,7 @@ function enterHideSpot(spot) {
   state.activeHideSpot = spot;
   if (state.flashlightOn) {
     state.flashlightOn = false;
-    flashlight.intensity = 0;
+    syncFlashlightVisuals(0);
   }
   player.yaw = spot.baseYaw;
   player.pitch = -0.04;
@@ -4017,13 +4067,17 @@ function updateStalkerAI(dt, now, lookingAtFig) {
           audio.playSpatial3D('metal_tap', figure.position, 0.78, occluded);
           nextNode = bfsNextNode(stalker.node, playerNode);
         }
-      } else if (stalker.mode === 'STALK' || stalker.heardAlertTimer > 0 || fDist < 11.0) {
-        const goal = stalker.lastNoiseNode || playerNode;
-        nextNode = bfsNextNode(stalker.node, goal);
-        if (stalker.node === goal) stalker.lastNoiseNode = null;
       } else {
-        const adj = (NAV_NODES[stalker.node]?.adj || []).filter((k) => canCrossNavEdge(stalker.node, k));
-        if (adj.length) nextNode = adj[Math.floor(Math.random() * adj.length)];
+        // V3.2 Furtividade Real: Lanterna ACESA denuncia Lucas a até 13.5m; APAGADA + AGACHADO cai para 5.2m!
+        const sightRange = state.flashlightOn ? 13.5 : (state.crouched ? 5.2 : 7.8);
+        if (stalker.mode === 'STALK' || stalker.heardAlertTimer > 0 || fDist < sightRange) {
+          const goal = stalker.lastNoiseNode || playerNode;
+          nextNode = bfsNextNode(stalker.node, goal);
+          if (stalker.node === goal) stalker.lastNoiseNode = null;
+        } else {
+          const adj = (NAV_NODES[stalker.node]?.adj || []).filter((k) => canCrossNavEdge(stalker.node, k));
+          if (adj.length) nextNode = adj[Math.floor(Math.random() * adj.length)];
+        }
       }
 
       if (nextNode && NAV_NODES[nextNode]) {
@@ -4090,6 +4144,29 @@ function updateTarget() {
   }
 }
 
+function syncFlashlightVisuals(flickerMul = 1.0) {
+  const on = state.flashlightOn && !state.hiding && state.mode === 'playing';
+  const batFactor = state.battery <= 15 ? 0.55 : state.battery <= 30 ? 0.82 : 1.0;
+  const eff = on ? Math.max(0, flickerMul) * batFactor : 0;
+  flashlight.intensity = FLASHLIGHT_BASE_INTENSITY * eff;
+  flashlightFill.intensity = FLASHLIGHT_FILL_INTENSITY * eff;
+  torchBeamCone.visible = eff > 0.08;
+  torchBeamMat.opacity = 0.046 * eff;
+  if (torchLensMesh && torchLensMesh.material) {
+    torchLensMesh.material.color.setHex(eff > 0.08 ? 0xfff3cc : 0x1d2224);
+    if (torchLensMesh.material.emissive) {
+      torchLensMesh.material.emissive.setHex(eff > 0.08 ? 0xffe49a : 0x000000);
+      torchLensMesh.material.emissiveIntensity = eff * 2.4;
+    }
+  }
+  if (torchSwitchMesh) {
+    torchSwitchMesh.position.z = torchSwitchRestZ + (state.flashlightOn ? -0.008 : 0.003);
+  }
+  if (ui.btnFlashlight) {
+    ui.btnFlashlight.classList.toggle('active', state.flashlightOn);
+  }
+}
+
 function toggleFlashlight() {
   if (state.battery <= 0 && !state.flashlightOn) {
     showToast('SEM BATERIA!');
@@ -4097,8 +4174,9 @@ function toggleFlashlight() {
     return;
   }
   state.flashlightOn = !state.flashlightOn;
-  flashlight.intensity = state.flashlightOn ? 3.8 : 0;
-  audio.playClick(state.flashlightOn ? 780 : 480);
+  torchClickKick = 1.0;
+  syncFlashlightVisuals(1.0);
+  audio.playClick(state.flashlightOn ? 820 : 460);
 }
 
 function setMeshTint(mesh, colorHex, emissiveHex) {
@@ -4995,7 +5073,9 @@ function enterBuildingGameplay(saved = null) {
   }
   player.pitch = -0.06;
   playerHandGroup.visible = true;
-  flashlight.intensity = 3.8;
+  torchPrevYaw = player.yaw;
+  torchPrevPitch = player.pitch;
+  syncFlashlightVisuals(1.0);
   figure.visible = false;
 
   if (p.breakerA && p.breakerB) {
@@ -5293,11 +5373,13 @@ function animate(now) {
   if (state.mode === 'title' || (state.mode === 'settings' && modeBeforeSettings === 'title')) {
     const t = now * 0.001;
     playerHandGroup.visible = false;
-    flashlight.intensity = 2.4;
+    flashlight.intensity = 4.6;
+    flashlightFill.intensity = 0;
+    torchBeamCone.visible = false;
     const glideZ = -4.8 - ((t * 0.36) % 7.2);
     camera.position.set(Math.sin(t * 0.35) * 0.16, 1.48 + Math.sin(t * 0.9) * 0.018, glideZ);
     camera.lookAt(Math.sin(t * 0.25) * 0.12, 1.38, glideZ - 7.0);
-    lCorr2.intensity = Math.sin(now * 0.018) > 0.92 ? 0.35 : 2.8;
+    lCorr2.intensity = Math.sin(now * 0.018) > 0.92 ? 0.25 : 1.55;
     // Silhueta distante no fundo escuro do corredor (aparece e some com a estática!)
     figure.visible = Math.sin(t * 0.42) > -0.35;
     figure.position.set(0.0, 0.0, -17.2);
@@ -5557,11 +5639,28 @@ function animate(now) {
   } else {
     state.walkBobPhase += dt * 1.4;
   }
-  const bobY = isWalkingNow ? Math.sin(state.walkBobPhase) * 0.026 : Math.sin(state.walkBobPhase) * 0.005;
+  const bobY = isWalkingNow ? Math.sin(state.walkBobPhase) * 0.024 : Math.sin(state.walkBobPhase) * 0.0045;
+  // Sway orgânico da mão com a lanterna ao girar câmera + recuo suave ao clicar no botão!
+  let dYaw = player.yaw - torchPrevYaw;
+  while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+  while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+  const dPitch = player.pitch - torchPrevPitch;
+  torchPrevYaw = player.yaw;
+  torchPrevPitch = player.pitch;
+  const swayEase = Math.min(1, dt * 10);
+  torchSwayX += (Math.max(-0.045, Math.min(0.045, -dYaw * 0.45)) - torchSwayX) * swayEase;
+  torchSwayY += (Math.max(-0.035, Math.min(0.035, -dPitch * 0.40)) - torchSwayY) * swayEase;
+  if (torchClickKick > 0) torchClickKick = Math.max(0, torchClickKick - dt * 7.5);
+  playerHandGroup.visible = !state.hiding;
   playerHandGroup.position.set(
-    isWalkingNow ? Math.cos(state.walkBobPhase * 0.5) * 0.012 : 0,
-    bobY * 0.6,
-    0
+    (isWalkingNow ? Math.cos(state.walkBobPhase * 0.5) * 0.014 : 0) + torchSwayX,
+    bobY * 0.65 + torchSwayY - torchClickKick * 0.014,
+    torchClickKick * 0.022
+  );
+  playerHandGroup.rotation.set(
+    torchSwayY * 0.6 - torchClickKick * 0.08,
+    torchSwayX * 0.85,
+    (isWalkingNow ? Math.cos(state.walkBobPhase * 0.5) * 0.03 : 0)
   );
 
   // Marcador pixelado no chão ao tocar para andar
@@ -5581,12 +5680,12 @@ function animate(now) {
     triggerFlash(0.32);
     state.cameraShake = 0.24;
     figure.visible = false;
-    setTimeout(() => { lCorr2.intensity = 3.0; }, 650);
+    setTimeout(() => { lCorr2.intensity = 1.15; }, 650);
     showSubtitle('LUCAS', 'Quem estava parado ali no meio do corredor?! A luz piscou e sumiu!', 5.2);
   }
 
   if (state.corridorScareDone || state.puzzles.corridorUnlocked) {
-    lCorr2.intensity = Math.sin(now * 0.03) > 0.94 ? 0.5 : 3.0;
+    lCorr2.intensity = Math.sin(now * 0.03) > 0.92 ? 0.18 : 1.15;
   }
 
   // Haste metálica / diapasão vibrando no Anexo 4 com SOM ESPACIAL REAL por proximidade!
@@ -5642,7 +5741,12 @@ function animate(now) {
     camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
   }
 
-  if (state.flashlightOn) state.battery = Math.max(12, state.battery - dt * 0.35);
+  // V3.2 Bateria estratégica: drena devagar ligada, recarrega lentamente desligada (nunca trava o jogador!)
+  if (state.flashlightOn) {
+    state.battery = Math.max(10, state.battery - dt * 0.28);
+  } else {
+    state.battery = Math.min(100, state.battery + dt * 1.8);
+  }
   const bars = ui.batteryBars.querySelectorAll('.bar');
   const lit = state.battery > 66 ? 3 : state.battery > 33 ? 2 : 1;
   bars.forEach((b, i) => b.classList.toggle('on', i < lit));
@@ -5667,6 +5771,20 @@ function animate(now) {
     dreadIntensity = Math.max(dreadIntensity, 0.72);
   }
   if (state.vacuumTimer > 0) dreadIntensity = 0.0;
+
+  // V3.2 Piscar eletromagnético da lanterna sob 18.98 Hz / proximidade da Presença / bateria baixa!
+  let torchFlicker = 1.0;
+  if (state.flashlightOn && !state.hiding) {
+    if (dreadIntensity > 0.35) {
+      const glitchWave = Math.sin(now * 0.062) * Math.sin(now * 0.023);
+      if (glitchWave > (0.86 - dreadIntensity * 0.42)) {
+        torchFlicker = 0.14 + Math.random() * 0.28;
+      }
+    } else if (state.battery <= 18 && Math.sin(now * 0.04) > 0.86) {
+      torchFlicker = 0.35;
+    }
+  }
+  syncFlashlightVisuals(torchFlicker);
 
   // Pressão ocular progressiva quando encara de perto ou permanece no pico de 18.98 Hz (recua rápido escondido ou sob Vácuo!)
   const fDistNow = figure.visible ? figure.position.distanceTo(player.pos) : 99;
