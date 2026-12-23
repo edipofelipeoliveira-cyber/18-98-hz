@@ -103,6 +103,9 @@ const state = {
   homeRingStarted: false,
   homeLightningDone: false,
   driveLightningFlash: 0,
+  driveSpeed: 1.0,
+  driveBraking: false,
+  driveStopped: false,
   anexoFanStopped: false,
   phoneRinging: false,
   corridorScareDone: false,
@@ -469,6 +472,8 @@ class HorrorAudio {
       tuning_rod_hum: './assets/audio/sfx/tuning_rod_hum.mp3',
       thunder_distant: './assets/audio/sfx/thunder_distant.mp3',
       metal_tap: './assets/audio/sfx/metal_tap.mp3',
+      sh1_briefing_chord: './assets/audio/sfx/sh1_briefing_chord.mp3',
+      car_brake_stop: './assets/audio/sfx/car_brake_stop.mp3',
     };
     await Promise.all(
       Object.entries(sfxUrls).map(async ([k, u]) => {
@@ -1051,31 +1056,35 @@ class HorrorAudio {
     }
   }
 
-  playAntigravityNotify() {
+  playBriefingChord() {
     if (!this.initialized) return;
+    if (this.sfxMap.sh1_briefing_chord) {
+      this.playSfx('sh1_briefing_chord', 0.85);
+      return;
+    }
+    // Fallback sombrio estilo Silent Hill 1 (acorde grave abafado, sem som de app!)
     const now = this.ctx.currentTime;
-    [{ f: 587.33, t: 0.0, d: 0.32 }, { f: 880.0, t: 0.11, d: 0.55 }].forEach(({ f, t, d }) => {
+    [73.42, 110.0, 174.61, 207.65].forEach((f) => {
       const osc = this.ctx.createOscillator();
-      const harm = this.ctx.createOscillator();
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 520;
       const g = this.ctx.createGain();
-      osc.type = 'sine';
-      harm.type = 'triangle';
+      osc.type = 'triangle';
       osc.frequency.value = f;
-      harm.frequency.value = f * 2;
-      const hg = this.ctx.createGain();
-      hg.gain.value = 0.12;
-      g.gain.setValueAtTime(0.0001, now + t);
-      g.gain.linearRampToValueAtTime(0.24, now + t + 0.018);
-      g.gain.exponentialRampToValueAtTime(0.0008, now + t + d);
-      osc.connect(g);
-      harm.connect(hg);
-      hg.connect(g);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.12, now + 0.12);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + 2.2);
+      osc.connect(lp);
+      lp.connect(g);
       g.connect(this.master);
-      osc.start(now + t);
-      harm.start(now + t);
-      osc.stop(now + t + d + 0.05);
-      harm.stop(now + t + d + 0.05);
+      osc.start(now);
+      osc.stop(now + 2.3);
     });
+  }
+
+  playAntigravityNotify() {
+    this.playBriefingChord();
   }
 
   playKeypadTone(key) {
@@ -1400,19 +1409,66 @@ for (let i = 0; i < 4; i++) {
   drivePoles.push(g);
 }
 
-// Silhueta 3D do Bloco C se aproximando nos faróis no final da viagem!
+// Pátio do Bloco C + Carro 3D PS1 do Daniel estacionado (com pisca-alerta aceso na chuva!)
 const blocoCApproach = new THREE.Group();
 const bcBody = new THREE.Mesh(
-  new THREE.BoxGeometry(12.0, 6.2, 5.0),
-  new THREE.MeshStandardMaterial({ color: 0x1b2024, roughness: 1 })
+  new THREE.BoxGeometry(13.0, 6.4, 5.2),
+  new THREE.MeshStandardMaterial({ color: 0x1e2226, roughness: 1 })
 );
-bcBody.position.set(0.25, 3.1, 0);
+bcBody.position.set(0.25, 3.2, 0);
+const bcDoor = new THREE.Mesh(
+  new THREE.BoxGeometry(1.6, 2.5, 0.12),
+  new THREE.MeshStandardMaterial({ color: 0x101316, roughness: 1 })
+);
+bcDoor.position.set(0.3, 1.25, 2.62);
 const bcWin = new THREE.Mesh(
-  new THREE.PlaneGeometry(1.8, 1.1),
+  new THREE.PlaneGeometry(1.9, 1.15),
   new THREE.MeshBasicMaterial({ color: 0xffd070 })
 );
-bcWin.position.set(2.2, 2.2, 2.52);
-blocoCApproach.add(bcBody, bcWin);
+bcWin.position.set(2.5, 2.35, 2.62);
+const bcLamp = new THREE.PointLight(0xffcb66, 9.0, 12.0, 1.4);
+bcLamp.position.set(0.8, 3.2, 4.4);
+blocoCApproach.add(bcBody, bcDoor, bcWin, bcLamp);
+
+// Carro 3D PS1 do Daniel parado no pátio bem nos faróis de Lucas!
+const danielCar = new THREE.Group();
+const dCarPaint = new THREE.MeshStandardMaterial({ color: 0x3b4852, roughness: 0.92 });
+const dCarDark = new THREE.MeshStandardMaterial({ color: 0x111316, roughness: 1 });
+const dCarGlass = new THREE.MeshStandardMaterial({ color: 0x17242c, roughness: 0.7 });
+const dCarBase = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.56, 4.15), dCarPaint);
+dCarBase.position.set(0, 0.54, 0);
+const dCarCabin = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.52, 2.05), dCarPaint);
+dCarCabin.position.set(0, 1.04, -0.15);
+const dCarRearGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 0.40), dCarGlass);
+dCarRearGlass.position.set(0, 1.04, 0.89);
+const dCarBumper = new THREE.Mesh(new THREE.BoxGeometry(1.80, 0.22, 0.18), dCarDark);
+dCarBumper.position.set(0, 0.34, 2.08);
+const dCarPlate = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.16), new THREE.MeshBasicMaterial({ color: 0xd8d0be }));
+dCarPlate.position.set(0, 0.44, 2.09);
+const dTailMat = new THREE.MeshBasicMaterial({ color: 0xb82018 });
+const dTailL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.06), dTailMat);
+dTailL.position.set(-0.62, 0.64, 2.08);
+const dTailR = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.06), dTailMat);
+dTailR.position.set(0.62, 0.64, 2.08);
+const dHazardMat = new THREE.MeshBasicMaterial({ color: 0xffa824 });
+const dHazardL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.08), dHazardMat);
+dHazardL.position.set(-0.78, 0.64, 2.08);
+const dHazardR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.08), dHazardMat);
+dHazardR.position.set(0.78, 0.64, 2.08);
+const danielHazardLight = new THREE.PointLight(0xff9c20, 4.5, 7.0, 1.6);
+danielHazardLight.position.set(0, 0.78, 2.35);
+danielCar.add(dCarBase, dCarCabin, dCarRearGlass, dCarBumper, dCarPlate, dTailL, dTailR, dHazardL, dHazardR, danielHazardLight);
+// 4 Rodas PS1
+for (const [wx, wz] of [[-0.86, 1.25], [0.86, 1.25], [-0.86, -1.25], [0.86, -1.25]]) {
+  const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.22, 8), dCarDark);
+  wh.rotation.z = Math.PI / 2;
+  wh.position.set(wx, 0.31, wz);
+  danielCar.add(wh);
+}
+danielCar.position.set(-0.65, 0.0, 6.2);
+danielCar.rotation.y = 0.28; // Estacionado levemente em diagonal no pátio bem nos faróis de Lucas!
+blocoCApproach.add(danielCar);
+
 blocoCApproach.position.set(0, 0, -45);
 blocoCApproach.visible = false;
 driveScene.add(blocoCApproach);
@@ -1516,6 +1572,10 @@ let smBreakerBLever = null;
 let smBreakerARestRot = new THREE.Euler();
 let smBreakerBRestRot = new THREE.Euler();
 let arTapeBoxMesh = null;
+let doorA4Leaf = null;
+let doorArchLeaf = null;
+let doorMachLeaf = null;
+const doorTargets = { a4: 0, arch: 0, mach: 0 };
 
 const anexoPhoneAnchor = new THREE.Group();
 anexoPhoneAnchor.position.set(1.75, 0.865, 0.05);
@@ -1557,6 +1617,9 @@ gltfLoader.load('./assets/models/complexo_anexo4_completo.glb', (gltf) => {
       smBreakerBRestRot.copy(o.rotation);
     }
     if (o.name === 'Puz_AR_TapeBox') arTapeBoxMesh = o;
+    if (o.name === 'Door_A4_to_CB_Leaf') doorA4Leaf = o;
+    if (o.name === 'Door_CB_to_Arch_Leaf') doorArchLeaf = o;
+    if (o.name === 'Door_AR_to_Mach_Leaf') doorMachLeaf = o;
   });
   scene.add(complexModel);
   scene.updateMatrixWorld(true);
@@ -1649,17 +1712,17 @@ addStoryTrigger('anexo_exit_door', 'PORTA DE ENTRADA (PÁTIO)', [0.0, 1.25, 2.78
 addStoryTrigger('corridor_sign', 'PLACA DO SETOR ACÚSTICO', [1.18, 1.48, -7.8], [0.32, 0.55, 0.85], 3.2, null, [0.2, -7.8]);
 
 const danielPage = new THREE.Mesh(
-  new THREE.BoxGeometry(0.32, 0.03, 0.42),
+  new THREE.BoxGeometry(0.32, 0.025, 0.42),
   new THREE.MeshBasicMaterial({ map: texNote })
 );
-danielPage.rotation.y = -0.3;
-addStoryTrigger('daniel_note', 'PÁGINA ARRANCADA DE DANIEL', [-5.62, 0.78, -13.02], [0.44, 0.26, 0.44], 3.4, danielPage, [-4.55, -13.05]);
-addStoryTrigger('daniel_radio', 'RÁDIO ANALÓGICO DE DANIEL', [-5.55, 0.94, -13.62], [0.46, 0.38, 0.46], 3.4, null, [-4.55, -13.55]);
+danielPage.rotation.y = -0.22;
+addStoryTrigger('daniel_note', 'PÁGINA ARRANCADA DE DANIEL', [-5.70, 0.774, -13.15], [0.44, 0.24, 0.44], 3.4, danielPage, [-4.55, -13.12]);
+addStoryTrigger('daniel_radio', 'RÁDIO ANALÓGICO DE DANIEL', [-5.58, 0.88, -13.48], [0.44, 0.34, 0.44], 3.4, null, [-4.55, -13.52]);
 addStoryTrigger('daniel_board', 'PÔSTER ACÚSTICO NA PAREDE', [-5.55, 1.56, -15.26], [0.82, 0.76, 0.36], 3.4, null, [-5.25, -14.25]);
 addStoryTrigger('daniel_locker', 'ARMÁRIO DE VESTIÁRIO (DANIEL)', [-4.25, 1.12, -11.58], [1.18, 1.95, 0.62], 3.4, null, [-4.25, -12.35]);
 addStoryTrigger('daniel_safe', 'COFRE DE CHAVES (TRANCADO)', [-4.20, 1.42, -15.20], [0.64, 0.72, 0.48], 3.4, null, [-4.20, -14.25]);
 addStoryTrigger('daniel_clock', 'RELÓGIO PARADO (01:48)', [-7.40, 1.88, -13.30], [0.35, 0.42, 0.58], 3.6, null, [-4.75, -13.30]);
-addStoryTrigger('daniel_mug', 'CANECA DE CAFÉ', [-5.95, 0.84, -13.02], [0.30, 0.28, 0.30], 3.4, null, [-4.65, -12.90]);
+addStoryTrigger('daniel_mug', 'CANECA DE CAFÉ', [-6.08, 0.82, -13.10], [0.28, 0.26, 0.28], 3.4, null, [-4.65, -13.05]);
 addStoryTrigger('daniel_chair', 'CADEIRA DE DANIEL', [-5.11, 0.52, -13.29], [0.52, 0.72, 0.52], 3.0, null, [-4.35, -13.29]);
 addStoryTrigger('archive_door_lock', 'PORTA DO ARQUIVO (TRANCADA)', [0.0, 1.32, -20.95], [1.25, 2.0, 0.48], 3.4, null, [0.0, -19.8]);
 
@@ -2013,10 +2076,14 @@ const driveTransitionLines = [
   },
   {
     who: 'player', isPhone: false, voice: 'lucas', portrait: 'lucas', speaker: 'LUCAS (CHEGANDO)', tag: '02:14 • PÁTIO DO BLOCO C',
-    text: 'Cheguei no Bloco C. O carro do Daniel ainda tá parado aqui fora... e a luz do Anexo 4 tá acesa. Vamos resolver logo isso e voltar pra cama.',
+    text: 'Cheguei no Bloco C... Olha ali na frente, o carro do Daniel tá parado no pátio com o pisca-alerta ligado! Vou estacionar e entrar pelo Anexo 4.',
     onStart: () => {
       driveRoadFigure.visible = false;
       blocoCApproach.visible = true;
+      blocoCApproach.position.set(0, 0, -23.5);
+      state.driveBraking = true;
+      state.driveStopped = false;
+      audio.playSfx('car_brake_stop', 0.88);
     },
   },
 ];
@@ -2131,6 +2198,9 @@ function transitionBedroomToCar() {
   setTimeout(() => {
     state.mode = 'drive_transition';
     state.driveTimer = 0;
+    state.driveSpeed = 1.0;
+    state.driveBraking = false;
+    state.driveStopped = false;
     blocoCApproach.visible = false;
     blocoCApproach.position.z = -42;
     if (ui.homeRecStamp) ui.homeRecStamp.innerHTML = '<span class="dot blink"></span> REC &nbsp; 01:58';
@@ -2738,8 +2808,9 @@ function interactWith(t) {
     }
     openKeypad('TRANCA ELETRÔNICA — CORREDOR B', 'DIGITE O PIN', p.readBadge ? 'PIN rabiscado atrás do crachá de Daniel: 0148.' : 'Verifique o crachá de Daniel na mesa.', '0148', () => {
       p.corridorUnlocked = true;
+      doorTargets.a4 = 1.42; // Animação suave da porta abrindo na dobradiça!
       audio.playSfx('key_unlock', 0.82);
-      setTimeout(() => audio.playDoorOpen(), 240);
+      setTimeout(() => audio.playDoorOpen(), 220);
       setMeshGreen(keypadLedMesh);
       figure.visible = true;
       figure.position.set(0.0, 0.0, -14.8);
@@ -2904,9 +2975,10 @@ function interactWith(t) {
       return;
     }
     p.archiveUnlocked = true;
+    doorTargets.arch = 1.42; // Porta do Arquivo gira abrindo na dobradiça!
     worldTargets.archive_door_lock.visible = false;
     audio.playSfx('key_unlock', 0.85);
-    setTimeout(() => audio.playDoorOpen(), 260);
+    setTimeout(() => audio.playDoorOpen(), 240);
     updateObjectiveUI();
     showToast('ARQUIVO ANALÓGICO ABERTO');
     showSubtitle('LUCAS', 'Entrei no Arquivo. O monitor verde está ligado, mas sem fita — vou vasculhar as estantes.', 6.0);
@@ -2987,6 +3059,7 @@ function interactWith(t) {
         state.mode = 'playing';
         ui.hud.classList.remove('hidden');
         p.vhsWatched = true;
+        doorTargets.mach = 1.42; // Porta blindada da Sala das Máquinas gira abrindo na dobradiça!
         worldTargets.archive_mach_door.visible = false;
         state.freqDiscovered = true;
         state.tension = 0.82;
@@ -3163,6 +3236,13 @@ function enterBuildingGameplay() {
   if (smBreakerALever) smBreakerALever.rotation.copy(smBreakerARestRot);
   if (smBreakerBLever) smBreakerBLever.rotation.copy(smBreakerBRestRot);
   giantFanPivot.rotation.z = 0;
+  // Todas as 3 portas trancadas começam 100% FECHADAS!
+  doorTargets.a4 = 0;
+  doorTargets.arch = 0;
+  doorTargets.mach = 0;
+  if (doorA4Leaf) doorA4Leaf.rotation.y = 0;
+  if (doorArchLeaf) doorArchLeaf.rotation.y = 0;
+  if (doorMachLeaf) doorMachLeaf.rotation.y = 0;
 
   audio.stopBusyToneLoop();
   audio.stopCarEngineLoop();
@@ -3247,21 +3327,40 @@ function animate(now) {
 
   if (state.mode === 'title' || state.mode === 'foley_fade') return;
 
-  // Cena 3D REAL no Carro de Lucas dirigindo sob a chuva até o Bloco C!
+  // Cena 3D REAL no Carro de Lucas dirigindo sob a chuva até parar diante do carro do Daniel no Bloco C!
   if (state.mode === 'drive_transition') {
     state.driveTimer += dt;
     const t = state.driveTimer;
-    texCarRoad.offset.y -= dt * 2.4;
+
+    if (state.driveBraking) {
+      if (blocoCApproach.position.z < -11.4) {
+        const rem = Math.max(0, -11.4 - blocoCApproach.position.z);
+        state.driveSpeed = Math.max(0.08, Math.min(1.0, rem / 11.0));
+        blocoCApproach.position.z += dt * 7.8 * state.driveSpeed;
+      } else {
+        state.driveSpeed = Math.max(0, state.driveSpeed - dt * 1.6);
+        if (state.driveSpeed <= 0.01 && !state.driveStopped) {
+          state.driveStopped = true;
+          audio.stopCarEngineLoop();
+        }
+      }
+    }
+
+    const spd = state.driveSpeed;
+    texCarRoad.offset.y -= dt * 2.4 * spd;
     drivePoles.forEach((p) => {
-      p.position.z += dt * 11.5;
+      p.position.z += dt * 11.5 * spd;
       if (p.position.z > 3.5) p.position.z -= 40.0;
     });
-    if (blocoCApproach.visible && blocoCApproach.position.z < -12.5) {
-      blocoCApproach.position.z += dt * 6.5;
-    }
     if (driveRoadFigure.visible) {
-      driveRoadFigure.position.z += dt * 11.5;
+      driveRoadFigure.position.z += dt * 11.5 * Math.max(0.2, spd);
       if (driveRoadFigure.position.z > 2.5) driveRoadFigure.visible = false;
+    }
+    if (blocoCApproach.visible) {
+      // Pisca-alerta âmbar do carro do Daniel pulsando na chuva!
+      const hazardOn = Math.floor(now / 420) % 2 === 0;
+      dHazardMat.color.setHex(hazardOn ? 0xffae22 : 0x3b2208);
+      danielHazardLight.intensity = hazardOn ? 5.2 : 0.4;
     }
     if (state.driveLightningFlash > 0) {
       state.driveLightningFlash = Math.max(0, state.driveLightningFlash - dt * 1.4);
@@ -3270,15 +3369,15 @@ function animate(now) {
       driveLightningLight.intensity = 0.0;
     }
     if (carWheelMesh) {
-      carWheelMesh.rotation.z = Math.sin(t * 1.1) * 0.08;
+      carWheelMesh.rotation.z = Math.sin(t * 1.1) * 0.08 * spd;
     }
     const wipe = -0.15 + Math.sin(t * 3.8) * 0.55;
     if (carWiperL) carWiperL.rotation.z = wipe;
     if (carWiperR) carWiperR.rotation.z = wipe;
 
-    // Câmera no banco do motorista com leve vibração real do asfalto!
-    camera.position.set(0.02 + Math.sin(t * 11) * 0.004, 1.14 + Math.sin(t * 15) * 0.006, -0.05);
-    camera.lookAt(0.14, 0.88, -4.2);
+    // Câmera no banco do motorista (vibração cessa quando o carro para diante do carro do Daniel!)
+    camera.position.set(0.02 + Math.sin(t * 11) * 0.004 * spd, 1.14 + Math.sin(t * 15) * 0.006 * spd, -0.05);
+    camera.lookAt(0.06, 0.86, -4.4);
     renderer.render(driveScene, camera);
     return;
   }
@@ -3460,6 +3559,12 @@ function animate(now) {
   if (fanSpeed > 0 && giantFanBlades.length > 0) {
     giantFanPivot.rotation.z += fanSpeed;
   }
+
+  // Animação suave das 3 portas trancadas girando na dobradiça apenas quando destrancadas!
+  const doorEase = Math.min(1, dt * 3.2);
+  if (doorA4Leaf) doorA4Leaf.rotation.y += (doorTargets.a4 - doorA4Leaf.rotation.y) * doorEase;
+  if (doorArchLeaf) doorArchLeaf.rotation.y += (doorTargets.arch - doorArchLeaf.rotation.y) * doorEase;
+  if (doorMachLeaf) doorMachLeaf.rotation.y += (doorTargets.mach - doorMachLeaf.rotation.y) * doorEase;
 
   if (state.phoneRinging && state.chapter === 4) {
     consolePhoneAnchor.position.x = 0.45 + Math.sin(now * 0.09) * 0.015;
