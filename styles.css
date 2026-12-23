@@ -1400,13 +1400,35 @@ html, body {
   color: #f5eedb;
   text-shadow: 2px 2px 0 #000;
   white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+#autowalk-pill {
+  position: absolute;
+  left: 50%;
+  bottom: calc(136px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  font-family: var(--font-title);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--amber);
+  background: rgba(6, 5, 5, 0.88);
+  border: 4px solid transparent;
+  border-image: url('./assets/ui_ps1/ui_sh1_frame_9slice.png') 6 fill stretch;
+  image-rendering: pixelated;
+  text-shadow: 1px 1px 0 #000;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
 }
 
 #subtitle-box {
   position: absolute;
   left: 12px;
   right: 12px;
-  bottom: 162px;
+  bottom: 186px;
   padding: 8px 10px;
   background: linear-gradient(to bottom, rgba(5, 5, 6, 0.92), rgba(3, 3, 4, 0.96));
   border-top: 2px solid rgba(164, 152, 130, 0.42);
@@ -1547,10 +1569,22 @@ html, body {
   cursor: pointer;
 }
 
+.touch-btn.auto {
+  width: 78px;
+  height: 44px;
+  color: var(--amber);
+  background: rgba(16, 13, 10, 0.88);
+}
+
+.touch-btn.auto.walking {
+  color: #f6d5cc;
+  background: rgba(68, 22, 16, 0.92);
+}
+
 .touch-btn.primary {
-  width: 82px;
-  height: 54px;
-  font-size: 16px;
+  width: 78px;
+  height: 50px;
+  font-size: 15px;
   color: #f4e8cd;
   background: rgba(42, 16, 13, 0.88);
 }
