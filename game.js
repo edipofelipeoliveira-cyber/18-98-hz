@@ -1,8 +1,13 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
+// Registro PWA offline / tela cheia no celular
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
 // ======================================================
-// 1. UI & ESTADO GLOBAL (V8: MISTÉRIO PROGRESSIVO + 4 PUZZLES + CARRO 3D + SFX REAIS)
+// 1. UI & ESTADO GLOBAL (V12: GOLD MASTER — SAVE + ROSTOS 2D + PRESSÃO OCULAR + PARTÍCULAS + PWA + FINAL C)
 // ======================================================
 const $ = (id) => document.getElementById(id);
 
@@ -39,7 +44,10 @@ const ui = {
   docContent: $('doc-content'),
   docCloseBtn: $('doc-close-btn'),
   notesBtn: $('notes-btn'),
+  hudMuteBtn: $('hud-mute-btn'),
+  hudMuteLabel: $('hud-mute-label'),
   notesModal: $('notes-modal'),
+  notesProgress: $('notes-progress'),
   notesList: $('notes-list'),
   notesCloseBtn: $('notes-close-btn'),
   keypadModal: $('keypad-modal'),
@@ -62,11 +70,15 @@ const ui = {
   endingText: $('ending-text'),
   endingMeta: $('ending-meta'),
   startBtn: $('start-btn'),
+  startBtnLabel: $('start-btn-label'),
+  continueBtn: $('continue-btn'),
+  continueBtnLabel: $('continue-btn-label'),
   audioToggleBtn: $('audio-toggle-btn'),
   audioToggleLabel: $('audio-toggle-label'),
   restartBtn: $('restart-btn'),
   choiceABtn: $('choice-a-btn'),
   choiceBBtn: $('choice-b-btn'),
+  choiceCBtn: $('choice-c-btn'),
   clock: $('hud-clock'),
   roomName: $('room-name'),
   hz: $('hud-hz'),
@@ -84,6 +96,7 @@ const ui = {
   directionGuide: $('direction-guide'),
   toast: $('toast'),
   autowalkPill: $('autowalk-pill'),
+  panicVignette: $('panic-vignette'),
   flash: $('flash-overlay'),
   scareFrame: $('scare-frame'),
   joystickZone: $('joystick-zone'),
@@ -121,10 +134,22 @@ const state = {
   toastTimer: 0,
   flashTimer: 0,
   cameraShake: 0,
+  eyePressure: 0,
+  figureLookAwayTimer: 0,
+  walkBobPhase: 0,
+  floorTapTimer: 0,
+  inBuilding: false,
   activeTarget: null,
   audioEnabled: false,
   unlockedNotes: [],
   onDocClose: null,
+  secretClues: {
+    rod: false,
+    wallFan: false,
+    clock: false,
+    mug: false,
+    dossier: false,
+  },
   puzzles: {
     readAnexoBook: false,
     readBadge: false,
@@ -228,6 +253,73 @@ function updateObjectiveUI() {
   ui.objectiveStep.textContent = `ATO ${act}/4`;
   ui.objective.textContent = txt;
   renderInventoryBar();
+  if (state.inBuilding && state.mode !== 'ending' && state.mode !== 'title') {
+    saveCheckpoint();
+  }
+}
+
+const SAVE_KEY = 'hz1898_save_v12';
+
+function countSecretClues() {
+  return Object.values(state.secretClues).filter(Boolean).length;
+}
+
+function markSecretClue(key, label) {
+  if (state.secretClues[key]) return;
+  state.secretClues[key] = true;
+  const total = countSecretClues();
+  showToast(`INDÍCIO SECRETO (${total}/5): ${label}`);
+  if (state.inBuilding) saveCheckpoint();
+}
+
+function saveCheckpoint() {
+  try {
+    const payload = {
+      v: 12,
+      chapter: state.chapter,
+      elapsed: Math.floor(state.elapsed),
+      freqDiscovered: state.freqDiscovered,
+      anexoFanStopped: state.anexoFanStopped,
+      corridorScareDone: state.corridorScareDone,
+      puzzles: { ...state.puzzles },
+      secretClues: { ...state.secretClues },
+      unlockedNotes: state.unlockedNotes.slice(0, 24),
+      pos: [Number(player.pos.x.toFixed(2)), Number(player.pos.z.toFixed(2))],
+      yaw: Number(player.yaw.toFixed(2)),
+    };
+    localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+  } catch (_e) {}
+}
+
+function loadSavedCheckpoint() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (!data || data.v !== 12 || !data.puzzles) return null;
+    return data;
+  } catch (_e) {
+    return null;
+  }
+}
+
+function clearCheckpoint() {
+  try {
+    localStorage.removeItem(SAVE_KEY);
+  } catch (_e) {}
+  refreshTitleContinueBtn();
+}
+
+function refreshTitleContinueBtn() {
+  const saved = loadSavedCheckpoint();
+  if (saved && ui.continueBtn) {
+    ui.continueBtn.classList.remove('hidden');
+    if (ui.continueBtnLabel) ui.continueBtnLabel.textContent = `CONTINUAR (ATO ${saved.chapter || 1}/4)`;
+    if (ui.startBtnLabel) ui.startBtnLabel.textContent = 'NOVO JOGO';
+  } else if (ui.continueBtn) {
+    ui.continueBtn.classList.add('hidden');
+    if (ui.startBtnLabel) ui.startBtnLabel.textContent = 'INICIAR JOGO';
+  }
 }
 
 function renderInventoryBar() {
@@ -323,6 +415,14 @@ ui.notesBtn.addEventListener('click', () => {
   cancelAutoWalk();
   state.mode = 'notes';
   audio.playSfx('paper_rustle', 0.65);
+  if (ui.notesProgress) {
+    const p = state.puzzles;
+    const r1 = 'ANEXO 4';
+    const r2 = p.corridorUnlocked ? 'CORREDOR B' : '---';
+    const r3 = p.archiveUnlocked ? 'ARQUIVO' : '---';
+    const r4 = p.vhsWatched ? 'MÁQUINAS' : '---';
+    ui.notesProgress.innerHTML = `<span>${r1} / ${r2} / ${r3} / ${r4}</span><span>INDÍCIOS: ${countSecretClues()}/5</span>`;
+  }
   ui.notesList.innerHTML = '';
   state.unlockedNotes.forEach((n) => {
     const div = document.createElement('div');
@@ -401,7 +501,16 @@ class HorrorAudio {
     this.telephoneBus = null;
     this.roomVoiceBus = null;
     this.crusherCurve = null;
+    this.muted = false;
     this.initialized = false;
+  }
+
+  toggleMute() {
+    if (!this.initialized || !this.master) return;
+    this.muted = !this.muted;
+    this.master.gain.setTargetAtTime(this.muted ? 0.0001 : 0.65, this.ctx.currentTime, 0.05);
+    if (ui.hudMuteBtn) ui.hudMuteBtn.classList.toggle('muted', this.muted);
+    if (ui.hudMuteLabel) ui.hudMuteLabel.textContent = this.muted ? 'MUDO' : 'SOM';
   }
 
   make10BitCurve() {
@@ -556,8 +665,20 @@ class HorrorAudio {
 
     const lpDread = this.ctx.createBiquadFilter();
     lpDread.type = 'lowpass';
-    lpDread.frequency.value = 135;
+    lpDread.frequency.value = 175;
     lpDread.connect(this.dreadGain);
+
+    // Reforço harmônico (37.96 + 56.94 + 75.92 Hz modulados a 18.98 Hz) para celular reproduzir o infrassom!
+    const dreadPulseGain = this.ctx.createGain();
+    dreadPulseGain.gain.value = 0.72;
+    const dreadLfo = this.ctx.createOscillator();
+    dreadLfo.frequency.value = 18.98;
+    const dreadLfoAmt = this.ctx.createGain();
+    dreadLfoAmt.gain.value = 0.28;
+    dreadLfo.connect(dreadLfoAmt);
+    dreadLfoAmt.connect(dreadPulseGain.gain);
+    dreadPulseGain.connect(lpDread);
+    dreadLfo.start();
 
     const oscSub = this.ctx.createOscillator();
     oscSub.type = 'sine';
@@ -565,10 +686,18 @@ class HorrorAudio {
     const oscHarm = this.ctx.createOscillator();
     oscHarm.type = 'sawtooth';
     oscHarm.frequency.value = 56.94;
-    oscSub.connect(lpDread);
-    oscHarm.connect(lpDread);
+    const oscMobile = this.ctx.createOscillator();
+    oscMobile.type = 'triangle';
+    oscMobile.frequency.value = 75.92;
+    const gMobile = this.ctx.createGain();
+    gMobile.gain.value = 0.42;
+    oscSub.connect(dreadPulseGain);
+    oscHarm.connect(dreadPulseGain);
+    oscMobile.connect(gMobile);
+    gMobile.connect(dreadPulseGain);
     oscSub.start();
     oscHarm.start();
+    oscMobile.start();
 
     // Canal espacial da Haste / Diapasão metálico vibrando na mesa do Anexo 4!
     this.rodGain = this.ctx.createGain();
@@ -1491,6 +1620,22 @@ driveRoadFigure.position.set(-2.35, 0, -18.0);
 driveRoadFigure.visible = false;
 driveScene.add(driveRoadFigure);
 
+// Chuva 3D caindo na frente do para-brisa iluminada pelos faróis do carro!
+const RAIN_COUNT = 96;
+const driveRainPos = new Float32Array(RAIN_COUNT * 3);
+for (let i = 0; i < RAIN_COUNT; i++) {
+  driveRainPos[i * 3] = (Math.random() - 0.5) * 6.5;
+  driveRainPos[i * 3 + 1] = Math.random() * 4.2 + 0.3;
+  driveRainPos[i * 3 + 2] = -2.2 - Math.random() * 14.0;
+}
+const driveRainGeo = new THREE.BufferGeometry();
+driveRainGeo.setAttribute('position', new THREE.BufferAttribute(driveRainPos, 3));
+const driveRainPoints = new THREE.Points(
+  driveRainGeo,
+  new THREE.PointsMaterial({ color: 0x9bb2c8, size: 0.055, transparent: true, opacity: 0.58 })
+);
+driveScene.add(driveRainPoints);
+
 // ======================================================
 // 6. CENA B: COMPLEXO COMPLETO DE 4 SALAS + PUZZLES (complexo_anexo4_completo.glb)
 // ======================================================
@@ -1535,6 +1680,33 @@ scene.add(lMachRed, lMachConsole);
 
 const beaconLight = new THREE.PointLight(0x7be3ff, 1.8, 3.2, 1.6);
 scene.add(beaconLight);
+
+// Poeira industrial 3D flutuando no cone da lanterna nas 4 salas (vibra sob 18.98 Hz!)
+const DUST_COUNT = 115;
+const dustPos = new Float32Array(DUST_COUNT * 3);
+for (let i = 0; i < DUST_COUNT; i++) {
+  dustPos[i * 3] = (Math.random() - 0.5) * 8.0;
+  dustPos[i * 3 + 1] = 0.35 + Math.random() * 2.3;
+  dustPos[i * 3 + 2] = 2.4 - Math.random() * 40.5;
+}
+const dustGeo = new THREE.BufferGeometry();
+dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+const dustPoints = new THREE.Points(
+  dustGeo,
+  new THREE.PointsMaterial({ color: 0xd8d0be, size: 0.032, transparent: true, opacity: 0.34 })
+);
+scene.add(dustPoints);
+
+// Marcador pixelado no chão quando o usuário toca no piso para andar automaticamente!
+const floorTapMarker = new THREE.Mesh(
+  new THREE.RingGeometry(0.14, 0.21, 4),
+  new THREE.MeshBasicMaterial({ color: 0xc7a055, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+);
+floorTapMarker.rotation.x = -Math.PI / 2;
+floorTapMarker.rotation.z = Math.PI / 4;
+floorTapMarker.position.y = 0.03;
+floorTapMarker.visible = false;
+scene.add(floorTapMarker);
 
 const flashlight = new THREE.SpotLight(0xfff1cc, 3.8, 12.0, Math.PI / 4.8, 0.55, 1.35);
 flashlight.position.set(0.14, -0.08, 0);
@@ -1699,6 +1871,7 @@ addStoryTrigger('anexo_fuse', 'FUSÍVEL INDUSTRIAL 30A', [-2.55, 0.82, -0.58], [
 // Quadro de disjuntores & Teclado eletrônico ao lado da porta do Corredor B
 addStoryTrigger('anexo_breaker', 'QUADRO DE DISJUNTORES (SEM FUSÍVEL)', [-1.22, 1.48, -2.92], [0.68, 0.88, 0.48], 3.3, null, [-1.15, -2.05]);
 addStoryTrigger('anexo_keypad', 'TECLADO ELETRÔNICO (CORREDOR B)', [0.86, 1.34, -2.92], [0.52, 0.58, 0.48], 3.3, null, [0.78, -2.05]);
+addStoryTrigger('anexo_locked_door', 'PORTA DO CORREDOR B (TRANCADA)', [0.0, 1.25, -3.02], [1.1, 2.0, 0.36], 3.3, null, [0.0, -2.05]);
 addStoryTrigger('anexo_phone', 'TELEFONE FIXO DO ANEXO 4', [1.75, 0.98, 0.05], [0.42, 0.32, 0.42], 3.3, null, [0.35, 0.05]);
 
 // Props examináveis do Anexo 4 (todos respondem com fala coerente do Lucas!)
@@ -1742,11 +1915,27 @@ addStoryTrigger('sm_turbine', 'TURBINA GIGANTE DE EXAUSTÃO', [0.0, 1.75, -38.15
 addStoryTrigger('sm_pipes', 'TUBULAÇÃO VIBRANDO', [-4.15, 1.35, -32.2], [0.55, 1.2, 1.2], 3.4, null, [-3.15, -32.2]);
 
 // ======================================================
-// 8. A PRESENÇA (ATRAÍDA PELOS PICOS DE 18.98 Hz!)
+// 8. A PRESENÇA (CORPO 3D + ROSTO 2D QUE TROCA DE EXPRESSÃO POR ATO!)
 // ======================================================
 const figure = new THREE.Group();
 figure.visible = false;
 scene.add(figure);
+
+const texFaceBlank = loadPS1Tex('./assets/textures_ps1/face_blank_ps1.png');
+const texFaceStare = loadPS1Tex('./assets/textures_ps1/portrait_presenca.png');
+const texFaceHorror = loadPS1Tex('./assets/textures_ps1/face_horror_ps1.png');
+
+const figureFaceMat = new THREE.MeshBasicMaterial({ map: texFaceBlank });
+const figureFacePlane = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.28), figureFaceMat);
+figureFacePlane.position.set(0, 1.90, 0.17);
+figure.add(figureFacePlane);
+
+function setFigureFace(mode) {
+  if (mode === 'blank') figureFaceMat.map = texFaceBlank;
+  else if (mode === 'stare') figureFaceMat.map = texFaceStare;
+  else figureFaceMat.map = texFaceHorror;
+  figureFaceMat.needsUpdate = true;
+}
 
 gltfLoader.load('./assets/models/figura_periferica_official.glb', (gltf) => {
   makePS1MaterialsInModel(gltf.scene);
@@ -1975,6 +2164,9 @@ function walkToPoint(x, z) {
   autoWalk.targetObj = null;
   autoWalk.interactOnArrive = false;
   autoWalk.label = 'AVANÇANDO';
+  floorTapMarker.position.set(x, 0.03, z);
+  floorTapMarker.visible = true;
+  state.floorTapTimer = 0.75;
   updateAutoWalkUI();
 }
 
@@ -2389,8 +2581,9 @@ ui.radioSlider.addEventListener('input', () => {
         audio.playStinger();
         triggerFlash(0.35);
         state.cameraShake = 0.28;
-        // A frequência atraiu A Presença até a entrada da Sala de Daniel no corredor!
+        // A frequência atraiu A Presença até a entrada da Sala de Daniel no corredor (expressão 2: Olhar Fixo)!
         figure.visible = true;
+        setFigureFace('stare');
         figure.position.set(-0.95, 0.0, -13.3);
         addCaseNote('Rádio em 89.4 MHz (Pista de Daniel)', 'Gravação oculta na estática: "A frequência 18.98 Hz está ATRAINDO aquilo! Colei o código do cofre de chaves por dentro do meu armário de vestiário."');
         updateObjectiveUI();
@@ -2736,6 +2929,7 @@ function interactWith(t) {
       'Ela está oscilando rápido e batendo na base metálica com um zumbido contínuo, mesmo com a sala fechada e sem corrente de ar. O som que faz ela vibrar parece grave demais pro ouvido... só dá pra sentir pressão nos olhos e no estômago.';
     addCaseNote('Haste / Diapasão na Mesa', 'Lâmina de calibração acústica vibrando sozinha na morsa sem vento — algo invisível está fazendo o ar inteiro do prédio oscilar.');
     openDocument('ANEXO 4 — BANCADA', 'HASTE METÁLICA VIBRANDO', text, () => {
+      markSecretClue('rod', 'DIAPASÃO NA MESA');
       showSubtitle('LUCAS', 'Isso parece um diapasão gigante preso na morsa... dá pra ouvir o ferro zumbindo forte aqui perto, mas não tem vento nenhum!', 6.4);
     });
     return;
@@ -2747,10 +2941,22 @@ function interactWith(t) {
       state.anexoFanStopped = true;
       state.cameraShake = 0.12;
       addCaseNote('Ventilador do Anexo 4', 'Desliguei o ventilador da parede, mas a haste/diapasão na mesa não parou de vibrar. A fonte da vibração vem de outra sala lá no fundo.');
-      showToast('VENTILADOR PARADO — A VIBRAÇÃO CONTINUA');
+      markSecretClue('wallFan', 'VENTILADOR NÃO É A FONTE');
       showSubtitle('LUCAS', 'Desliguei o ventilador da parede... e a haste de metal na mesa não parou de tremer nem um segundo! Essa vibração tá vindo lá dos fundos do prédio!', 6.6);
     } else {
       showSubtitle('LUCAS', 'O ventilador da parede já tá desligado, mas o ar aqui dentro continua pulsando.', 4.6);
+    }
+    return;
+  }
+
+  if (id === 'anexo_locked_door') {
+    if (p.corridorUnlocked) return;
+    audio.playSfx('metal_tap', 0.72);
+    audio.playErrorBuzz();
+    if (!p.fuseInstalled) {
+      showSubtitle('LUCAS', 'A porta do Corredor B está travada eletronicamente. O teclado do lado direito tá apagado — preciso consertar o quadro elétrico primeiro.', 5.8);
+    } else {
+      showSubtitle('LUCAS', 'A tranca ainda tá fechada. Preciso digitar o PIN no teclado eletrônico ao lado da porta.', 4.8);
     }
     return;
   }
@@ -2809,10 +3015,12 @@ function interactWith(t) {
     openKeypad('TRANCA ELETRÔNICA — CORREDOR B', 'DIGITE O PIN', p.readBadge ? 'PIN rabiscado atrás do crachá de Daniel: 0148.' : 'Verifique o crachá de Daniel na mesa.', '0148', () => {
       p.corridorUnlocked = true;
       doorTargets.a4 = 1.42; // Animação suave da porta abrindo na dobradiça!
+      worldTargets.anexo_locked_door.visible = false;
       audio.playSfx('key_unlock', 0.82);
       setTimeout(() => audio.playDoorOpen(), 220);
       setMeshGreen(keypadLedMesh);
       figure.visible = true;
+      setFigureFace('blank'); // 1ª aparição: SEM ROSTO no fundo do Corredor B!
       figure.position.set(0.0, 0.0, -14.8);
       audio.playMusicTrack('corridor', 0.16);
       updateObjectiveUI();
@@ -2951,12 +3159,14 @@ function interactWith(t) {
 
   if (id === 'daniel_clock') {
     audio.playSfx('metal_tap', 0.5);
+    markSecretClue('clock', 'RELÓGIO PARADO EM 01:48');
     showSubtitle('LUCAS', 'O relógio digital na parede travou em 01:48... exatamente a hora que meu celular tocou lá em casa.', 5.6);
     return;
   }
 
   if (id === 'daniel_mug') {
     audio.playSfx('metal_tap', 0.55);
+    markSecretClue('mug', 'CAFÉ AINDA MORNO');
     showSubtitle('LUCAS', 'A caneca de café do Daniel ainda tá morna. Ele saiu dessa sala faz poucos minutos...', 5.2);
     return;
   }
@@ -2994,6 +3204,7 @@ function interactWith(t) {
       'Projeto selado sob ordem de H. Mendes (Sr. Henrique). A gravação principal (FITA VHS #04) foi ocultada na caixa da estante OESTE.';
     addCaseNote('Pasta Confidencial (1998-B)', 'Sr. Henrique selou o projeto de 18.98 Hz porque a frequência atrai uma presença física. A Fita VHS #04 está na caixa da estante oeste.');
     openDocument('ARQUIVO — SIGILOSO', 'DOSSIÊ 1998-B', text, () => {
+      markSecretClue('dossier', 'DOSSIÊ 1998-B');
       if (!p.readArchiveDossier) {
         p.readArchiveDossier = true;
         updateObjectiveUI();
@@ -3104,6 +3315,8 @@ function interactWith(t) {
     setMeshGreen(smBreakerALever);
     if (smBreakerALever) smBreakerALever.rotation.z = 0.5;
     figure.visible = true;
+    setFigureFace('horror'); // Expressão 3: Rosto Distorcido no clímax!
+    state.figureLookAwayTimer = 0;
     figure.position.set(2.4, 0.0, -36.4);
     lMachRed.intensity = 1.0;
     setTimeout(() => { lMachRed.intensity = 5.5; }, 550);
@@ -3124,6 +3337,8 @@ function interactWith(t) {
     setMeshGreen(smBreakerBLever);
     if (smBreakerBLever) smBreakerBLever.rotation.z = -0.5;
     figure.visible = true;
+    setFigureFace('horror');
+    state.figureLookAwayTimer = 0;
     figure.position.set(-1.7, 0.0, -35.8);
     lMachRed.intensity = 1.0;
     setTimeout(() => { lMachRed.intensity = 5.5; }, 550);
@@ -3144,15 +3359,22 @@ function interactWith(t) {
     if (!state.finalCallPlayed) {
       state.finalCallPlayed = true;
       state.mode = 'final_call';
-      startTypewriterScript(finalCallLines, () => {
-        state.mode = 'choice';
-        ui.choiceScreen.classList.remove('hidden');
-      });
+      startTypewriterScript(finalCallLines, openChoiceScreen);
     } else {
-      state.mode = 'choice';
-      ui.choiceScreen.classList.remove('hidden');
+      openChoiceScreen();
     }
   }
+}
+
+function openChoiceScreen() {
+  state.mode = 'choice';
+  state.eyePressure = 0;
+  if (ui.panicVignette) ui.panicVignette.style.opacity = '0';
+  const clues = countSecretClues();
+  if (ui.choiceCBtn) {
+    ui.choiceCBtn.classList.toggle('hidden', clues < 4);
+  }
+  ui.choiceScreen.classList.remove('hidden');
 }
 
 function checkMachineBreakers() {
@@ -3160,24 +3382,33 @@ function checkMachineBreakers() {
   updateObjectiveUI();
   if (p.breakerA && p.breakerB) {
     state.targetHz = 0.0;
+    state.eyePressure = 0;
+    if (ui.panicVignette) ui.panicVignette.style.opacity = '0';
     state.phoneRinging = true;
     audio.startRingLoop();
     showToast('TURBINA PARANDO (0.00 Hz) — CELULAR TOCANDO!');
     showSubtitle('LUCAS', 'Os dois disjuntores caíram... a turbina parou, mas... meu celular está tocando no console?!', 6.2);
   } else {
     showToast('1/2 DISJUNTORES DESLIGADOS — ALGO ENTROU NA SALA!');
-    showSubtitle('LUCAS', 'A vibração de 18.98 Hz atraiu aquilo pra dentro! Preciso correr e desligar o outro disjuntor!', 5.8);
+    showSubtitle('LUCAS', 'A vibração de 18.98 Hz atraiu aquilo pra dentro! Não encare por muito tempo — corra pro outro disjuntor!', 6.0);
   }
 }
 
 function finishGame(ending) {
   cancelAutoWalk();
+  clearCheckpoint();
   state.mode = 'ending';
+  state.inBuilding = false;
+  state.eyePressure = 0;
+  if (ui.panicVignette) ui.panicVignette.style.opacity = '0';
   audio.stopRingLoop();
   audio.stopRodHum();
   ui.choiceScreen.classList.add('hidden');
   ui.endingScreen.classList.remove('hidden');
-  audio.playAntigravityNotify();
+  audio.playBriefingChord();
+
+  const clues = countSecretClues();
+  const clueHint = clues >= 4 ? `Você coletou ${clues}/5 indícios secretos.` : `Indícios secretos coletados: ${clues}/5 (encontre 4 ou mais para desbloquear o Final C).`;
 
   if (ending === 'A') {
     audio.setDreadFrequency(0.35);
@@ -3186,7 +3417,15 @@ function finishGame(ending) {
     ui.endingTitle.textContent = 'O CHAMARIZ DE 18.98 Hz';
     ui.endingText.textContent =
       'Você religou a turbina gigante em 18.98 Hz para mascarar o silêncio. O zumbido preencheu o prédio e a silhueta recuou para as sombras. Sr. Henrique arquivou tudo como "pane de ventilação" e Daniel nunca foi encontrado — mas toda noite às 01:48, seu celular ainda vibra no criado-mudo com a mesma frequência.';
-    ui.endingMeta.textContent = 'Jogue novamente e escolha "Atender em Silêncio (0.00 Hz)" para ver o Final B.';
+    ui.endingMeta.textContent = `${clueHint} Jogue novamente para ver os outros finais.`;
+  } else if (ending === 'C') {
+    audio.setDreadFrequency(0.0);
+    triggerFlash(0.45);
+    ui.endingTag.textContent = `FINAL C SECRETO — ARQUIVO COMPLETO (${clues}/5 INDÍCIOS)`;
+    ui.endingTitle.textContent = 'O DESTINO DE DANIEL';
+    ui.endingText.textContent =
+      'Ao cruzar o diapasão, o relógio travado em 01:48, o café ainda morno e o Dossiê 1998-B, você encontra a gravação oculta na memória do celular. Daniel não morreu: ele percebeu que o Sr. Henrique chamava sempre um novo técnico às 01:48 para testar o limite humano na sala. Daniel deixou as pistas abertas, escapou pela saída de serviço minutos antes de você chegar e levou a cópia original do dossiê para a imprensa. Na manhã seguinte, o Bloco C foi lacrado definitivamente — e a turbina nunca mais girou.';
+    ui.endingMeta.textContent = 'Parabéns! Você desbloqueou o Final C Secreto investigando os indícios ocultos do Bloco C.';
   } else {
     audio.setDreadFrequency(0.0);
     audio.playStinger();
@@ -3195,83 +3434,133 @@ function finishGame(ending) {
     ui.endingTitle.textContent = 'SENSAÇÃO DE PRESENÇA';
     ui.endingText.textContent =
       'No silêncio absoluto de 0.00 Hz, você encarou a Presença e atendeu a chamada. A figura ao lado da turbina parou de tremer. Do outro lado da linha havia apenas a sua própria voz repetida com 1 segundo de atraso. A sala ficou vazia — e na capa do livro de ocorrências que você carregou desde o Anexo 4, o nome do vigia nunca foi Daniel. Sempre foi Lucas.';
-    ui.endingMeta.textContent = 'Jogue novamente e escolha "Religar a Turbina" para ver o Final A.';
+    ui.endingMeta.textContent = `${clueHint} Jogue novamente para descobrir todos os finais.`;
   }
 }
 
 // ======================================================
-// 14. RESET & EVENTOS DE MENU
+// 14. RESET, SAVE/RESTORE & EVENTOS DE MENU
 // ======================================================
-function enterBuildingGameplay() {
+function enterBuildingGameplay(saved = null) {
   cancelAutoWalk();
   state.mode = 'playing';
-  state.chapter = 1;
-  state.elapsed = 0;
-  state.anexoFanStopped = false;
+  state.inBuilding = true;
+  state.chapter = saved ? saved.chapter || 1 : 1;
+  state.elapsed = saved ? saved.elapsed || 0 : 0;
+  state.anexoFanStopped = saved ? !!saved.anexoFanStopped : false;
   state.phoneRinging = false;
-  state.corridorScareDone = false;
+  state.corridorScareDone = saved ? !!saved.corridorScareDone : false;
   state.finalCallPlayed = false;
-  state.freqDiscovered = false;
+  state.freqDiscovered = saved ? !!saved.freqDiscovered : false;
   state.flashlightOn = true;
   state.battery = 100;
   state.targetHz = 18.98;
   state.displayHz = 18.98;
   state.tension = 0.24;
   state.cameraShake = 0;
-  state.unlockedNotes = [];
-  Object.keys(state.puzzles).forEach((k) => { state.puzzles[k] = false; });
+  state.eyePressure = 0;
+  state.figureLookAwayTimer = 0;
+  state.walkBobPhase = 0;
+  state.floorTapTimer = 0;
+  floorTapMarker.visible = false;
+  if (ui.panicVignette) ui.panicVignette.style.opacity = '0';
 
-  fuseMesh.visible = true;
-  worldTargets.anexo_breaker.userData.label = 'QUADRO DE DISJUNTORES (SEM FUSÍVEL)';
-  worldTargets.archive_door_lock.visible = true;
-  worldTargets.archive_vhs_box.visible = true;
-  worldTargets.archive_mach_door.visible = true;
-  if (arTapeBoxMesh) arTapeBoxMesh.visible = true;
+  state.unlockedNotes = saved && Array.isArray(saved.unlockedNotes) ? [...saved.unlockedNotes] : [];
+  Object.keys(state.puzzles).forEach((k) => {
+    state.puzzles[k] = saved && saved.puzzles ? !!saved.puzzles[k] : false;
+  });
+  Object.keys(state.secretClues).forEach((k) => {
+    state.secretClues[k] = saved && saved.secretClues ? !!saved.secretClues[k] : false;
+  });
 
-  setMeshTint(breakerLedMesh, 0xf2281e, 0xd42218);
-  setMeshTint(keypadLedMesh, 0xf2281e, 0xd42218);
-  setMeshTint(safeLedMesh, 0xf2b838, 0xb88418);
-  setMeshTint(smBreakerALever, 0xf2281e, 0xd42218);
-  setMeshTint(smBreakerBLever, 0xf2281e, 0xd42218);
-  if (smBreakerALever) smBreakerALever.rotation.copy(smBreakerARestRot);
-  if (smBreakerBLever) smBreakerBLever.rotation.copy(smBreakerBRestRot);
+  const p = state.puzzles;
+  fuseMesh.visible = !p.hasFuse;
+  worldTargets.anexo_breaker.userData.label = p.fuseInstalled ? 'QUADRO ENERGIZADO (OK)' : 'QUADRO DE DISJUNTORES (SEM FUSÍVEL)';
+  worldTargets.anexo_locked_door.visible = !p.corridorUnlocked;
+  worldTargets.archive_door_lock.visible = !p.archiveUnlocked;
+  worldTargets.archive_vhs_box.visible = !p.hasVhsTape;
+  worldTargets.archive_mach_door.visible = !p.vhsWatched;
+  if (arTapeBoxMesh) arTapeBoxMesh.visible = !p.hasVhsTape;
+
+  setMeshTint(breakerLedMesh, p.fuseInstalled ? 0x42e868 : 0xf2281e, p.fuseInstalled ? 0x28b84c : 0xd42218);
+  setMeshTint(keypadLedMesh, p.corridorUnlocked ? 0x42e868 : 0xf2281e, p.corridorUnlocked ? 0x28b84c : 0xd42218);
+  setMeshTint(safeLedMesh, p.hasArchiveKey ? 0x42e868 : 0xf2b838, p.hasArchiveKey ? 0x28b84c : 0xb88418);
+  setMeshTint(smBreakerALever, p.breakerA ? 0x42e868 : 0xf2281e, p.breakerA ? 0x28b84c : 0xd42218);
+  setMeshTint(smBreakerBLever, p.breakerB ? 0x42e868 : 0xf2281e, p.breakerB ? 0x28b84c : 0xd42218);
+  if (smBreakerALever) {
+    smBreakerALever.rotation.copy(smBreakerARestRot);
+    if (p.breakerA) smBreakerALever.rotation.z = 0.5;
+  }
+  if (smBreakerBLever) {
+    smBreakerBLever.rotation.copy(smBreakerBRestRot);
+    if (p.breakerB) smBreakerBLever.rotation.z = -0.5;
+  }
   giantFanPivot.rotation.z = 0;
-  // Todas as 3 portas trancadas começam 100% FECHADAS!
-  doorTargets.a4 = 0;
-  doorTargets.arch = 0;
-  doorTargets.mach = 0;
-  if (doorA4Leaf) doorA4Leaf.rotation.y = 0;
-  if (doorArchLeaf) doorArchLeaf.rotation.y = 0;
-  if (doorMachLeaf) doorMachLeaf.rotation.y = 0;
+
+  // Portas começam fechadas ou já abertas se restauradas do checkpoint!
+  doorTargets.a4 = p.corridorUnlocked ? 1.42 : 0;
+  doorTargets.arch = p.archiveUnlocked ? 1.42 : 0;
+  doorTargets.mach = p.vhsWatched ? 1.42 : 0;
+  if (doorA4Leaf) doorA4Leaf.rotation.y = doorTargets.a4;
+  if (doorArchLeaf) doorArchLeaf.rotation.y = doorTargets.arch;
+  if (doorMachLeaf) doorMachLeaf.rotation.y = doorTargets.mach;
 
   audio.stopBusyToneLoop();
   audio.stopCarEngineLoop();
   audio.stopRadioStatic();
 
-  addCaseNote('Ligação às 01:48', 'Sr. Henrique ligou dizendo que Daniel sumiu após relatar um zumbido estranho no Anexo 4. A linha caiu antes de terminar.');
+  if (state.unlockedNotes.length === 0) {
+    addCaseNote('Ligação às 01:48', 'Sr. Henrique ligou dizendo que Daniel sumiu após relatar um zumbido estranho no Anexo 4. A linha caiu antes de terminar.');
+  }
 
-  player.pos.set(-0.6, 1.52, 1.85);
-  player.yaw = -0.45;
+  if (saved && Array.isArray(saved.pos) && isWalkable(saved.pos[0], saved.pos[1])) {
+    player.pos.set(saved.pos[0], 1.52, saved.pos[1]);
+    player.yaw = typeof saved.yaw === 'number' ? saved.yaw : -0.45;
+  } else {
+    player.pos.set(-0.6, 1.52, 1.85);
+    player.yaw = -0.45;
+  }
   player.pitch = -0.06;
   playerHandGroup.visible = true;
   flashlight.intensity = 3.8;
   figure.visible = false;
 
+  if (p.breakerA && p.breakerB) {
+    state.targetHz = 0.0;
+    state.displayHz = 0.0;
+    state.phoneRinging = true;
+    audio.startRingLoop();
+  }
+
   updateObjectiveUI();
   ui.subtitleBox.classList.add('hidden');
   ui.toast.classList.add('hidden');
+  ui.titleScreen.classList.add('hidden');
   ui.briefingScreen.classList.add('hidden');
   ui.endingScreen.classList.add('hidden');
   ui.hud.classList.remove('hidden');
 
-  // Áudio vivo desde o primeiro segundo no Anexo 4 (chuva lá fora + trilha sombria + zumbido metálico real do diapasão + porta batendo!)
-  audio.playMusicTrack('bedroom', 0.16);
+  const trackKey = p.vhsWatched ? 'machines' : p.corridorUnlocked ? 'corridor' : 'bedroom';
+  audio.playMusicTrack(trackKey, 0.16);
   audio.setRainVolume(0.14);
   audio.setDreadFrequency(0.0);
   audio.startRodHum();
-  audio.setRodHumVolume(0.28);
-  setTimeout(() => audio.playSfx('door_close', 0.72), 450);
-  showSubtitle('LUCAS', 'A porta fechou atrás de mim... Que zumbido metálico é esse vindo daquela haste tremendo na mesa? Toque nos objetos ou use IR para explorar.', 6.8);
+  audio.setRodHumVolume(player.pos.z > -3.2 ? 0.28 : 0.0001);
+
+  if (saved) {
+    showToast(`CHECKPOINT RESTAURADO — ATO ${state.chapter}/4`);
+    showSubtitle('LUCAS', 'Voltando exatamente de onde parei. Vamos continuar investigando o Bloco C.', 4.8);
+  } else {
+    setTimeout(() => audio.playSfx('door_close', 0.72), 450);
+    showSubtitle('LUCAS', 'A porta fechou atrás de mim... Que zumbido metálico é esse vindo daquela haste tremendo na mesa? Toque nos objetos ou use IR para explorar.', 6.8);
+  }
+}
+
+if (ui.hudMuteBtn) {
+  ui.hudMuteBtn.addEventListener('click', () => {
+    if (!audio.initialized) audio.init();
+    audio.toggleMute();
+  });
 }
 
 ui.audioToggleBtn.addEventListener('click', () => {
@@ -3282,7 +3571,19 @@ ui.audioToggleBtn.addEventListener('click', () => {
   audio.setDreadFrequency(0.28);
 });
 
+if (ui.continueBtn) {
+  ui.continueBtn.addEventListener('click', () => {
+    const saved = loadSavedCheckpoint();
+    if (!saved) return;
+    audio.init();
+    audio.playClick(740);
+    triggerFlash(0.32);
+    enterBuildingGameplay(saved);
+  });
+}
+
 ui.startBtn.addEventListener('click', () => {
+  clearCheckpoint();
   audio.init();
   audio.playClick(740);
   startHomePrologue();
@@ -3291,15 +3592,19 @@ ui.startBtn.addEventListener('click', () => {
 ui.enterAnexoBtn.addEventListener('click', () => {
   audio.playDoorOpen();
   triggerFlash(0.42);
-  enterBuildingGameplay();
+  enterBuildingGameplay(null);
 });
 
 ui.choiceABtn.addEventListener('click', () => finishGame('A'));
 ui.choiceBBtn.addEventListener('click', () => finishGame('B'));
+if (ui.choiceCBtn) ui.choiceCBtn.addEventListener('click', () => finishGame('C'));
 ui.restartBtn.addEventListener('click', () => {
+  clearCheckpoint();
   triggerFlash(0.35);
-  enterBuildingGameplay();
+  enterBuildingGameplay(null);
 });
+
+refreshTitleContinueBtn();
 
 // ======================================================
 // 15. LOOP PRINCIPAL
@@ -3374,6 +3679,19 @@ function animate(now) {
     const wipe = -0.15 + Math.sin(t * 3.8) * 0.55;
     if (carWiperL) carWiperL.rotation.z = wipe;
     if (carWiperR) carWiperR.rotation.z = wipe;
+
+    // Gotas de chuva 3D caindo na frente do para-brisa nos faróis!
+    const rPos = driveRainGeo.attributes.position.array;
+    for (let i = 0; i < RAIN_COUNT; i++) {
+      rPos[i * 3 + 1] -= dt * 7.8;
+      rPos[i * 3 + 2] += dt * (4.5 + 8.5 * spd);
+      if (rPos[i * 3 + 1] < 0.1 || rPos[i * 3 + 2] > -1.2) {
+        rPos[i * 3] = (Math.random() - 0.5) * 6.5;
+        rPos[i * 3 + 1] = 3.6 + Math.random() * 1.4;
+        rPos[i * 3 + 2] = -2.8 - Math.random() * 13.0;
+      }
+    }
+    driveRainGeo.attributes.position.needsUpdate = true;
 
     // Câmera no banco do motorista (vibração cessa quando o carro para diante do carro do Daniel!)
     camera.position.set(0.02 + Math.sin(t * 11) * 0.004 * spd, 1.14 + Math.sin(t * 15) * 0.006 * spd, -0.05);
@@ -3469,7 +3787,9 @@ function animate(now) {
   forward.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
   right.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
 
+  let isWalkingNow = false;
   if (Math.hypot(moveX, moveY) > 0.05) {
+    isWalkingNow = true;
     cancelAutoWalk();
     const len = Math.hypot(moveX, moveY);
     const stepX = ((forward.x * -moveY + right.x * moveX) / Math.max(1, len)) * speed * dt;
@@ -3483,6 +3803,7 @@ function animate(now) {
       audio.playFootstep();
     }
   } else if (autoWalk.active && autoWalk.waypoints.length > 0) {
+    isWalkingNow = true;
     // Auto-Walk suave seguindo o grafo de waypoints sem bater em paredes ou mesas!
     const wp = autoWalk.waypoints[0];
     const dx = wp.x - player.pos.x;
@@ -3524,6 +3845,27 @@ function animate(now) {
         audio.playFootstep();
       }
     }
+  }
+
+  // Head-bob orgânico sutil + balanço da lanterna sincronizado com o caminhar!
+  if (isWalkingNow) {
+    state.walkBobPhase += dt * 9.5;
+  } else {
+    state.walkBobPhase += dt * 1.4;
+  }
+  const bobY = isWalkingNow ? Math.sin(state.walkBobPhase) * 0.026 : Math.sin(state.walkBobPhase) * 0.005;
+  playerHandGroup.position.set(
+    isWalkingNow ? Math.cos(state.walkBobPhase * 0.5) * 0.012 : 0,
+    bobY * 0.6,
+    0
+  );
+
+  // Marcador pixelado no chão ao tocar para andar
+  if (state.floorTapTimer > 0) {
+    state.floorTapTimer -= dt;
+    floorTapMarker.material.opacity = Math.max(0, state.floorTapTimer / 0.75);
+    floorTapMarker.rotation.z += dt * 2.0;
+    if (state.floorTapTimer <= 0) floorTapMarker.visible = false;
   }
 
   // Susto cinematográfico no Corredor B
@@ -3573,9 +3915,10 @@ function animate(now) {
   }
 
   if (state.cameraShake > 0) state.cameraShake = Math.max(0, state.cameraShake - dt * 0.9);
-  const sx = (Math.random() - 0.5) * state.cameraShake * 0.08;
-  const sy = (Math.random() - 0.5) * state.cameraShake * 0.08;
-  camera.position.set(player.pos.x + sx, player.pos.y + sy, player.pos.z);
+  const panicJitter = state.eyePressure * 0.04;
+  const sx = (Math.random() - 0.5) * (state.cameraShake * 0.08 + panicJitter);
+  const sy = (Math.random() - 0.5) * (state.cameraShake * 0.08 + panicJitter);
+  camera.position.set(player.pos.x + sx, player.pos.y + bobY + sy, player.pos.z);
   camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
 
   if (state.flashlightOn) state.battery = Math.max(12, state.battery - dt * 0.35);
@@ -3588,12 +3931,76 @@ function animate(now) {
 
   // Frequência 18.98 Hz entra APENAS nos momentos de medo / aproximação da entidade!
   let dreadIntensity = 0.0;
-  if (figure.visible && isFigureInCenterView()) {
+  const lookingAtFig = figure.visible && isFigureInCenterView();
+  if (lookingAtFig) {
     const dist = figure.position.distanceTo(player.pos);
     dreadIntensity = Math.max(0.45, Math.min(1.0, (9.0 - dist) / 6.5));
   } else if (state.puzzles.vhsWatched && player.pos.z < -30.5 && !(state.puzzles.breakerA && state.puzzles.breakerB)) {
     dreadIntensity = 0.72;
   }
+
+  // Pressão ocular & deslocamento fora do olhar na Sala das Máquinas (entre o 1º e o 2º disjuntor!)
+  const inClimaxChase =
+    player.pos.z < -30.4 &&
+    (state.puzzles.breakerA !== state.puzzles.breakerB) &&
+    figure.visible;
+
+  if (inClimaxChase) {
+    const fDist = figure.position.distanceTo(player.pos);
+    if (!lookingAtFig) {
+      state.figureLookAwayTimer += dt;
+      // Regra de ouro: ela NUNCA anda na sua frente — muda de lugar quando você desvia o olhar!
+      if (state.figureLookAwayTimer > 2.4 && fDist > 2.7) {
+        state.figureLookAwayTimer = 0;
+        const dirX = player.pos.x - figure.position.x;
+        const dirZ = player.pos.z - figure.position.z;
+        const len = Math.max(0.01, Math.hypot(dirX, dirZ));
+        const tx = figure.position.x + (dirX / len) * 1.1;
+        const tz = figure.position.z + (dirZ / len) * 1.1;
+        if (isWalkable(tx, tz)) {
+          figure.position.set(tx, 0, tz);
+          audio.playSfx('metal_tap', 0.45);
+        }
+      }
+    } else {
+      state.figureLookAwayTimer = 0;
+    }
+
+    // Sobe pressão ocular ao encarar de perto ou demorar demais no pico de 18.98 Hz!
+    const rate = lookingAtFig && fDist < 5.0 ? 0.22 : fDist < 3.4 ? 0.16 : 0.04;
+    state.eyePressure = Math.min(1.0, state.eyePressure + dt * rate);
+    dreadIntensity = Math.max(dreadIntensity, 0.65 + state.eyePressure * 0.35);
+
+    if (state.eyePressure >= 1.0) {
+      // Blackout de pânico justo: empurra Lucas ofegante até a entrada da Sala das Máquinas (sem perder save!)
+      cancelAutoWalk();
+      state.eyePressure = 0.22;
+      state.cameraShake = 0.55;
+      audio.playStinger();
+      triggerScareFrame('./assets/textures_ps1/face_horror_ps1.png', 190);
+      player.pos.set(0.0, 1.52, -31.8);
+      figure.position.set(state.puzzles.breakerA ? 2.1 : -2.1, 0.0, -36.5);
+      showSubtitle('LUCAS', 'Meus olhos... a vibração quase me derrubou! Preciso correr e desligar o outro disjuntor antes que chegue perto!', 5.8);
+    }
+  } else {
+    state.eyePressure = Math.max(0, state.eyePressure - dt * 0.55);
+  }
+
+  if (ui.panicVignette) {
+    const pulse = state.eyePressure > 0.05 ? state.eyePressure * (0.65 + Math.sin(now * 0.016) * 0.28) : 0;
+    ui.panicVignette.style.opacity = pulse.toFixed(2);
+  }
+
+  // Poeira industrial 3D flutuando devagar (e vibrando sob picos de 18.98 Hz!)
+  const dArr = dustGeo.attributes.position.array;
+  const vibDust = dreadIntensity > 0.3 ? Math.sin(now * 0.12) * 0.008 * dreadIntensity : 0;
+  for (let i = 0; i < DUST_COUNT; i++) {
+    dArr[i * 3] += vibDust;
+    dArr[i * 3 + 1] += dt * 0.045;
+    if (dArr[i * 3 + 1] > 2.75) dArr[i * 3 + 1] = 0.35;
+  }
+  dustGeo.attributes.position.needsUpdate = true;
+
   audio.setDreadFrequency(dreadIntensity);
 
   if (ui.hzScope) {
