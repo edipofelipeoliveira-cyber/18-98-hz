@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=28" />
+  <link rel="stylesheet" href="styles.css?v=29" />
   <script type="importmap">
     {
       "imports": {
@@ -471,8 +471,13 @@
             </div>
 
             <div class="opt-row">
-              <span class="opt-label">Brilho <b id="opt-brightness-val">100%</b></span>
-              <input id="opt-brightness" type="range" min="80" max="150" step="5" value="100" class="opt-range" />
+              <span class="opt-label">Brilho <b id="opt-brightness-val">105%</b></span>
+              <input id="opt-brightness" type="range" min="80" max="150" step="5" value="105" class="opt-range" />
+            </div>
+
+            <div class="opt-row">
+              <span class="opt-label">FOV (Visão) <b id="opt-fov-val">66°</b></span>
+              <input id="opt-fov" type="range" min="54" max="96" step="2" value="66" class="opt-range" />
             </div>
           </div>
 
@@ -512,8 +517,8 @@
             </div>
 
             <div class="opt-row">
-              <span class="opt-label">Sensibilidade <b id="opt-sens-val">100%</b></span>
-              <input id="opt-sens" type="range" min="50" max="180" step="10" value="100" class="opt-range" />
+              <span class="opt-label">Sensib. Virada <b id="opt-sens-val">100%</b></span>
+              <input id="opt-sens" type="range" min="40" max="220" step="10" value="100" class="opt-range" />
             </div>
 
             <div class="opt-row">
@@ -598,6 +603,6 @@
     </section>
   </div>
 
-  <script type="module" src="game.js?v=28"></script>
+  <script type="module" src="game.js?v=29"></script>
 </body>
 </html>
