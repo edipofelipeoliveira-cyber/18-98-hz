@@ -1,0 +1,24 @@
+{
+  "name": "18.98 Hz — Terror Psicológico PS1",
+  "short_name": "18.98 Hz",
+  "description": "Terror psicológico vertical estilo PS1 / Silent Hill 1 baseado no incidente real de infrassom em Coventry (1998).",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#050506",
+  "theme_color": "#050506",
+  "icons": [
+    {
+      "src": "./assets/ui_ps1/icon_192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/ui_ps1/icon_512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
