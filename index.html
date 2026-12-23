@@ -67,19 +67,26 @@
     </section>
 
     <!-- ===================================================
-         2. PRÓLOGO NA CASA DE LUCAS (TELEFONEMA 3D)
+         2. PRÓLOGO NO QUARTO DE LUCAS (ACORDANDO NA CAMA + CELULAR 3D)
          =================================================== -->
     <div id="home-hud" class="overlay-layer hidden">
+      <!-- Pálpebras borradas abrindo enquanto Lucas acorda na cama -->
+      <div id="eyelids-overlay" class="eyelids-overlay hidden" aria-hidden="true">
+        <div class="eyelid eyelid-top"></div>
+        <div class="eyelid eyelid-bottom"></div>
+        <div id="wakeup-caption" class="wakeup-caption">14 NOV 1998 • 01:48<br /><span>QUARTO DE LUCAS</span></div>
+      </div>
+
       <div class="vhs-topbar">
         <span><span class="dot blink"></span> REC &nbsp; 01:48</span>
-        <span>CASA • LUCAS</span>
+        <span>QUARTO • LUCAS</span>
       </div>
 
       <div id="home-answer-dock" class="bottom-cta-dock hidden">
-        <div class="ringing-label">☎ SR. HENRIQUE LIGANDO...</div>
+        <div class="ringing-label">📱 CELULAR TOCANDO — SR. HENRIQUE</div>
         <button id="answer-home-phone-btn" class="crt-menu-btn primary">
-          <span class="arrow">☎</span>
-          <span>ATENDER TELEFONE</span>
+          <span class="arrow">▶</span>
+          <span>ATENDER CELULAR</span>
         </button>
       </div>
 
@@ -137,7 +144,7 @@
         </div>
 
         <p class="briefing-body">
-          Você é <b>Lucas</b>, técnico de acústica. O vigia <b>Daniel</b> sumiu dentro do prédio após relatar vibração forte e passos na estática. Entre pelo <b>Anexo 4</b> e siga as pistas deixadas por ele.
+          <b>02:14 — Bloco C (MedTech Acústica).</b> Você saiu da cama sob a chuva e dirigiu até o laboratório antigo. O carro do vigia <b>Daniel</b> ainda está no pátio, mas ele não responde há 40 minutos. Entre pelo <b>Anexo 4</b>, leia o caderno na mesa e descubra o que ligaram lá atrás.
         </p>
 
         <div class="onehand-guide">
@@ -271,7 +278,7 @@
           </div>
         </div>
         <p class="briefing-body">
-          A turbina principal está parada à sua frente, mas a sala inteira ainda vibra. A Presença observa imóvel ao lado das pás, e o telefone do console toca com <b>a sua própria voz</b>.
+          A turbina gigante de 18.98 Hz está parada à sua frente, mas a sala inteira ainda pulsa em silêncio absoluto. A Presença permanece imóvel ao lado das pás, e o <b>seu celular</b> acabou de tocar com a sua própria voz repetida com 1 segundo de atraso.
         </p>
         <div class="choice-buttons">
           <button id="choice-a-btn" class="crt-menu-btn primary">▶ RELIGAR A TURBINA (18.98 Hz)</button>
