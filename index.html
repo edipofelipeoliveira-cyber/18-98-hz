@@ -67,12 +67,12 @@
     </section>
 
     <!-- ===================================================
-         2. PRÓLOGO NA CASA DO PERSONAGEM (TELEFONEMA 3D)
+         2. PRÓLOGO NA CASA DE LUCAS (TELEFONEMA 3D)
          =================================================== -->
     <div id="home-hud" class="overlay-layer hidden">
       <div class="vhs-topbar">
         <span><span class="dot blink"></span> REC &nbsp; 01:48</span>
-        <span>APARTAMENTO • LUCAS</span>
+        <span>CASA • LUCAS</span>
       </div>
 
       <div id="home-answer-dock" class="bottom-cta-dock hidden">
@@ -83,10 +83,11 @@
         </button>
       </div>
 
+      <!-- Diálogo cinematográfico estilo Puppet Combo (usado em casa E no Monitor CRT!) -->
       <div id="puppet-dialogue" class="puppet-dialogue hidden">
         <div class="puppet-header">
           <span id="puppet-speaker">SR. HENRIQUE</span>
-          <span class="puppet-line-tag">LINHA ANALÓGICA</span>
+          <span id="puppet-line-tag" class="puppet-line-tag">LINHA ANALÓGICA</span>
         </div>
         <div id="puppet-text" class="puppet-text"></div>
         <div id="puppet-next-hint" class="puppet-next-hint hidden">TOQUE PARA CONTINUAR ▸</div>
@@ -100,58 +101,54 @@
       <div class="briefing-toast-card">
         <div class="briefing-badge">
           <span class="ag-dot"></span>
-          <span>NOVA MISSÃO • ANEXO 4 (02:14)</span>
+          <span>CHAMADO RECEBIDO • BLOCO C (02:14)</span>
         </div>
-        <h2 class="briefing-title">O SUMIÇO DE DANIEL</h2>
+        <h2 class="briefing-title">EM BUSCA DE DANIEL</h2>
         <p class="briefing-body">
-          Você é <b>Lucas</b>, técnico de acústica. O vigia <b>Daniel</b> se trancou no Anexo 4 relatando vibração forte e "alguém atrás dele na estática", e sumiu do rádio.
+          Você é <b>Lucas</b>, técnico de acústica. O vigia <b>Daniel</b> sumiu dentro do prédio após relatar vibração forte e passos na estática. Entre pelo <b>Anexo 4</b> e siga as pistas deixadas por ele.
         </p>
 
         <div class="onehand-guide">
-          <div class="guide-title">O QUE FAZER LÁ DENTRO</div>
-          <div class="guide-row"><span>1.</span><b>Ler o Caderno de Daniel na mesa</b></div>
-          <div class="guide-row"><span>2.</span><b>Medir a frequência e desligar o exaustor</b></div>
-          <div class="guide-row"><span>3.</span><b>Seguir a seta guia no topo se precisar</b></div>
-          <div class="guide-row pc-note"><span>👆 1 mão / PC</span><b>Arraste p/ olhar • Círculo p/ andar • USAR/LUZ</b></div>
+          <div class="guide-title">CONTROLES (1 MÃO / VERTICAL)</div>
+          <div class="guide-row"><span>👆 Arrastar tela</span><b>Olhar ao redor</b></div>
+          <div class="guide-row"><span>🕹️ Círculo inferior</span><b>Caminhar pelo prédio</b></div>
+          <div class="guide-row"><span>⚡ USAR / LUZ</span><b>Interagir e Lanterna</b></div>
+          <div class="guide-row pc-note"><span>⌨️ No PC</span><b>WASD + Arrastar Mouse + E + F</b></div>
         </div>
 
         <button id="enter-anexo-btn" class="crt-menu-btn primary">
           <span class="arrow">▶</span>
-          <span>ENTRAR NO ANEXO 4</span>
+          <span>ENTRAR NO PRÉDIO</span>
         </button>
       </div>
     </section>
 
     <!-- ===================================================
-         4. HUD DO JOGO (ANEXO 4 — 6 PASSOS GUIADOS + SETA)
+         4. HUD DO JOGO (COMPLEXO 4 SALAS — 1 MÃO SÓ)
          =================================================== -->
     <div id="hud" class="overlay-layer hidden">
       <div class="hud-top">
         <div class="vhs-stamp">
           <div><span class="dot blink"></span> REC <span id="hud-clock">02:14:00</span></div>
-          <div class="hz-readout">SINAL: <span id="hud-hz">18.98</span> Hz</div>
+          <div id="room-name" class="hz-readout">ANEXO 4 • <span id="hud-hz">18.98</span> Hz</div>
         </div>
         <div class="hud-right">
           <div class="diegetic-row">
-            <button id="notes-btn" class="mini-hud-btn" title="Ver Notas do Caso">📋 NOTAS</button>
+            <button id="notes-btn" class="mini-hud-btn" title="Ver Notas da História">📋 NOTAS</button>
             <div id="battery-bars" class="battery-icon" title="Lanterna">
               <span class="bar on"></span><span class="bar on"></span><span class="bar on"></span>
             </div>
             <span id="hud-battery" class="sr-only">100%</span>
           </div>
           <div class="diegetic-row">
-            <div id="fuse-icons" class="fuse-row" title="Fusíveis">
-              <span class="fuse-slot"></span><span class="fuse-slot"></span>
-            </div>
-            <span id="hud-fuses" class="sr-only">0/2</span>
             <canvas id="hz-scope" width="84" height="22"></canvas>
           </div>
         </div>
       </div>
 
-      <!-- Barra de objetivo numerado + BÚSSOLA DIRECIONAL (impossível ficar perdido!) -->
+      <!-- Direção sutil da cena atual (guia sem poluir) -->
       <div id="objective-panel">
-        <div id="objective-bar"><span id="objective-step">PASSO 1/6</span> &nbsp; <span id="objective-text">LEIA O CADERNO DE DANIEL NA MESA</span></div>
+        <div id="objective-bar"><span id="objective-step">CENA 1/4</span> &nbsp; <span id="objective-text">LEIA O CADERNO DE DANIEL NA MESA</span></div>
         <div id="direction-guide">▲ À FRENTE</div>
       </div>
 
@@ -180,57 +177,59 @@
     </div>
 
     <!-- ===================================================
-         5. LEITOR DE DOCUMENTOS (CADERNO / NOTA DE DANIEL)
+         5. FOLHA LEVANTADA NA MÃO SOBRE FUNDO DESFOCADO (BLUR!)
          =================================================== -->
-    <section id="doc-modal" class="screen briefing-overlay hidden">
-      <div class="paper-doc-card">
-        <div id="doc-date" class="doc-meta">ANEXO 4 • 00:40</div>
-        <h3 id="doc-title" class="doc-title">CADERNO DE DANIEL</h3>
-        <div id="doc-content" class="doc-content"></div>
-        <button id="doc-close-btn" class="crt-menu-btn primary">
-          <span class="arrow">✓</span>
-          <span>ENTENDI — CONTINUAR</span>
-        </button>
+    <section id="doc-modal" class="screen paper-hold-overlay hidden">
+      <div class="paper-sheet-wrap">
+        <!-- Folha física desfocada ao fundo (sem caixa quadrada de site!) -->
+        <div class="paper-sheet-bg" aria-hidden="true"></div>
+        <!-- Apenas as letras limpas flutuando por cima da folha -->
+        <div class="paper-text-layer">
+          <div id="doc-date" class="paper-meta">ANEXO 4 • 00:40</div>
+          <h3 id="doc-title" class="paper-title">CADERNO DE DANIEL</h3>
+          <div id="doc-content" class="paper-body"></div>
+        </div>
       </div>
+      <button id="doc-close-btn" class="paper-dismiss-btn">▾ BAIXAR FOLHA</button>
     </section>
 
     <!-- ===================================================
-         6. DIÁRIO / NOTAS DO CASO (BOTÃO 📋 NOTAS)
+         6. DIÁRIO / NOTAS DA HISTÓRIA
          =================================================== -->
     <section id="notes-modal" class="screen briefing-overlay hidden">
       <div class="briefing-toast-card">
         <div class="briefing-badge">
           <span class="ag-dot"></span>
-          <span>ARQUIVO DO PLANTÃO — LUCAS</span>
+          <span>DIÁRIO DO PLANTÃO — LUCAS</span>
         </div>
-        <h2 class="briefing-title">PISTAS ENCONTRADAS</h2>
+        <h2 class="briefing-title">O QUE SABEMOS</h2>
         <div id="notes-list" class="notes-list"></div>
-        <button id="notes-close-btn" class="crt-menu-btn primary">VOLTAR AO ANEXO 4</button>
+        <button id="notes-close-btn" class="crt-menu-btn primary">VOLTAR</button>
       </div>
     </section>
 
     <!-- ===================================================
-         7. ESCOLHA FINAL (CLÍMAX — PASSO 6/6)
+         7. ESCOLHA FINAL (SALA DAS MÁQUINAS — EXAUSTOR GIGANTE)
          =================================================== -->
     <section id="choice-screen" class="screen briefing-overlay hidden">
       <div class="briefing-toast-card">
         <div class="briefing-badge danger">
           <span class="dot blink"></span>
-          <span>ANEXO 4 — 0.00 Hz • PORTA DESTRAVADA</span>
+          <span>SALA DAS MÁQUINAS — 0.00 Hz</span>
         </div>
-        <h2 class="briefing-title">A HASTE AINDA VIBRA.</h2>
+        <h2 class="briefing-title">A ESCOLHA FINAL</h2>
         <p class="briefing-body">
-          A energia voltou e a porta de saída abriu. O medidor marca <b>0.00 Hz</b> — mas a haste treme violentamente, a Presença está parada ao lado da mesa e o telefone toca com <b>a sua própria voz</b>.
+          A turbina principal está parada à sua frente, mas a sala inteira ainda vibra. A Presença observa imóvel ao lado das pás, e o telefone do console toca com <b>a sua própria voz</b>.
         </p>
         <div class="choice-buttons">
-          <button id="choice-a-btn" class="crt-menu-btn primary">▶ RELIGAR EXAUSTOR E SAIR</button>
-          <button id="choice-b-btn" class="crt-menu-btn danger">☎ ATENDER EM 0.00 Hz</button>
+          <button id="choice-a-btn" class="crt-menu-btn primary">▶ RELIGAR A TURBINA (18.98 Hz)</button>
+          <button id="choice-b-btn" class="crt-menu-btn danger">☎ ATENDER EM SILÊNCIO (0.00 Hz)</button>
         </div>
       </div>
     </section>
 
     <!-- ===================================================
-         8. ENCERRAMENTO + CIÊNCIA REAL POR TRÁS DO JOGO
+         8. ENCERRAMENTO + CIÊNCIA REAL
          =================================================== -->
     <section id="ending-screen" class="screen briefing-overlay hidden">
       <div class="briefing-toast-card ending-scroll">
